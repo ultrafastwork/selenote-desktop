@@ -70,6 +70,7 @@ func (s *state) exportPanel(cx *core.Scope) core.Node {
 			if len(rep.Problems) > 0 {
 				text += "\n\nNot everything is in it:\n" + firstOf(rep.Problems)
 			}
+			s.backTo = panelNone
 			report.Set(text)
 			saved.Set(name)
 		})

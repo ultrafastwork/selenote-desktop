@@ -508,6 +508,10 @@ func TestImportScreen(t *testing.T) {
 	}
 	app.Press("id:import-done")
 	app.WaitForGone("id:import-done", patience)
+	app.Advance(time.Second)
+	if app.Exists("id:close-settings") {
+		t.Fatal("the settings are in the way of the imported notes")
+	}
 	app.Press("id:tab-notebooks")
 	app.Press("id:notebook")
 	app.Press("text:Bread")
@@ -561,6 +565,9 @@ func TestNewRecoveryKey(t *testing.T) {
 	app.Press("id:noted")
 	app.Press("id:continue")
 	app.WaitFor("id:title", patience)
+	if app.Exists("id:close-settings") {
+		t.Fatal("the settings are back after a new key")
+	}
 	app.Clear("id:title")
 	app.Type("id:title", "Plan C")
 	v := reopen(t, app, path)
@@ -609,6 +616,9 @@ func TestExportScreen(t *testing.T) {
 		app.Press("id:export-done")
 		app.WaitForGone("id:export-done", patience)
 		app.Advance(time.Second)
+		if app.Exists("id:close-settings") {
+			t.Fatal("the settings are back after an export")
+		}
 	}
 	run(1)
 	run(2) // beside the first, not over it
@@ -635,6 +645,10 @@ func TestExportScreen(t *testing.T) {
 	app.WaitFor("id:import-report", patience)
 	app.Press("id:import-done")
 	app.WaitForGone("id:import-done", patience)
+	app.Advance(time.Second)
+	if app.Exists("id:close-settings") {
+		t.Fatal("the settings are in the way of the imported notes")
+	}
 	v := reopen(t, app, path)
 	if n := v.Notes(""); len(n) != 1 || n[0].Title != "Bread" || n[0].Text != "Flour" {
 		t.Fatalf("the vault has %+v", n)

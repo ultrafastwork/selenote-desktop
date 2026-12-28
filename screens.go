@@ -305,6 +305,7 @@ func (s *state) recoveryPanel(cx *core.Scope) core.Node {
 			return err
 		}, func() {
 			s.recovery.Set(recovery)
+			s.backTo = panelNone // on to the notes, once the key is noted
 			s.openPanel(panelNone)
 			s.show(screenRecoveryKey)
 			s.refresh()

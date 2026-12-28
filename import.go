@@ -48,6 +48,7 @@ func (s *state) importPanel(cx *core.Scope) core.Node {
 		}, func() {
 			s.refresh()
 			s.syncIn(0)
+			s.backTo = panelNone // on to the notes, not the settings
 			s.report.Set(describe(rep))
 		})
 	}
