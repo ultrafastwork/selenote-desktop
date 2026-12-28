@@ -34,7 +34,7 @@ The vault is `vault.db` in the app's folder under `%APPDATA%`.
 - A menu, and a dialog opened from one, leaves the focus nowhere in a real window, though headless it can come back by itself. Give it back with `session.Focus` through `Post`.
 - The rich editor swallows every Ctrl+letter, so menu shortcuts are dead in the text unless `editor.go` binds them with `FocusWithin`.
 - `AutoFocus` acts only when an input first mounts. A view that is used again does not mount again.
-- A `ui.Sidebar` row keeps the `Trailing` it was first given. Pass a node that follows a signal.
+- A `ui.Sidebar` row keeps the `Trailing` it was first given. Pass a node that follows a signal. The same goes for `Leading`, `Content` and `Menu`.
 - Excel copies table rows without the table around them. `wholeTable` in `paste.go` adds it.
 - `nsgotest`'s `Paste` and `DropFiles` skip the test in real windows, so `TestPaste` and `TestAttachments` run fully only headless.
 - An attachment is an `image` node whose source is `sealnote-image:<id>` or `sealnote-file:<id>`. Copy and paste keep image nodes, and would lose a node type of our own.
@@ -56,6 +56,11 @@ Left out on purpose:
 - Formulas, embedded pages, callouts and mentions: each needs a document type of its own, and embeds load from the web.
 - A bubble menu, a slash menu and dragging blocks: a second way to do what the toolbar and typing do.
 - Tables by typing `|a|b|`.
+
+## The sidebar
+
+- Under 1040 points of window width it is a strip of icons, and opens over the list. In a wider window the user chooses.
+- The sort order and that choice are in NSGo's storage, which is not encrypted. Shortcuts name notebooks and tags, so they are in the vault. The filters are cleared by a lock.
 
 ## Importing from Notesnook
 
@@ -85,7 +90,8 @@ $env:SEALNOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 - Tabs are forgotten when the vault locks.
 - A pasted picture is kept as a PNG of up to 48 MB, NSGo's limit for the clipboard. A photo copied as a picture can be larger than its JPEG file.
 - Text pasted from a web page can lose a space that stands alone between two formatted words, because of NSGo's HTML reader. Copying inside Sealnote loses nothing.
-- Whether a section is folded is not saved.
+- Which notebooks and sections are folded is forgotten when the app closes.
+- A tag cannot be made, renamed or deleted in the sidebar, only in its notes.
 - Interface text is English only and not yet in NSGo's catalogs.
 - Builds are not signed, and there is no updater.
 - Only Windows has been tested.

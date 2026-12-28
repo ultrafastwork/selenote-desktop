@@ -19,6 +19,8 @@ Tags, notebooks, the color, the pin, the star and the trash count as content: pi
 
 A notebook is an item too, with `kind` `notebook`. Of two changes to one the server's stays, without a copy. Deleting a notebook leaves its id in its notes, where it counts for nothing.
 
+A shortcut to a notebook is the notebook's pin. A tag exists only in notes, so a shortcut to one is an item with `kind` `tag` and the tag as its title. Two devices can each make one for the same tag: they show as one, and removing the shortcut deletes both.
+
 ## Attachments
 
 Every device keeps every attachment. When notes or attachments have changed, a sync lists the server's files, sends those its notes name and the server lacks, pushes the notes, then fetches what is missing here. This mends itself: whichever device has a needed file sends it again.
