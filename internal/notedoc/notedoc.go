@@ -1,0 +1,102 @@
+// Package notedoc is what a note can hold: the editor's document types, its commands, and what typing Markdown does.
+//
+// The app, the version history and the Notesnook import all read documents with the types given here. A type or an attribute that is taken away makes notes that use it impossible to open.
+package notedoc
+
+import (
+	"strings"
+
+	"github.com/nsgo-dev/nsgo/base/richeditor"
+)
+
+// Options are what the app does for the editor.
+type Options struct {
+	// OpenLink opens a link the user follows.
+	OpenLink func(href string)
+	// EditLink lets the user write a link, for its key.
+	EditLink func()
+}
+
+// Extensions are the editor's parts.
+func Extensions(o Options) []richeditor.Extension {
+	// Typography rules would change what is typed about code, such as != and --.
+	kit := richeditor.StarterKit(richeditor.StarterOptions{NoTypography: true, Link: richeditor.LinkOptions{Open: o.OpenLink}})
+	for i := range kit {
+		kit[i].Rules = nil // markdown has its own
+	}
+	return append(kit,
+		richeditor.TableKit(richeditor.TableOptions{}),
+		richeditor.Details(),
+		keys(o),
+		codeKeys(),
+		markdown(),
+		highlighting(),
+	)
+}
+
+// Schema is the types alone, to read and write documents without an editor.
+func Schema() (*richeditor.Schema, error) {
+	built, err := richeditor.Build(Extensions(Options{})...)
+	if err != nil {
+		return nil, err
+	}
+	return built.Schema, nil
+}
+
+// keys bind what the editor's own parts do not, and go before them.
+func keys(o Options) richeditor.Extension {
+	return richeditor.Extension{Name: "sealnoteKeys", Keys: func(*richeditor.Schema) map[string]richeditor.Command {
+		out := map[string]richeditor.Command{
+			"Mod-Shift-7": Toggle(OrderedList),
+			"Mod-Shift-8": Toggle(BulletList),
+			"Mod-Shift-9": Toggle(TaskList),
+			"Mod-Shift-b": Toggle(Quote),
+			"Mod-Alt-c":   Toggle(CodeBlock),
+			"Mod-Alt-0":   Turn(Paragraph),
+			"Mod-\\":      ClearFormatting,
+		}
+		for i, b := range Headings {
+			out["Mod-Alt-"+string(rune('1'+i))] = Toggle(b)
+		}
+		if o.EditLink != nil {
+			out["Mod-k"] = func(s *richeditor.State, dispatch func(*richeditor.Transaction)) bool {
+				if !CanLink(s) {
+					return false
+				}
+				if dispatch != nil {
+					o.EditLink()
+				}
+				return true
+			}
+		}
+		return out
+	}}
+}
+
+// Address makes what a user wrote the address of a link, or "" when it is none that Sealnote opens.
+func Address(text string) string {
+	text = strings.TrimSpace(text)
+	low := strings.ToLower(text)
+	for _, scheme := range []string{"https://", "http://", "mailto:"} {
+		if strings.HasPrefix(low, scheme) {
+			if len(text) == len(scheme) || strings.ContainsAny(text, " \t\n") {
+				return ""
+			}
+			return text
+		}
+	}
+	if strings.ContainsAny(text, " \t\n") || strings.Contains(text, "://") {
+		return ""
+	}
+	name, _, _ := strings.Cut(text, "/")
+	switch at := strings.IndexByte(name, '@'); {
+	case at > 0 && strings.Contains(name[at:], ".") && name == text:
+		return "mailto:" + text
+	case at < 0 && !strings.HasPrefix(name, ".") && strings.Contains(strings.TrimRight(name, "."), "."), at < 0 && strings.HasPrefix(low, "localhost"):
+		if host, port, ok := strings.Cut(name, ":"); ok && (host == "" || strings.Trim(port, "0123456789") != "") {
+			return "" // another scheme
+		}
+		return "https://" + text
+	}
+	return ""
+}
