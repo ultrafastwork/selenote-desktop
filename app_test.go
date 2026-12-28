@@ -1,6 +1,13 @@
 package main
 
 import (
+	"archive/zip"
+	"bytes"
+	"errors"
+	"image"
+	"image/png"
+	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -253,6 +260,241 @@ func TestTabsAndMarks(t *testing.T) {
 	tabs(1)
 	if got := app.Find("id:title").Text; got != "Pears" {
 		t.Fatalf("closing a tab shows %q", got)
+	}
+	lockApp(app)
+}
+
+// openVault starts the app on a vault that prepare has filled and unlocks it.
+func openVault(t *testing.T, prepare func(v *vault.Vault)) (*nsgotest.App, string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "vault.db")
+	v, _, err := vault.Create(path, testPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepare(v)
+	v.Close()
+	app := startApp(t, path)
+	app.Type("id:password", testPassword)
+	app.Press("id:unlock")
+	app.WaitFor("id:search", patience)
+	return app, path
+}
+
+func save(t *testing.T, v *vault.Vault, n vault.Note) vault.Note {
+	t.Helper()
+	n, err := v.Save(n)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// reopen locks the app and returns the vault it leaves.
+func reopen(t *testing.T, app *nsgotest.App, path string) *vault.Vault {
+	t.Helper()
+	lockApp(app)
+	v, err := vault.Unlock(path, testPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { v.Close() })
+	return v
+}
+
+func TestNotebooksAndColors(t *testing.T) {
+	app, path := openVault(t, func(v *vault.Vault) {
+		for _, title := range []string{"Apples", "Pears"} {
+			n := v.NewNote()
+			n.Title = title
+			save(t, v, n)
+		}
+	})
+	app.Press("id:new-notebook")
+	app.WaitFor("id:notebook-name", patience)
+	app.Type("id:notebook-name", "Fruit")
+	app.Press("id:save-notebook")
+	app.WaitForGone("id:notebook-name", patience)
+	app.Press("text:Apples")
+	app.WaitFor("id:editor", patience)
+	app.Press("id:note-menu")
+	app.Press("id:menu-notebooks")
+	app.WaitFor("id:in-notebook", patience)
+	app.Press("id:in-notebook")
+	app.Key("escape")
+	app.Key("escape")
+	app.Advance(time.Second)
+	if got := app.Find("id:notebooks-of").Text; got != "Fruit" {
+		t.Fatalf("the note says it is in %q", got)
+	}
+	app.Press("id:note-menu")
+	app.Press("id:menu-color")
+	app.WaitFor("id:color-green", patience)
+	app.Press("id:color-green")
+	app.Advance(time.Second)
+	app.Press("id:go-color:green")
+	if app.Find("id:section").Text != "Green" || !app.Exists("id:notes >> text:Apples") || app.Exists("id:notes >> text:Pears") {
+		t.Fatalf("the color shows %q", app.Texts())
+	}
+	app.Press("id:notebook")
+	if app.Find("id:section").Text != "Fruit" || app.Exists("id:notes >> text:Pears") {
+		t.Fatalf("the notebook shows %q", app.Texts())
+	}
+	app.Press("id:new")
+	app.Type("id:title", "Plums")
+	app.Advance(time.Second)
+	app.Screenshot("notebook")
+
+	app.RightClick("id:notebook")
+	app.Press("text:Delete…")
+	app.WaitFor("id:confirm-remove", patience)
+	app.Advance(time.Second)
+	app.Press("id:confirm-remove")
+	app.WaitForGone("id:confirm-remove", patience)
+	if app.Exists("id:notebook") || !app.Exists("id:notes >> text:Plums") || app.Find("id:section").Text != "Notes" {
+		t.Fatalf("after deleting the notebook, the app shows %q", app.Texts())
+	}
+	v := reopen(t, app, path)
+	for _, n := range v.Notes("apples") {
+		if n.Color != "green" {
+			t.Errorf("the color is saved as %q", n.Color)
+		}
+	}
+}
+
+func testPicture(t *testing.T) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 320, 200))
+	for i := range img.Pix {
+		img.Pix[i] = uint8(255 - i/1280/2)
+	}
+	for i := 3; i < len(img.Pix); i += 4 {
+		img.Pix[i] = 255
+	}
+	var b bytes.Buffer
+	if err := png.Encode(&b, img); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+func TestAttachments(t *testing.T) {
+	app, path := openVault(t, func(v *vault.Vault) {
+		n := v.NewNote()
+		n.Title, n.Text = "Receipts", "Keep these"
+		n.Doc = `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Keep these"}]}]}`
+		save(t, v, n)
+	})
+	dir := t.TempDir()
+	var files []core.File
+	for name, data := range map[string][]byte{"photo.png": testPicture(t), "bill.pdf": []byte("%PDF-1.7 bill")} {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, core.File{Name: name, Path: p, Size: int64(len(data))})
+	}
+	app.PickFiles = func(nsgotest.FilePick) []core.File { return files }
+	app.Press("text:Receipts")
+	app.WaitFor("id:attach", patience)
+	app.Press("id:attach")
+	app.WaitFor("id:file", patience)
+	app.WaitFor("id:picture", patience)
+	app.Advance(time.Second)
+	app.Screenshot("attachments")
+
+	out := filepath.Join(dir, "copy.pdf")
+	app.SaveFile = func(f nsgotest.FileSave) string {
+		if f.Name != "bill.pdf" {
+			t.Errorf("the copy is named %q", f.Name)
+		}
+		return out
+	}
+	app.Press("id:save-copy")
+	app.WaitUntil(patience, func() bool { b, _ := os.ReadFile(out); return string(b) == "%PDF-1.7 bill" })
+
+	dropped := filepath.Join(dir, "list.txt")
+	if err := os.WriteFile(dropped, []byte("a list"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	app.DropFiles("id:editor", (&url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(dropped), "/")}).String())
+	app.WaitUntil(patience, func() bool { return hasText(app, "list.txt") })
+	app.Advance(time.Second)
+
+	v := reopen(t, app, path)
+	n := v.Notes("")[0]
+	if strings.Count(n.Doc, vault.ImagePrefix) != 1 || strings.Count(n.Doc, vault.FilePrefix) != 2 || !strings.Contains(n.Doc, "Keep these") {
+		t.Fatalf("the note is saved as %s", n.Doc)
+	}
+}
+
+func TestHistoryRestore(t *testing.T) {
+	app, path := openVault(t, func(v *vault.Vault) {
+		n := v.NewNote()
+		n.Title, n.Text, n.Doc = "Draft", "First words", `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"First words"}]}]}`
+		n = save(t, v, n)
+		_, err := v.Restore(n.ID, vault.Version{Title: "Draft", Text: "Other words", Doc: strings.ReplaceAll(n.Doc, "First", "Other")})
+		if err != nil {
+			t.Fatal(err)
+		}
+	})
+	app.Press("text:Draft")
+	app.WaitFor("id:editor", patience)
+	app.Press("id:note-menu")
+	app.Press("id:history")
+	app.WaitFor("id:version-text", patience)
+	app.Advance(time.Second)
+	app.Screenshot("history")
+	if !hasText(app, "First words") {
+		t.Fatalf("the history shows %q", app.Texts())
+	}
+	app.Press("id:restore-version")
+	app.WaitForGone("id:version-text", patience)
+	if !hasText(app, "First words") || hasText(app, "Other words") {
+		t.Fatalf("after restoring, the note shows %q", app.Texts())
+	}
+	v := reopen(t, app, path)
+	n := v.Notes("")[0]
+	if vs, err := v.Versions(n.ID); err != nil || len(vs) != 2 || n.Text != "First words" {
+		t.Fatalf("the note says %q and has %d versions, %v", n.Text, len(vs), err)
+	}
+}
+
+func TestImportScreen(t *testing.T) {
+	app, _ := openVault(t, func(*vault.Vault) {})
+	dir := t.TempDir()
+	good, bad := filepath.Join(dir, "export.zip"), filepath.Join(dir, "backup.nnbackupz")
+	var b bytes.Buffer
+	w := zip.NewWriter(&b)
+	f, err := w.Create("Kitchen/Bread.html")
+	if err == nil {
+		_, err = f.Write([]byte(`<html><head><title>Bread</title></head><body><h1>Bread</h1><p>Flour and water</p></body></html>`))
+	}
+	if err := errors.Join(err, w.Close(), os.WriteFile(good, b.Bytes(), 0o600), os.WriteFile(bad, []byte("sealed"), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	pick := bad
+	app.PickFiles = func(nsgotest.FilePick) []core.File { return []core.File{{Name: filepath.Base(pick), Path: pick}} }
+	app.Press("id:more")
+	app.Press("id:import")
+	app.WaitFor("id:choose-export", patience)
+	app.Advance(time.Second)
+	app.Screenshot("import")
+	app.Press("id:choose-export")
+	app.WaitFor("id:problem", patience)
+	pick = good
+	app.Press("id:choose-export")
+	app.WaitFor("id:import-report", patience)
+	if got := app.Find("id:import-report").Text; got != "Imported 1 note, 1 new notebook and 0 attachments." {
+		t.Fatalf("the report is %q", got)
+	}
+	app.Press("id:import-done")
+	app.WaitForGone("id:import-done", patience)
+	app.Press("id:notebook")
+	app.Press("text:Bread")
+	app.WaitFor("id:editor", patience)
+	if !hasText(app, "Flour and water") {
+		t.Fatalf("the imported note shows %q", app.Texts())
 	}
 	lockApp(app)
 }

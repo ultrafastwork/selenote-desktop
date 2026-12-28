@@ -57,6 +57,7 @@ func titles(v *Vault) map[string]int {
 }
 
 func TestVaultKeepsNotesEncrypted(t *testing.T) {
+	t.Parallel()
 	v, path, _ := newVault(t)
 	n := add(t, v, "Zanzibar")
 	gone := add(t, v, "Gone")
@@ -90,6 +91,7 @@ func TestVaultKeepsNotesEncrypted(t *testing.T) {
 }
 
 func TestLocalPasswordChangeAndRecovery(t *testing.T) {
+	t.Parallel()
 	v, path, recovery := newVault(t)
 	add(t, v, "Kept")
 	ctx := t.Context()
@@ -124,6 +126,7 @@ func syncNow(t *testing.T, v *Vault) bool {
 
 // TestTwoDevices runs through what two devices of one account meet, against the real server.
 func TestTwoDevices(t *testing.T) {
+	t.Parallel()
 	base := servertest.Start(t)
 	ctx := t.Context()
 	a, aPath, recovery := newVault(t)
@@ -239,6 +242,7 @@ func TestTwoDevices(t *testing.T) {
 
 // TestEditDuringPush saves a note while the server is answering a push of it.
 func TestEditDuringPush(t *testing.T) {
+	t.Parallel()
 	base := servertest.Start(t)
 	target, err := url.Parse(base)
 	must(t, err)
@@ -279,6 +283,7 @@ func TestEditDuringPush(t *testing.T) {
 }
 
 func TestServerAddress(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{"notes.example.com/": "https://notes.example.com", "http://127.0.0.1:8787": "http://127.0.0.1:8787", "http://localhost:1": "http://localhost:1"} {
 		if got, err := remote.NormalizeURL(in); err != nil || got != want {
 			t.Errorf("%q = %q, %v", in, got, err)
@@ -292,6 +297,7 @@ func TestServerAddress(t *testing.T) {
 }
 
 func TestSyncStopsWithContext(t *testing.T) {
+	t.Parallel()
 	base := servertest.Start(t)
 	v, _, recovery := newVault(t)
 	must(t, v.Register(t.Context(), base, email, password, recovery))
@@ -345,6 +351,7 @@ func BenchmarkVault(b *testing.B) {
 
 // TestMarks keeps tags, pins, stars and the trash through a save and an unlock, without making the note look edited.
 func TestMarks(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "vault.db")
 	v, _, err := Create(path, password)
 	must(t, err)

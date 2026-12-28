@@ -28,6 +28,18 @@ func theme() *core.Theme {
 	return t
 }
 
+// swatches are the note colors, by their names in vault.Colors.
+var swatches = map[string]core.Color{
+	"red": core.RGB(0xf44336), "orange": core.RGB(0xff9800), "yellow": core.RGB(0xf2c200), "green": core.RGB(0x4caf50),
+	"blue": core.RGB(0x2196f3), "purple": core.RGB(0x9060d8), "gray": core.RGB(0x9e9e9e),
+}
+
+func dot(color func() string, size core.Points) core.Node {
+	return core.View{Style: core.Style{Width: core.Pt(size), Height: core.Pt(size), CornerRadius: size / 2, FlexShrink: core.NoShrink}, StyleFunc: func() core.Style {
+		return core.Style{Background: swatches[color()]}
+	}}
+}
+
 const appearanceKey = "appearance"
 
 // looks are the appearances the theme button goes through.

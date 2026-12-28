@@ -11,7 +11,7 @@ password ──Argon2id──> master ──HKDF──> auth key ──> server,
 recovery key (160 random bits) ──HKDF──> recovery auth ──> server, which stores its hash
                                    └───> recovery wrap ──> opens the vault key
 
-vault key (256 random bits) ──HKDF──> notes key, local key
+vault key (256 random bits) ──HKDF──> notes key, files key, local key
 ```
 
 - Argon2id: 3 passes, 64 MiB, 4 lanes, a random 16-byte salt per password. The app refuses weaker settings from a server, which could otherwise make the login key easy to attack.
@@ -25,9 +25,17 @@ Each note is JSON, padded to a multiple of 256 bytes and sealed with XChaCha20-P
 
 A blob is `nonce || ciphertext || tag`.
 
+A notebook is sealed as a note is, so the server cannot tell them apart.
+
+## Attachments
+
+Each is padded and sealed whole under the files key, with `sealnote/v1/file/<id>` as the associated data. The id is random, so equal files cannot be recognized. A file never changes. The server learns that something is an attachment, its size and when it came.
+
+A file is written unencrypted only when the user saves a copy.
+
 ## On this device
 
-`%APPDATA%` holds `vault.db` in the app's folder. Notes in it are the same blobs the server gets. The account's address, email and session token are sealed under the local key. In the clear are the KDF settings, note ids, revisions and the sync cursor.
+`%APPDATA%` holds `vault.db` in the app's folder. Notes in it are the same blobs the server gets. The account's address, email and session token are sealed under the local key, and so are the old versions of notes, which never leave the device. In the clear are the KDF settings, note and attachment ids, which attachments an old version holds, when an attachment came, revisions and the sync cursor.
 
 While unlocked, all notes are decrypted in memory, which is also what the search reads. There is no plaintext index on disk. The vault locks on request and after 10 minutes without input.
 

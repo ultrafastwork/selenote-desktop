@@ -21,9 +21,13 @@ NSGo is young and its API changes between releases. Read the version in use rath
 | `notes.go` | Navigation, note list and tabs |
 | `editor.go` | The open note |
 | `list.go` | Which notes a section shows, in what order and groups |
+| `organize.go` | Notebooks, colors and version history |
+| `attach.go` | Attachments in the editor |
+| `import.go` | The import dialog |
 | `theme.go` | Colors, and the light and dark choice |
 | `internal/crypt/` | All cryptography |
-| `internal/vault/` | Local storage (`vault.go`), sync and account (`sync.go`) |
+| `internal/vault/` | Local storage (`vault.go`), sync and account (`sync.go`), notebooks, versions and attachments |
+| `internal/notesnook/` | Reads a Notesnook export into a vault |
 | `internal/remote/` | HTTP client of the server |
 | `internal/servertest/` | Runs the real server for tests |
 | `.agents/docs/encryption.md` | The key design |
@@ -50,6 +54,7 @@ nsgo build -target windows_x64
 - Never write a title, note text, password or key to a log, an error, NSGo's storage or a plain file.
 - Signals and everything in `state` belong to the engine's goroutine. Slow work (Argon2, network, closing a vault) runs on a goroutine and comes back through `Post`: use `state.work`.
 - Nothing may lose an edit. When two versions meet, both are kept.
+- Write an attachment to a plain file only where the user says, through the save dialog.
 - Do not load remote images or open links other than web and mail: either can reveal that a note was read, or do worse.
 - Wire types in `internal/remote` follow `../sealnote-server/.agents/docs/protocol.md`.
 - `nsgo test -target windows` opens real windows and takes the keyboard focus. Ask before running it: someone may be using the computer. `go test` opens none.

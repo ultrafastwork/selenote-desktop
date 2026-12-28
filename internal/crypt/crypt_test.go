@@ -33,6 +33,21 @@ func TestNoteIsBoundToIDAndRevision(t *testing.T) {
 	}
 }
 
+func TestFileIsBoundToID(t *testing.T) {
+	key := NewVaultKey()
+	b := NewBox(key)
+	sealed := b.SealFile(id, []byte("scan"))
+	if got, err := b.OpenFile(id, sealed); err != nil || string(got) != "scan" {
+		t.Fatalf("open = %q, %v", got, err)
+	}
+	if _, err := b.OpenFile(strings.Repeat("0", 32), sealed); err != ErrOpen {
+		t.Fatal("opened under another id")
+	}
+	if _, err := b.OpenNote(id, 1, sealed); err != ErrOpen {
+		t.Fatal("a file opened as a note")
+	}
+}
+
 func TestPaddingHidesLength(t *testing.T) {
 	b := NewBox(NewVaultKey())
 	if x, y := len(b.SealNote(id, 1, nil)), len(b.SealNote(id, 1, make([]byte, 252))); x != y {

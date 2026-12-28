@@ -2,9 +2,11 @@
 package vault
 
 import (
+	"cmp"
 	"database/sql"
 	"database/sql/driver"
 	"io"
+	"strings"
 
 	"sealnote.local/desktop/internal/crypt"
 )
@@ -22,7 +24,7 @@ func NewPreview(notes ...Note) (*Vault, error) {
 		return nil, err
 	}
 	for _, n := range notes {
-		n.ID = newID()
+		n.ID = cmp.Or(n.ID, NewID())
 		e := &entry{edits: 1}
 		e.set(n)
 		v.notes[n.ID] = e
@@ -30,11 +32,11 @@ func NewPreview(notes ...Note) (*Vault, error) {
 	return v, nil
 }
 
-// noDB is a database that takes every write and holds nothing.
+// noDB is a database that takes every write and holds only attachments.
 type noDB struct{}
 
 func (noDB) Open(string) (driver.Conn, error)           { return noDB{}, nil }
-func (noDB) Prepare(string) (driver.Stmt, error)        { return noDB{}, nil }
+func (noDB) Prepare(q string) (driver.Stmt, error)      { return fileStmt{query: q}, nil }
 func (noDB) Begin() (driver.Tx, error)                  { return noDB{}, nil }
 func (noDB) Commit() error                              { return nil }
 func (noDB) Rollback() error                            { return nil }
@@ -44,3 +46,42 @@ func (noDB) Exec([]driver.Value) (driver.Result, error) { return driver.RowsAffe
 func (noDB) Query([]driver.Value) (driver.Rows, error)  { return noDB{}, nil }
 func (noDB) Columns() []string                          { return []string{"value"} }
 func (noDB) Next([]driver.Value) error                  { return io.EOF }
+
+var previewFiles = map[string][]byte{}
+
+type fileStmt struct {
+	noDB
+	query string
+}
+
+func (s fileStmt) Exec(args []driver.Value) (driver.Result, error) {
+	if strings.HasPrefix(s.query, "INSERT INTO files") {
+		previewFiles[args[0].(string)] = args[2].([]byte)
+	}
+	return driver.RowsAffected(1), nil
+}
+
+func (s fileStmt) Query(args []driver.Value) (driver.Rows, error) {
+	if len(args) == 1 && strings.Contains(s.query, "FROM files WHERE id") {
+		if blob, ok := previewFiles[args[0].(string)]; ok {
+			if strings.Contains(s.query, "length(blob)") {
+				return &oneRow{value: int64(len(blob))}, nil
+			}
+			return &oneRow{value: blob}, nil
+		}
+	}
+	return noDB{}, nil
+}
+
+type oneRow struct {
+	noDB
+	value driver.Value
+}
+
+func (r *oneRow) Next(dest []driver.Value) error {
+	if r.value == nil {
+		return io.EOF
+	}
+	dest[0], r.value = r.value, nil
+	return nil
+}

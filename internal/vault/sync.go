@@ -1,11 +1,13 @@
 package vault
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"strconv"
+	"time"
 
 	"sealnote.local/desktop/internal/crypt"
 	"sealnote.local/desktop/internal/remote"
@@ -195,13 +197,33 @@ func (v *Vault) Sync(ctx context.Context) (changed bool, err error) {
 	if changed, err = v.pull(ctx, c); err != nil {
 		return changed, err
 	}
-	conflicts, err := v.push(ctx, c)
-	if err != nil || !conflicts {
-		return changed || conflicts, err
+	v.mu.Lock()
+	files := v.stale || changed
+	v.stale = false
+	v.mu.Unlock()
+	var there map[string]time.Time
+	var fileErr error
+	if files {
+		// Attachments go first, so that no device meets a note without them. The notes do not wait for one that fails.
+		there, fileErr = v.sendFiles(ctx, c)
 	}
-	// The conflicts left copies, which go out now rather than with the next sync.
-	_, err = v.push(ctx, c)
-	return true, err
+	conflicts, err := v.push(ctx, c)
+	if err == nil && conflicts {
+		// The conflicts left copies, which go out now rather than with the next sync.
+		changed = true
+		_, err = v.push(ctx, c)
+	}
+	if files && err == nil && fileErr == nil {
+		var got bool
+		got, fileErr = v.fetchFiles(ctx, c, there)
+		changed = changed || got
+	}
+	if conflicts || files && (err != nil || fileErr != nil) {
+		v.mu.Lock()
+		v.stale = true
+		v.mu.Unlock()
+	}
+	return changed, cmp.Or(err, fileErr)
 }
 
 func (v *Vault) cursor() (int64, error) {
@@ -264,7 +286,18 @@ func (v *Vault) take(items []remote.Item, cursor int64) (changed bool, err error
 				n.gen = old.note.gen
 				if !n.sameContent(old.note) {
 					n.gen++
-					if old.edits > 0 && !old.note.Deleted {
+					switch {
+					case n.Deleted:
+						if err := dropVersions(tx, n.ID); err != nil {
+							return err
+						}
+					case old.edits == 0 && !n.sameWords(old.note) && v.versionDue(old.note, n):
+						if err := v.keepVersion(tx, old); err != nil {
+							return err
+						}
+					}
+					// Of two changes to a notebook the server's stays: a copy of one would help nobody.
+					if old.edits > 0 && !old.note.Deleted && old.note.Kind == "" {
 						e := &entry{edits: 1}
 						e.set(v.conflictCopy(old.note))
 						if err := v.put(tx, e); err != nil {
@@ -377,7 +410,9 @@ func (v *Vault) sent(p pending, rev int64) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	old := v.notes[p.change.ID]
-	e := &entry{note: old.note, low: old.low, base: rev, edits: old.edits - p.edits}
+	e := new(entry)
+	*e = *old
+	e.base, e.edits = rev, old.edits-p.edits
 	var err error
 	if e.edits == 0 {
 		err = putBlob(v.db, e, p.change.Blob)
@@ -395,7 +430,9 @@ func (v *Vault) rebase(id string, base int64) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	old := v.notes[id]
-	e := &entry{note: old.note, low: old.low, base: base, edits: max(old.edits, 1)}
+	e := new(entry)
+	*e = *old
+	e.base, e.edits = base, max(old.edits, 1)
 	if err := v.put(v.db, e); err != nil {
 		return err
 	}
@@ -417,7 +454,9 @@ func (v *Vault) Disconnect(ctx context.Context) error {
 	err := inTx(v.db, func(tx *sql.Tx) error {
 		// Another server knows none of these notes, so each becomes a new one.
 		for id, old := range v.notes {
-			e := &entry{note: old.note, low: old.low, edits: 1}
+			e := new(entry)
+			*e = *old
+			e.base, e.edits = 0, 1
 			if err := v.put(tx, e); err != nil {
 				return err
 			}
@@ -429,7 +468,7 @@ func (v *Vault) Disconnect(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	v.account, v.notes = nil, next
+	v.account, v.notes, v.stale = nil, next, true
 	// The session expires by itself when the server cannot be told.
 	_ = remote.New(a.Server, a.Token).Logout(ctx)
 	return nil

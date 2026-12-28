@@ -85,6 +85,7 @@ type Client struct {
 	base  string
 	token string
 	http  *http.Client
+	files *http.Client // with the time a large file needs
 }
 
 // NormalizeURL is the address of a server as typed, made whole. Plain HTTP is for this machine only: the notes are encrypted anyway, but the login key and the session are not.
@@ -111,11 +112,11 @@ func NormalizeURL(s string) (string, error) {
 
 // New returns a client of the server at base, which NormalizeURL returned. token is empty before a login.
 func New(base, token string) *Client {
-	return &Client{base: base, token: token, http: &http.Client{
-		Timeout: 2 * time.Minute,
+	client := func(timeout time.Duration) *http.Client {
 		// The API never redirects, and following one would send the credentials elsewhere.
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}}
+		return &http.Client{Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	}
+	return &Client{base: base, token: token, http: client(2 * time.Minute), files: client(15 * time.Minute)}
 }
 
 func (c *Client) Prelogin(ctx context.Context, email string) (crypt.KDF, error) {
@@ -170,44 +171,93 @@ func (c *Client) Push(ctx context.Context, changes []Change) ([]Result, error) {
 	return out.Results, err
 }
 
+// Files returns the IDs of the attachments the server has, with when it got each.
+func (c *Client) Files(ctx context.Context) (map[string]time.Time, error) {
+	var out struct {
+		Files []struct {
+			ID      string
+			Created int64
+		}
+	}
+	if err := c.do(ctx, "GET", "/v1/files", nil, &out); err != nil {
+		return nil, err
+	}
+	files := make(map[string]time.Time, len(out.Files))
+	for _, f := range out.Files {
+		files[f.ID] = time.Unix(f.Created, 0)
+	}
+	return files, nil
+}
+
+func (c *Client) PutFile(ctx context.Context, id string, blob []byte) error {
+	res, err := c.send(ctx, c.files, "PUT", "/v1/files/"+id, "application/octet-stream", bytes.NewReader(blob))
+	if err != nil {
+		return err
+	}
+	return res.Body.Close()
+}
+
+func (c *Client) File(ctx context.Context, id string) ([]byte, error) {
+	res, err := c.send(ctx, c.files, "GET", "/v1/files/"+id, "", nil)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	return io.ReadAll(io.LimitReader(res.Body, maxResponse))
+}
+
+func (c *Client) DeleteFile(ctx context.Context, id string) error {
+	return c.do(ctx, "DELETE", "/v1/files/"+id, nil, nil)
+}
+
 func (c *Client) do(ctx context.Context, method, path string, in, out any) error {
 	var body io.Reader
+	mime := ""
 	if in != nil {
 		b, err := json.Marshal(in)
 		if err != nil {
 			return err
 		}
-		body = bytes.NewReader(b)
+		body, mime = bytes.NewReader(b), "application/json"
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.base+path, body)
-	if err != nil {
-		return err
-	}
-	if in != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
-	}
-	res, err := c.http.Do(req)
+	res, err := c.send(ctx, c.http, method, path, mime, body)
 	if err != nil {
 		return err
 	}
 	defer res.Body.Close()
-	limited := io.LimitReader(res.Body, maxResponse)
-	if res.StatusCode < 200 || res.StatusCode > 299 {
-		e := &Error{Status: res.StatusCode}
-		if json.NewDecoder(limited).Decode(e) != nil || e.Message == "" {
-			e.Message = "The server gave an unexpected answer."
-		}
-		e.Status = res.StatusCode
-		return e
-	}
 	if out == nil {
 		return nil
 	}
-	if err := json.NewDecoder(limited).Decode(out); err != nil {
+	if err := json.NewDecoder(io.LimitReader(res.Body, maxResponse)).Decode(out); err != nil {
 		return fmt.Errorf("remote: read answer: %w", err)
 	}
 	return nil
+}
+
+// send makes a request and returns its answer when that is a success, with a body to close.
+func (c *Client) send(ctx context.Context, client *http.Client, method, path, mime string, body io.Reader) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, method, c.base+path, body)
+	if err != nil {
+		return nil, err
+	}
+	if mime != "" {
+		req.Header.Set("Content-Type", mime)
+	}
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if res.StatusCode < 200 || res.StatusCode > 299 {
+		defer res.Body.Close()
+		e := &Error{Status: res.StatusCode}
+		if json.NewDecoder(io.LimitReader(res.Body, maxResponse)).Decode(e) != nil || e.Message == "" {
+			e.Message = "The server gave an unexpected answer."
+		}
+		e.Status = res.StatusCode
+		return nil, e
+	}
+	return res, nil
 }

@@ -41,12 +41,15 @@ func remoteImage(cx *core.Scope, p richeditor.NodeProps) core.Node {
 	}}
 }
 
+func extensions(cx *core.Scope) []richeditor.Extension {
+	return append(richeditor.StarterKit(richeditor.StarterOptions{Link: richeditor.LinkOptions{Open: func(href string) { openLink(cx, href) }}}),
+		richeditor.TableKit(richeditor.TableOptions{}))
+}
+
 func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 	colors := ui.ColorsOf(cx)
 	trashed := !d.note.Trashed.IsZero()
-	exts := append(richeditor.StarterKit(richeditor.StarterOptions{Link: richeditor.LinkOptions{Open: func(href string) { openLink(cx, href) }}}),
-		richeditor.TableKit(richeditor.TableOptions{}))
-	session, err := richeditor.NewSession(richeditor.SessionConfig{Extensions: exts, JSON: d.note.Doc, ReadOnly: trashed})
+	session, err := richeditor.NewSession(richeditor.SessionConfig{Extensions: extensions(cx), JSON: d.note.Doc, ReadOnly: trashed})
 	if err != nil {
 		// Showing an empty editor would invite writing over the note.
 		return core.View{Style: core.Style{Padding: core.All(24)}, Children: []core.Node{
@@ -78,6 +81,9 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 	return core.View{Style: fill, Children: []core.Node{
 		top,
 		page(core.Style{Padding: core.Edges{Top: 26, Left: pageInset, Right: pageInset}, Gap: 6},
+			core.Show{When: func() bool { return s.notebooksOf(d) != "" }, Then: func(*core.Scope) core.Node {
+				return core.Text{TestID: "notebooks-of", MaxLines: 1, ContentFunc: func() string { return s.notebooksOf(d) }, Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)}
+			}},
 			ui.Input{Label: "Title", Placeholder: "Note title", TestID: "title", Value: title.Get, AutoFocus: !d.kept, Readonly: trashed,
 				Style: plain.Merge(core.Style{Height: core.Pt(42), FontSize: 28, FontWeight: core.FontWeightSemibold}),
 				OnChange: func(t string) {
@@ -94,11 +100,14 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 					Style:       plain}
 			}},
 		),
-		uirich.View{Editor: session, TestID: "editor", Label: "Note", Placeholder: "Start writing…",
-			NodeViews: map[string]richeditor.NodeView{"image": remoteImage, "inlineImage": remoteImage},
+		core.View{Style: fill, OnFileDrop: s.dropFiles, Children: []core.Node{uirich.View{Editor: session, TestID: "editor", Label: "Note", Placeholder: "Start writing…",
+			NodeViews: s.nodeViews(),
 			OnChange:  func(int) { s.changed() },
 			Styles:    richeditor.Styles{Content: core.Style{FontSize: 15, LineHeight: 25, Gap: 10, Width: core.Pct(100), MaxWidth: core.Pt(pageWidth), AlignSelf: core.AlignCenter, Padding: core.Edges{Top: 10, Bottom: 48, Left: pageInset, Right: pageInset}}},
-			Style:     fill},
+			Style:     fill}}},
+		core.Show{When: func() bool { return s.notice.Get() != "" }, Then: func(*core.Scope) core.Node {
+			return bar(core.Edges{Top: 1}, core.Text{TestID: "notice", ContentFunc: s.notice.Get, Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1)}), StyleFunc: ui.Colored(colors.Danger)})
+		}},
 		core.Show{When: func() bool { return s.saveErr.Get() != "" }, Then: func(*core.Scope) core.Node {
 			return bar(core.Edges{Top: 1}, core.Text{TestID: "save-error", ContentFunc: func() string { return "Not saved. " + s.saveErr.Get() }, Style: ui.TypeBody, StyleFunc: ui.Colored(colors.Danger)})
 		}},
@@ -114,6 +123,8 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 			core.Text{TestID: "saved", Style: ui.TypeCaption.Merge(core.Style{Padding: core.Symmetric(0, 6)}), StyleFunc: ui.Colored(colors.Muted), ContentFunc: func() string {
 				s.marks.Get()
 				switch {
+				case s.attaching.Get():
+					return "Attaching…"
 				case s.saveErr.Get() != "":
 					return "Not saved"
 				case s.unsaved.Get():
@@ -157,6 +168,18 @@ func (s *state) formatting(session *richeditor.Session, rev *core.Signal[int]) c
 	}}
 }
 
+// notebooksOf names the notebooks a note is in.
+func (s *state) notebooksOf(d *draft) string {
+	s.marks.Get()
+	var out []string
+	for _, id := range d.note.Notebooks {
+		if name := notebookPath(id, s.notebooks.Get()); name != "" {
+			out = append(out, name)
+		}
+	}
+	return strings.Join(out, ", ")
+}
+
 // actions are the buttons for the open note as a whole.
 func (s *state) actions(d *draft) core.Node {
 	is := func(f func(vault.Note) bool) func() bool {
@@ -172,8 +195,11 @@ func (s *state) actions(d *draft) core.Node {
 		}
 	}
 	return core.View{Style: core.Style{Direction: core.Row, Gap: 2, FlexShrink: core.NoShrink}, Children: []core.Node{
+		ui.IconButton{Icon: lucide.Paperclip, Label: "Attach files", TestID: "attach", Disabled: s.attaching.Get, OnPress: s.chooseFiles},
 		ui.IconButton{Icon: lucide.Pin, LabelFunc: label(pinned, "Unpin", "Pin"), Selected: pinned, TestID: "pin", OnPress: func() { s.mark(d.note.ID, togglePin) }},
 		ui.IconButton{Icon: lucide.Star, LabelFunc: label(starred, "Remove from favorites", "Add to favorites"), Selected: starred, TestID: "star", OnPress: func() { s.mark(d.note.ID, toggleStar) }},
+		ui.Menu{TestID: "note-menu", Align: core.AlignEnd, Trigger: ui.Button{Icon: lucide.Ellipsis, Label: "Notebooks, color and history", Variant: ui.ButtonGhost, Side: 28},
+			Children: s.organize(func() string { return d.note.ID }, func() vault.Note { s.marks.Get(); return d.note })},
 		ui.IconButton{Icon: lucide.Trash, Label: "Move to trash", TestID: "delete", OnPress: func() {
 			if !d.kept && !d.dirty {
 				s.dropTab(d.note.ID) // nothing was written

@@ -44,6 +44,7 @@ func (s *state) notesScreen(cx *core.Scope) core.Node {
 		}},
 		s.panels(cx),
 		s.eraseDialog(),
+		s.removeDialog(),
 	}}
 }
 
@@ -57,7 +58,7 @@ func (s *state) navigation(cx *core.Scope) core.Node {
 		return core.Text{Content: strconv.Itoa(n), Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)}
 	}
 	item := func(id string, icon func() *core.SVG, n int) ui.SidebarItem {
-		return ui.SidebarItem{ID: id, Text: strings.TrimPrefix(sectionTitle(id), "#"), Icon: icon, Trailing: number(n), TestID: "go-" + id}
+		return ui.SidebarItem{ID: id, Text: strings.TrimPrefix(sectionTitle(id, nil), "#"), Icon: icon, Trailing: number(n), TestID: "go-" + id}
 	}
 	return core.View{Style: fill, Children: []core.Node{
 		core.View{Style: fill.Merge(core.Style{Padding: core.Edges{Top: 8}}), Children: []core.Node{
@@ -68,6 +69,18 @@ func (s *state) navigation(cx *core.Scope) core.Node {
 					item(sectionStarred, lucide.Star, c.starred),
 					item(sectionTrash, lucide.Trash, c.trash),
 				}}}
+				var colored []ui.SidebarItem
+				for _, color := range vault.Colors {
+					if n := c.colors[color]; n > 0 {
+						it := item(colorPrefix+color, nil, n)
+						it.Leading, it.LeadingWidth = dot(func() string { return color }, 12), 16
+						colored = append(colored, it)
+					}
+				}
+				if len(colored) > 0 {
+					out = append(out, ui.SidebarSection{Title: "Colors", Collapsible: true, Items: colored})
+				}
+				out = append(out, s.notebookSection(colors, c, number))
 				if len(c.tags) > 0 {
 					tags := ui.SidebarSection{Title: "Tags", Collapsible: true}
 					for _, t := range c.tags {
@@ -101,8 +114,11 @@ func (s *state) navigation(cx *core.Scope) core.Node {
 				core.Show{When: func() bool { return s.server.Get() != "" }, Then: func(*core.Scope) core.Node {
 					return ui.IconButton{Icon: lucide.CircleUser, Label: "Sync account", TestID: "account", OnPress: func() { s.openPanel(panelAccount) }}
 				}},
-				ui.IconButton{Icon: lucide.KeyRound, Label: "Change password", TestID: "change-password", OnPress: func() { s.openPanel(panelPassword) }},
 				ui.IconButton{Icon: func() *core.SVG { return looks[look(cx)].icon() }, LabelFunc: func() string { return looks[look(cx)].label }, TestID: "theme", OnPress: func() { nextLook(s.app) }},
+				ui.Menu{TestID: "more", Placement: core.PlaceTop, Trigger: ui.Button{Icon: lucide.Ellipsis, Label: "More", Variant: ui.ButtonGhost, Side: 28}, Children: []core.Node{
+					ui.MenuItem{Text: "Import from Notesnook…", Icon: lucide.FileInput, TestID: "import", OnSelect: s.openImport},
+					ui.MenuItem{Text: "Change password…", Icon: lucide.KeyRound, TestID: "change-password", OnSelect: func() { s.openPanel(panelPassword) }},
+				}},
 				ui.IconButton{Icon: lucide.Lock, Label: "Lock", Shortcut: "mod+l", TestID: "lock", OnPress: s.lock},
 			}},
 		}},
@@ -120,7 +136,7 @@ func (s *state) list(cx *core.Scope) core.Node {
 	}
 	return core.View{Style: fill, Children: []core.Node{
 		core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, Padding: core.Edges{Top: 10, Left: 14, Right: 12, Bottom: 8}}, Children: []core.Node{
-			core.Text{TestID: "section", Role: core.RoleHeader, MaxLines: 1, ContentFunc: func() string { return sectionTitle(s.section.Get()) }, Style: ui.TypeHeading.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
+			core.Text{TestID: "section", Role: core.RoleHeader, MaxLines: 1, ContentFunc: func() string { return sectionTitle(s.section.Get(), s.notebooks.Get()) }, Style: ui.TypeHeading.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
 			core.Show{When: func() bool { return s.section.Get() == sectionTrash && s.counts.Get().trash > 0 }, Then: func(*core.Scope) core.Node {
 				return ui.Button{Text: "Empty", TestID: "empty-trash", Variant: ui.ButtonGhost, OnPress: func() {
 					var ids []string
@@ -161,6 +177,8 @@ func (s *state) list(cx *core.Scope) core.Node {
 					return "The trash is empty."
 				case s.section.Get() == sectionStarred:
 					return "No favorites yet. Star a note to find it here."
+				case strings.HasPrefix(s.section.Get(), notebookPrefix):
+					return "This notebook is empty. Press + to write a note in it."
 				}
 				return "No notes yet. Press + to write one."
 			}},
@@ -190,6 +208,7 @@ func (s *state) noteRow(cx *core.Scope, at func() row) core.Node {
 		}},
 		core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, MinWidth: core.Pt(0)}, Children: []core.Node{
 			core.Text{ContentFunc: func() string { return when(note().Updated, time.Now()) }, Style: core.Style{FontSize: 11, LineHeight: 15, FlexShrink: core.NoShrink}, StyleFunc: ui.Colored(colors.Muted)},
+			core.Show{When: func() bool { return note().Color != "" }, Then: func(*core.Scope) core.Node { return dot(func() string { return note().Color }, 9) }},
 			glyph(lucide.Pin(), func() bool { return note().Pinned }),
 			glyph(lucide.Star(), func() bool { return note().Starred }),
 			core.Text{ContentFunc: func() string {
@@ -220,6 +239,7 @@ func (s *state) noteRow(cx *core.Scope, at func() row) core.Node {
 			ui.MenuItem{Text: "Open in new tab", Icon: lucide.Plus, OnSelect: func() { s.openNote(id(), true) }},
 			ui.MenuItem{Text: pin, Icon: lucide.Pin, OnSelect: func() { s.mark(id(), togglePin) }},
 			ui.MenuItem{Text: star, Icon: lucide.Star, OnSelect: func() { s.mark(id(), toggleStar) }},
+			core.Group(s.organize(id, note)),
 			ui.MenuSeparator{},
 			ui.MenuItem{Text: "Move to trash", Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: func() { s.trash(id()) }},
 		}

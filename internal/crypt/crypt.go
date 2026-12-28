@@ -125,11 +125,11 @@ func UnwrapVaultKey(wrap, wrapped []byte) ([]byte, error) {
 
 // Box seals what a vault keeps, under keys derived from the vault key.
 type Box struct {
-	notes, local cipher.AEAD
+	notes, files, local cipher.AEAD
 }
 
 func NewBox(vaultKey []byte) *Box {
-	return &Box{notes: newAEAD(derive(vaultKey, "sealnote/v1/notes")), local: newAEAD(derive(vaultKey, "sealnote/v1/local"))}
+	return &Box{notes: newAEAD(derive(vaultKey, "sealnote/v1/notes")), files: newAEAD(derive(vaultKey, "sealnote/v1/files")), local: newAEAD(derive(vaultKey, "sealnote/v1/local"))}
 }
 
 // SealNote encrypts revision rev of the note id. The id and the revision are bound to it, so a server can neither swap two notes nor pass an old revision off as a new one.
@@ -145,7 +145,22 @@ func (b *Box) OpenNote(id string, rev int64, sealed []byte) ([]byte, error) {
 	return unpad(padded)
 }
 
-// SealLocal encrypts a setting that stays on this device.
+// SealFile encrypts the attachment id. A file never changes, so it has no revision.
+func (b *Box) SealFile(id string, plain []byte) []byte {
+	return seal(b.files, pad(plain), fileContext(id))
+}
+
+func (b *Box) OpenFile(id string, sealed []byte) ([]byte, error) {
+	padded, err := open(b.files, sealed, fileContext(id))
+	if err != nil {
+		return nil, err
+	}
+	return unpad(padded)
+}
+
+func fileContext(id string) []byte { return []byte("sealnote/v1/file/" + id) }
+
+// SealLocal encrypts what stays on this device: settings and old versions of notes.
 func (b *Box) SealLocal(name string, plain []byte) []byte {
 	return seal(b.local, plain, []byte(name))
 }

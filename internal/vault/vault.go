@@ -30,6 +30,8 @@ var (
 	ErrTampered      = errors.New("vault: the server sent data that does not belong to this vault")
 	ErrShortPassword = fmt.Errorf("vault: the password needs at least %d characters", MinPassword)
 	ErrExists        = errors.New("vault: a vault already exists here")
+	ErrFileTooLarge  = errors.New("vault: the file is too large")
+	ErrNoFile        = errors.New("vault: the file is not on this device")
 )
 
 const (
@@ -39,6 +41,8 @@ const (
 	// pushItems and pushBytes keep a push within the server's limits, base64 included.
 	pushItems = 100
 	pushBytes = 10 << 20
+	// MaxFile is the largest attachment.
+	MaxFile = 50 << 20
 )
 
 const schema = `
@@ -51,6 +55,18 @@ CREATE TABLE IF NOT EXISTS notes (
 	base_rev INTEGER NOT NULL,
 	dirty    INTEGER NOT NULL,
 	blob     BLOB NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS versions (
+	seq     INTEGER PRIMARY KEY AUTOINCREMENT,
+	note_id TEXT NOT NULL,
+	files   TEXT NOT NULL,
+	blob    BLOB NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS versions_note ON versions(note_id, seq);
+CREATE TABLE IF NOT EXISTS files (
+	id    TEXT PRIMARY KEY,
+	added INTEGER NOT NULL,
+	blob  BLOB NOT NULL
 ) STRICT;
 `
 
@@ -74,6 +90,12 @@ type Note struct {
 	Tags    []string  `json:"tags,omitempty"`
 	Pinned  bool      `json:"pinned,omitempty"`
 	Starred bool      `json:"starred,omitempty"`
+	Color   string    `json:"color,omitempty"`
+	// Notebooks are the IDs of those the note is in. One that no longer exists counts for nothing.
+	Notebooks []string `json:"notebooks,omitempty"`
+	// Kind is empty for a note and kindNotebook for a notebook, whose name is Title.
+	Kind   string `json:"kind,omitempty"`
+	Parent string `json:"parent,omitempty"` // the notebook a notebook is in
 	// Trashed is when the note went to the trash, zero for one that is not there.
 	Trashed time.Time `json:"trashed,omitzero"`
 	// Deleted marks a note that is gone for good.
@@ -85,7 +107,8 @@ type Note struct {
 
 func (n Note) sameContent(o Note) bool {
 	return n.sameWords(o) && n.Deleted == o.Deleted && n.Pinned == o.Pinned && n.Starred == o.Starred &&
-		n.Trashed.Equal(o.Trashed) && slices.Equal(n.Tags, o.Tags)
+		n.Trashed.Equal(o.Trashed) && slices.Equal(n.Tags, o.Tags) && n.Color == o.Color && slices.Equal(n.Notebooks, o.Notebooks) &&
+		n.Kind == o.Kind && n.Parent == o.Parent
 }
 
 func (n Note) sameWords(o Note) bool { return n.Title == o.Title && n.Doc == o.Doc }
@@ -100,6 +123,7 @@ type account struct {
 type entry struct {
 	note  Note
 	low   string
+	files []string // the attachments it holds, by ID
 	base  int64
 	edits int
 }
@@ -124,6 +148,8 @@ type Vault struct {
 	notes   map[string]*entry
 	account *account
 	now     func() time.Time
+	last    map[string]time.Time // when each note's newest version was kept, since the vault opened
+	stale   bool                 // files here and on the server may differ
 }
 
 // Exists reports whether there is a vault at path.
@@ -376,7 +402,7 @@ func load(db *sql.DB, key []byte) (_ *Vault, err error) {
 			db.Close()
 		}
 	}()
-	v := &Vault{db: db, key: key, box: crypt.NewBox(key), notes: map[string]*entry{}, now: time.Now}
+	v := &Vault{db: db, key: key, box: crypt.NewBox(key), notes: map[string]*entry{}, now: time.Now, last: map[string]time.Time{}, stale: true}
 	if raw, err := getMeta(db, metaAccount); err != nil {
 		return nil, err
 	} else if raw != nil {
@@ -425,6 +451,7 @@ func (v *Vault) Close() error {
 func (e *entry) set(n Note) {
 	e.note = n
 	e.low = strings.ToLower(n.Title + "\n" + n.Text)
+	e.files = fileRefs(n.Doc)
 }
 
 func (v *Vault) open(id string, rev int64, blob []byte) (Note, error) {
@@ -456,7 +483,8 @@ func putBlob(x execer, e *entry, blob []byte) error {
 	return err
 }
 
-func newID() string {
+// NewID returns a random ID for a note, a notebook or a file.
+func NewID() string {
 	b := make([]byte, 16)
 	rand.Read(b)
 	return hex.EncodeToString(b)
@@ -465,13 +493,18 @@ func newID() string {
 // NewNote returns an empty note, which the first Save of it keeps.
 func (v *Vault) NewNote() Note {
 	now := v.now().UTC()
-	return Note{ID: newID(), Created: now, Updated: now}
+	return Note{ID: NewID(), Created: now, Updated: now}
 }
 
 // Save keeps n and returns it as saved. When a sync replaced the note since n was read, n is kept beside it as a conflict copy, whose ID the returned note has.
 func (v *Vault) Save(n Note) (Note, error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	return v.save(n, false)
+}
+
+// save is Save for a caller that holds mu. keep keeps the replaced text as a version however new it is.
+func (v *Vault) save(n Note, keep bool) (Note, error) {
 	old := v.notes[n.ID]
 	if old != nil {
 		if n.sameContent(old.note) {
@@ -496,8 +529,25 @@ func (v *Vault) Save(n Note) (Note, error) {
 		e.base, e.edits = old.base, old.edits+1
 	}
 	e.set(n)
-	if err := v.put(v.db, e); err != nil {
+	keep = old != nil && !n.Deleted && !n.sameWords(old.note) && (keep || v.versionDue(old.note, n))
+	var err error
+	if keep || n.Deleted {
+		err = inTx(v.db, func(tx *sql.Tx) error {
+			if keep {
+				err = v.keepVersion(tx, old)
+			} else {
+				err = dropVersions(tx, n.ID)
+			}
+			return errors.Join(err, v.put(tx, e))
+		})
+	} else {
+		err = v.put(v.db, e)
+	}
+	if err != nil {
 		return n, err
+	}
+	if len(e.files) > 0 && (old == nil || !slices.Equal(e.files, old.files)) {
+		v.stale = true
 	}
 	v.notes[n.ID] = e
 	return n, nil
@@ -514,12 +564,12 @@ func (v *Vault) Delete(id string) error {
 	if !ok {
 		return nil
 	}
-	_, err := v.Save(Note{ID: id, Created: n.Created, Deleted: true, gen: n.gen})
+	_, err := v.Save(Note{ID: id, Kind: n.Kind, Created: n.Created, Deleted: true, gen: n.gen})
 	return err
 }
 
 func (v *Vault) conflictCopy(n Note) Note {
-	n.ID, n.gen, n.Updated = newID(), 0, v.now().UTC()
+	n.ID, n.gen, n.Updated = NewID(), 0, v.now().UTC()
 	n.Title = strings.TrimSpace(n.Title + " (conflict copy)")
 	return n
 }
@@ -529,7 +579,7 @@ func (v *Vault) Get(id string) (Note, bool) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	e := v.notes[id]
-	if e == nil || e.note.Deleted {
+	if e == nil || e.note.Deleted || e.note.Kind != "" {
 		return Note{}, false
 	}
 	return e.note, true
@@ -543,7 +593,7 @@ func (v *Vault) Notes(query string) []Note {
 	out := make([]Note, 0, len(v.notes))
 next:
 	for _, e := range v.notes {
-		if e.note.Deleted {
+		if e.note.Deleted || e.note.Kind != "" {
 			continue
 		}
 		for _, w := range words {

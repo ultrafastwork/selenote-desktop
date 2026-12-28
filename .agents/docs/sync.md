@@ -15,7 +15,23 @@ Each local note has `base`, the last revision seen on the server, and `edits`, t
 | Edited while a push runs | Push accepted | The rest is sealed again for the next revision |
 | Any | Revision lower than `base`, or a blob that does not open | Sync stops with `ErrTampered` |
 
-Tags, the pin, the star and the trash count as content: pinning a note here while its text changes elsewhere also makes a conflict copy.
+Tags, notebooks, the color, the pin, the star and the trash count as content: pinning a note here while its text changes elsewhere also makes a conflict copy.
+
+A notebook is an item too, with `kind` `notebook`. Of two changes to one the server's stays, without a copy. Deleting a notebook leaves its id in its notes, where it counts for nothing.
+
+## Attachments
+
+Every device keeps every attachment. When notes or attachments have changed, a sync lists the server's files, sends those its notes name and the server lacks, pushes the notes, then fetches what is missing here. This mends itself: whichever device has a needed file sends it again.
+
+- Here, a file that no note and no old version names is removed at an unlock, a day after it came.
+- On the server, one that no note names is removed 7 days after it came. The delay covers a note still on its way from another device.
+- A file that cannot be sent, as on a full server, does not hold back the notes.
+
+## Versions
+
+Old versions stay on the device that saw the change. One is kept when a note changes after 5 minutes of rest or 5 minutes of writing, when most of its text goes, and before a restore. The newest 50 stay. Deleting a note for good deletes them.
+
+## The editor
 
 `Note.gen` covers the editor: it goes up when a sync replaces a note, so saving text that was typed over the older version makes a conflict copy instead of overwriting.
 

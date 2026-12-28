@@ -203,6 +203,12 @@ func (s *state) panels(cx *core.Scope) core.Node {
 			return s.passwordPanel(cx)
 		case panelReconnect:
 			return s.reconnectPanel(cx)
+		case panelNotebook:
+			return s.notebookPanel(cx)
+		case panelHistory:
+			return s.historyPanel(cx)
+		case panelImport:
+			return s.importPanel(cx)
 		}
 		return core.View{}
 	})

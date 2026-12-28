@@ -1,6 +1,7 @@
 package main
 
 import (
+	"archive/zip"
 	"context"
 	"errors"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"sealnote.local/desktop/internal/crypt"
+	"sealnote.local/desktop/internal/notesnook"
 	"sealnote.local/desktop/internal/remote"
 	"sealnote.local/desktop/internal/vault"
 )
@@ -50,6 +52,9 @@ const (
 	panelAccount
 	panelPassword
 	panelReconnect
+	panelNotebook
+	panelHistory
+	panelImport
 )
 
 // draft is the note in the editor.
@@ -85,6 +90,16 @@ type state struct {
 	erasing  *core.Signal[[]string] // the notes a dialog asks about deleting for good
 	selected *ui.Selection
 	draft    *draft
+
+	notebooks *core.Signal[[]vault.Notebook]
+	naming    naming                // what the notebook dialog is about
+	removing  *core.Signal[string]  // the notebook a dialog asks about deleting
+	history   *core.Signal[history] // of the note its dialog is about
+	report    *core.Signal[string]  // of the last import
+	files     *core.Signal[int]     // counts the times attachments arrived
+	attaching *core.Signal[bool]
+	notice    *core.Signal[string] // what went wrong with an attachment
+
 	opened   *core.Signal[int] // counts the notes put in the editor, which is built again for each
 	marks    *core.Signal[int] // counts the changes of tags, pins and the like
 	unsaved  *core.Signal[bool]
@@ -112,6 +127,13 @@ func start(app *core.Scope, path string) *state {
 		section:   core.NewSignal(app, sectionNotes),
 		tabs:      core.NewSignalFunc(app, []string(nil), slices.Equal[[]string]),
 		erasing:   core.NewSignalFunc(app, []string(nil), nil),
+		notebooks: core.NewSignalFunc(app, []vault.Notebook(nil), slices.Equal[[]vault.Notebook]),
+		removing:  core.NewSignal(app, ""),
+		history:   core.NewSignalFunc(app, history{}, nil),
+		report:    core.NewSignal(app, ""),
+		files:     core.NewSignal(app, 0),
+		attaching: core.NewSignal(app, false),
+		notice:    core.NewSignal(app, ""),
 		marks:     core.NewSignal(app, 0),
 		unsaved:   core.NewSignal(app, false),
 		query:     core.NewSignal(app, ""),
@@ -152,6 +174,7 @@ func (s *state) menu() []desktop.MenuItem {
 	return []desktop.MenuItem{
 		{Label: "File", Items: []desktop.MenuItem{
 			{Label: "New Note", Shortcut: "mod+n", Disabled: locked, OnSelect: s.newNote},
+			{Label: "Import from Notesnook…", Disabled: locked, OnSelect: s.openImport},
 			{Separator: true},
 			{Label: "Sync Now", Shortcut: "mod+r", Disabled: locked || s.server.Get() == "", OnSelect: s.sync},
 			{Label: "Lock", Shortcut: "mod+l", Disabled: locked, OnSelect: s.lock},
@@ -210,6 +233,7 @@ func (s *state) enter(v *vault.Vault, next screen) {
 	s.refresh()
 	s.show(next)
 	s.sync()
+	go v.Tidy() // what it cannot remove now it will the next time
 }
 
 // lock forgets the notes and asks for the password again. It waits while the recovery key shows, which is not shown again.
@@ -235,6 +259,11 @@ func (s *state) lock() {
 	s.erasing.Set(nil)
 	s.rows.Set(nil)
 	s.counts.Set(counts{})
+	s.notebooks.Set(nil)
+	s.removing.Set("")
+	s.history.Set(history{})
+	s.report.Set("")
+	s.naming = naming{}
 	s.query.Set("")
 	s.panel.Set(panelNone)
 	s.show(screenUnlock)
@@ -259,8 +288,18 @@ func (s *state) refresh() {
 	all := s.vault.Notes("")
 	c := count(all)
 	section := s.section.GetUntracked()
-	if tag, ok := strings.CutPrefix(section, tagPrefix); ok && !slices.ContainsFunc(c.tags, func(t tagCount) bool { return t.name == tag }) {
-		section = sectionNotes // the last note with the tag lost it
+	notebooks := s.vault.Notebooks()
+	s.notebooks.Set(notebooks)
+	gone := false
+	if tag, ok := strings.CutPrefix(section, tagPrefix); ok {
+		gone = !slices.ContainsFunc(c.tags, func(t tagCount) bool { return t.name == tag })
+	} else if color, ok := strings.CutPrefix(section, colorPrefix); ok {
+		gone = c.colors[color] == 0
+	} else if id, ok := strings.CutPrefix(section, notebookPrefix); ok {
+		gone = !slices.ContainsFunc(notebooks, func(b vault.Notebook) bool { return b.ID == id })
+	}
+	if gone {
+		section = sectionNotes
 		s.section.Set(section)
 	}
 	if q := s.query.GetUntracked(); q != "" {
@@ -298,6 +337,7 @@ func (s *state) edit(n vault.Note, kept, fresh bool) {
 		at = slices.Index(s.tabs.GetUntracked(), s.draft.note.ID)
 	}
 	s.draft = &draft{note: n, kept: kept}
+	s.notice.Set("")
 	s.unsaved.Set(false)
 	tabs := slices.Clone(s.tabs.GetUntracked())
 	switch {
@@ -391,6 +431,10 @@ func (s *state) newNote() {
 		n.Starred = true
 	case strings.HasPrefix(section, tagPrefix):
 		n.Tags = []string{strings.TrimPrefix(section, tagPrefix)}
+	case strings.HasPrefix(section, colorPrefix):
+		n.Color = strings.TrimPrefix(section, colorPrefix)
+	case strings.HasPrefix(section, notebookPrefix):
+		n.Notebooks = []string{strings.TrimPrefix(section, notebookPrefix)}
 	}
 	s.edit(n, false, true)
 }
@@ -554,6 +598,7 @@ func (s *state) synced(v *vault.Vault, changed bool, err error) {
 		return
 	}
 	if changed {
+		s.files.Update(func(i int) int { return i + 1 })
 		s.flush()
 		s.refresh()
 		s.reopen()
@@ -610,6 +655,10 @@ func explain(err error) string {
 		return "Use at least 10 characters."
 	case errors.Is(err, vault.ErrTooLarge):
 		return "This note is too large. Shorten it or split it."
+	case errors.Is(err, vault.ErrFileTooLarge):
+		return "Files can be up to 50 MB."
+	case errors.Is(err, zip.ErrFormat), errors.Is(err, notesnook.ErrNotExport):
+		return "This is not a zip file of exported notes. A Notesnook backup (.nnbackupz) does not work here."
 	case errors.Is(err, vault.ErrTampered):
 		return "Sync stopped: the server sent data that does not match this vault."
 	case errors.Is(err, crypt.ErrWeakKDF):

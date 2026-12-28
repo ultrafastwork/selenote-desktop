@@ -1,0 +1,178 @@
+package notesnook
+
+import (
+	"archive/zip"
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"sealnote.local/desktop/internal/vault"
+)
+
+const picture = "0a1b2c3d4e5f6071-beach photo.png"
+
+const page1 = `<!DOCTYPE html>
+<html lang="en-US"><head>
+<meta charset="utf-8" /><title>Trip &amp; plans</title>
+<meta name="created-at" content="03-02-2025 09:15 AM" />
+<meta name="updated-at" content="04-02-2025 11:30 PM" />
+<meta name="pinned" content="true" /><meta name="favorite" content="true" />
+<meta name="color" content="Purple" /><meta name="tags" content="Travel, to do" />
+<link rel="stylesheet" href="https://app.notesnook.com/assets/editor-styles.css"><style>p { color: red }</style>
+</head><body>
+<h1>Trip &amp; plans</h1>
+<p>Some <strong>bold</strong> <em>words</em> and a <a href="https://example.com/x">link</a>.</p>
+<ul class="checklist"><li class="checked"><p>Tickets</p></li><li><p>Tent</p></li></ul>
+<p>Before <span class="image-container" data-align="center"><img src="./attachments/` + picture + `" alt="beach photo.png" width="10" height="10" /></span> after</p>
+<p><a href="./attachments/ffffffffffffffff-list.pdf" title="list.pdf">list.pdf</a></p>
+<pre class="codeblock language-go"><code><span class="token">a</span> := 1<br>b := 2</code></pre>
+<p><br/></p>
+<table><tbody><tr><th><p>Day</p></th><th><p>Place</p></th></tr><tr><td><p>1</p></td><td><p>Lombok</p></td></tr></tbody></table>
+<p>Area <span class="math-inline math-node"><span class="katex"><span class="katex-mathml"><math><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">x^2</annotation></semantics></math></span><span class="katex-html">xx</span></span></span>, see <a href="./Other.html">Other</a>.</p>
+<p><img src="./attachments/eeeeeeeeeeeeeeee-gone.png" alt="gone.png" /></p>
+</body></html>`
+
+const page2 = `---
+title: "Soup \"red\""
+created_at: 05-03-2025 08:00 PM
+updated_at: 05-03-2025 08:05 PM
+favorite: true
+color: "teal"
+tags: "food"
+---
+
+# Soup "red"
+
+- [x] beets
+- [ ] dill
+
+<img class="" src="../attachments/` + picture + `" alt="beach photo.png" width="1" height="1" />
+
+<a href="./attachments/ffffffffffffffff-list.pdf" title="list.pdf">list.pdf</a>
+`
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func export(t *testing.T, files ...string) *zip.Reader {
+	t.Helper()
+	var b bytes.Buffer
+	w := zip.NewWriter(&b)
+	for i := 0; i < len(files); i += 2 {
+		f, err := w.CreateHeader(&zip.FileHeader{Name: files[i], Method: zip.Deflate, Modified: time.Date(2024, 5, 6, 7, 8, 0, 0, time.UTC)})
+		must(t, err)
+		_, err = f.Write([]byte(files[i+1]))
+		must(t, err)
+	}
+	must(t, w.Close())
+	r, err := zip.NewReader(bytes.NewReader(b.Bytes()), int64(b.Len()))
+	must(t, err)
+	return r
+}
+
+func TestImport(t *testing.T) {
+	v, _, err := vault.Create(filepath.Join(t.TempDir(), "vault.db"), "correct horse")
+	must(t, err)
+	defer v.Close()
+	home, err := v.AddNotebook("Home", "")
+	must(t, err)
+
+	files := []string{
+		"Travel/Asia/Trip & plans.html", page1,
+		"Home/Trip & plans.html", page1,
+		"Home/Soup -red-.md", page2,
+		"_archive/Old.txt", "Old\n\nfirst line\nsecond line",
+		"attachments/" + picture, "PNG",
+		"attachments/ffffffffffffffff-list.pdf", "PDF",
+		"attachments/dddddddddddddddd-page.html", "<p>an attachment, not a note</p>",
+	}
+	calls := 0
+	rep, err := Import(t.Context(), v, export(t, files...), func(int, int) { calls++ })
+	must(t, err)
+	if rep.Notes != 3 || rep.Notebooks != 2 || rep.Files != 2 || calls != 4 {
+		t.Fatalf("report %+v after %d calls", rep, calls)
+	}
+	if len(rep.Problems) == 0 || !strings.Contains(rep.Problems[0], "gone.png") {
+		t.Errorf("problems %q do not name the missing attachment", rep.Problems)
+	}
+	notes := map[string]vault.Note{}
+	for _, n := range v.Notes("") {
+		notes[n.Title] = n
+	}
+
+	trip := notes["Trip & plans"]
+	if !trip.Pinned || !trip.Starred || trip.Color != "purple" || !slices.Equal(trip.Tags, []string{"travel", "to do"}) || len(trip.Notebooks) != 2 || !slices.Contains(trip.Notebooks, home.ID) {
+		t.Errorf("the trip's marks are %+v", trip)
+	}
+	if want := time.Date(2025, 2, 4, 23, 30, 0, 0, time.Local); !trip.Updated.Equal(want) {
+		t.Errorf("the trip is from %v, want %v", trip.Updated, want)
+	}
+	for _, want := range []string{`"checked":true`, `"checked":false`, vault.ImagePrefix, vault.FilePrefix, `beach photo.png`, `list.pdf`, `a := 1\nb := 2`, `"tableHeader"`, `x^2`, `https://example.com/x`} {
+		if !strings.Contains(trip.Doc, want) {
+			t.Errorf("the trip lacks %s: %s", want, trip.Doc)
+		}
+	}
+	for _, want := range []string{"Some bold words and a link.", "Before", "after", "see Other."} {
+		if !strings.Contains(trip.Text, want) {
+			t.Errorf("the trip's text lacks %q: %q", want, trip.Text)
+		}
+	}
+	for _, not := range []string{"color: red", "Trip & plans", "xx", "Other.html"} {
+		if strings.Contains(trip.Doc, not) {
+			t.Errorf("the trip holds %q", not)
+		}
+	}
+
+	soup := notes[`Soup "red"`]
+	if !soup.Starred || soup.Color != "" || !slices.Equal(soup.Tags, []string{"food", "teal"}) || !slices.Equal(soup.Notebooks, []string{home.ID}) {
+		t.Errorf("the soup's marks are %+v", soup)
+	}
+	for _, want := range []string{`"taskList"`, vault.ImagePrefix, vault.FilePrefix} {
+		if !strings.Contains(soup.Doc, want) {
+			t.Errorf("the soup lacks %s: %s", want, soup.Doc)
+		}
+	}
+	i := strings.Index(soup.Doc, vault.ImagePrefix) + len(vault.ImagePrefix)
+	if data, err := v.File(soup.Doc[i : i+32]); err != nil || string(data) != "PNG" {
+		t.Errorf("the soup's picture is %q, %v", data, err)
+	}
+	if old := notes["Old"]; old.Text != "first line\n\nsecond line" || !slices.Equal(old.Tags, []string{"archived"}) || old.Updated.Year() != 2024 {
+		t.Errorf("the old note is %+v", old)
+	}
+
+	// The same export again adds nothing.
+	rep, err = Import(t.Context(), v, export(t, files...), nil)
+	must(t, err)
+	if rep.Notes != 0 || rep.Known != 4 || rep.Notebooks != 0 || len(v.Notes("")) != 3 {
+		t.Errorf("a second import gives %+v", rep)
+	}
+	if _, err := Import(t.Context(), v, export(t, "a.png", "x"), nil); !errors.Is(err, ErrNotExport) {
+		t.Errorf("a zip without notes gives %v", err)
+	}
+}
+
+// TestRealExport imports the export SEALNOTE_EXPORT names, for trying one by hand. It prints counts, never content.
+func TestRealExport(t *testing.T) {
+	name := os.Getenv("SEALNOTE_EXPORT")
+	if name == "" {
+		t.Skip("SEALNOTE_EXPORT is not set")
+	}
+	r, err := zip.OpenReader(name)
+	must(t, err)
+	defer r.Close()
+	v, _, err := vault.Create(filepath.Join(t.TempDir(), "vault.db"), "correct horse")
+	must(t, err)
+	defer v.Close()
+	rep, err := Import(t.Context(), v, &r.Reader, nil)
+	must(t, err)
+	t.Logf("%d notes, %d notebooks, %d files, %d problems", rep.Notes, rep.Notebooks, rep.Files, len(rep.Problems))
+}
