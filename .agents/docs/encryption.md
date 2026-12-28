@@ -37,7 +37,7 @@ A file is written unencrypted only when the user saves a copy or exports the not
 
 `%APPDATA%` holds `vault.db` in the app's folder. Notes in it are the same blobs the server gets. The account's address, email and session token are sealed under the local key, and so are the old versions of notes, which never leave the device. In the clear are the KDF settings, note and attachment ids, which attachments an old version holds, when an attachment came, revisions and the sync cursor.
 
-While unlocked, all notes are decrypted in memory, which is also what the search reads. There is no plaintext index on disk. The vault locks on request and after 10 minutes without input.
+While unlocked, all notes are decrypted in memory, which is also what the search reads. There is no plaintext index on disk. The vault locks on request and after a time without input that the user chooses, from 1 minute to 1 hour, 10 minutes unless changed. A window hidden in the tray stays unlocked until then.
 
 ## What this does not protect against
 

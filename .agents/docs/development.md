@@ -62,6 +62,14 @@ Left out on purpose:
 - Under 1040 points of window width it is a strip of icons, and opens over the list. In a wider window the user chooses.
 - The sort order and that choice are in NSGo's storage, which is not encrypted. Shortcuts name notebooks and tags, so they are in the vault. The filters are cleared by a lock.
 
+## Settings
+
+- `prefs` is one JSON text in NSGo's storage, which is not encrypted. It holds only choices from lists: a free text, such as a title of the user's own for new notes, would have to go in the vault.
+- An open editor cannot follow a change of font or Markdown. `rewrite` saves the note and builds the editor again as the settings close.
+- A dialog opened from the settings leads back to them (`backTo`).
+- The main window is not `desktop.MainWindow` yet while its first view is built. `desktop.CurrentWindow` is.
+- Emptying the trash by age deletes on all devices. A note restored elsewhere meanwhile survives, by the rules in [sync.md](sync.md).
+
 ## Importing from Notesnook
 
 The format was read from Notesnook's source (`export-notes.ts` and the templates in `packages/core`) in December 2026. The tests use a zip made after it, **not a real export**. To try one, without its content being printed:
@@ -92,7 +100,8 @@ $env:SEALNOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 ## Known gaps
 
 - The recovery key cannot be shown again, only replaced.
-- The trash is never emptied by itself.
+- Preferences belong to one device and do not sync.
+- There are no automatic backups.
 - A notebook cannot be moved into another one.
 - An attachment can be saved as a copy, not opened directly: that would leave it unencrypted in a temporary folder.
 - Tabs are forgotten when the vault locks.

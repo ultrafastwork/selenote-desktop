@@ -19,7 +19,9 @@ NSGo is young and its API changes between releases. Read the version in use rath
 | `main.go` | Starts the app with its vault path |
 | `state.go` | The app's state: unlocking, saving, sync timing, error texts |
 | `screens.go` | Forms and dialogs |
-| `sidebar.go` | The sidebar: its tabs, main menu and strip of icons |
+| `sidebar.go` | The sidebar: its tabs and strip of icons |
+| `settings.go` | The settings dialog |
+| `prefs.go` | What the user chose there: where it is kept and what follows it |
 | `notes.go` | Note list and tabs |
 | `editor.go` | The open note |
 | `toolbar.go` | The formatting toolbar and the link dialog |
