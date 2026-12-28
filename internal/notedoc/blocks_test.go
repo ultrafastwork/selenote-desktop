@@ -79,6 +79,13 @@ func TestInsert(t *testing.T) {
 	want(t, "divider", s.HTML(), `<p>one</p><hr><p>x</p>`)
 
 	s = open(t, ``)
+	s.Run(InsertTable)
+	typeIn(s, "a")
+	if n := s.State().Doc.Child(0); n.Type.Name != "table" || n.ChildCount() != 3 || n.Child(0).Child(0).TextContent() != "a" || s.Run(InsertTable) {
+		t.Error("table:", s.JSON())
+	}
+
+	s = open(t, ``)
 	s.Run(InsertDetails)
 	want(t, "current", string(Current(s.State())), string(Summary))
 	typeIn(s, "title")
@@ -120,6 +127,17 @@ func TestLinks(t *testing.T) {
 	pick(t, s, "ha", "ha")
 	s.Run(RemoveLink(LinkAt(s.State())))
 	want(t, "removed", s.HTML(), `<p>see <strong>that</strong> page</p>`)
+
+	s = open(t, `<p>all</p>`)
+	s.HandleKey("Mod-a")
+	if l = LinkAt(s.State()); !CanLink(s.State()) || l.Text != "all" {
+		t.Error("a note selected whole gives", l)
+	}
+	s = open(t, `<p>one</p><p>two</p>`)
+	s.HandleKey("Mod-a")
+	if CanLink(s.State()) {
+		t.Error("a link across paragraphs")
+	}
 
 	for text, address := range map[string]string{"a.b": "https://a.b", "HTTP://a.b": "HTTP://a.b", "a.b:80/c": "https://a.b:80/c", "localhost:80": "https://localhost:80", "me@a.b": "mailto:me@a.b", "mailto:x@y": "mailto:x@y",
 		"": "", "word": "", "two a.b": "", "https://": "", "ftp://a.b": "", "javascript:a.b": "", "data:text/html,a.b": "", "file:///a.b": ""} {

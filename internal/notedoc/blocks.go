@@ -288,6 +288,21 @@ func InsertDivider(s *state, dispatch func(*transaction)) bool {
 	return insertBlocks(s, dispatch, 1, line, s.Schema.Nodes["paragraph"].Create(nil, nil, nil))
 }
 
+// InsertTable puts in a table of three rows, the first a header, and three columns, with the caret in its first cell. A table goes in no other.
+func InsertTable(s *state, dispatch func(*transaction)) bool {
+	if richeditor.IsActive(s, "table", nil) {
+		return false
+	}
+	row := func(cell string) *richeditor.Node {
+		var cells []*richeditor.Node
+		for range 3 {
+			cells = append(cells, s.Schema.Nodes[cell].Create(nil, richeditor.FragmentFrom(s.Schema.Nodes["paragraph"].Create(nil, nil, nil)), nil))
+		}
+		return s.Schema.Nodes["tableRow"].Create(nil, richeditor.FragmentFrom(cells...), nil)
+	}
+	return insertBlocks(s, dispatch, 0, s.Schema.Nodes["table"].Create(nil, richeditor.FragmentFrom(row("tableHeader"), row("tableCell"), row("tableCell")), nil))
+}
+
 // InsertDetails puts the selected blocks in a section that folds, or makes an empty one. The caret goes to its title.
 func InsertDetails(s *state, dispatch func(*transaction)) bool {
 	make := func(content *richeditor.Fragment) *richeditor.Node {

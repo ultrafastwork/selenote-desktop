@@ -4,13 +4,26 @@ import (
 	"github.com/nsgo-dev/nsgo/base/richeditor"
 )
 
+// span is the text that is selected, also when all of a note is.
+func span(s *state) (*richeditor.TextSelection, bool) {
+	sel := s.Selection
+	if _, all := sel.(*richeditor.AllSelection); all {
+		sel = richeditor.TextSelectionBetween(richeditor.SelectionAtStart(s.Doc).FromPos(), richeditor.SelectionAtEnd(s.Doc).ToPos(), 0)
+	}
+	text, ok := sel.(*richeditor.TextSelection)
+	return text, ok
+}
+
 // CanLink says that a link can go where the selection is: not in code, nor across blocks.
 func CanLink(s *state) bool {
-	sel, ok := s.Selection.(*richeditor.TextSelection)
-	if !ok || !sel.FromPos().SameParent(sel.ToPos()) || sel.FromPos().Parent().Type.Spec.Code {
+	sel, ok := span(s)
+	if !ok || !sel.FromPos().SameParent(sel.ToPos()) || !sel.FromPos().Parent().IsTextblock() || sel.FromPos().Parent().Type.Spec.Code {
 		return false
 	}
-	return !richeditor.IsMarkActive(s, s.Schema.Marks["code"], nil) && (sel.Empty() || !s.Doc.RangeHasMark(sel.From(), sel.To(), s.Schema.Marks["code"]))
+	if sel.Empty() {
+		return !marksHere(s)["code"]
+	}
+	return !s.Doc.RangeHasMark(sel.From(), sel.To(), s.Schema.Marks["code"])
 }
 
 // Linked is a link in the text, or the text that could become one.
@@ -22,8 +35,12 @@ type Linked struct {
 // LinkAt is the link the caret is in or the selection starts in, else the selection.
 func LinkAt(s *state) Linked {
 	t := s.Schema.Marks["link"]
-	out := Linked{From: s.Selection.From(), To: s.Selection.To()}
-	r := s.Selection.FromPos()
+	sel, ok := span(s)
+	if !ok {
+		return Linked{}
+	}
+	out := Linked{From: sel.From(), To: sel.To()}
+	r := sel.FromPos()
 	if from, to, ok := richeditor.MarkRange(r, t); ok && from <= out.From && to >= out.To {
 		out.From, out.To = from, to
 		if m := t.IsInSet(s.Doc.Resolve(from).NodeAfter().Marks); m != nil {
