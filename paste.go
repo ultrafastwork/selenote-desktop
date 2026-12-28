@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -41,7 +42,10 @@ func (s *state) pasteFiles(paths []string) {
 			}
 			html := ""
 			if err == nil {
-				html = clipboardHTML(items)
+				html = wholeTable(clipboardHTML(items))
+			}
+			if html == "" {
+				text = strings.TrimRight(text, "\r\n") // Excel ends even a single cell with a line break
 			}
 			d.session.Paste(text, html)
 		})
@@ -78,6 +82,22 @@ func clipboardHTML(items []core.ClipboardItem) string {
 	}
 	return ""
 }
+
+// wholeTable puts the table back around cells from Excel, which leaves it out of the copied part: without it they would become one line. A single cell is no table, and gives "" for its text to be pasted.
+func wholeTable(html string) string {
+	if !tableParts.MatchString(html) {
+		return html
+	}
+	if len(tableCell.FindAllStringIndex(html, 2)) < 2 {
+		return ""
+	}
+	return "<table>" + html + "</table>"
+}
+
+var (
+	tableParts = regexp.MustCompile(`(?i)^\s*<(col|colgroup|thead|tbody|tr)\b`)
+	tableCell  = regexp.MustCompile(`(?i)<t[dh]\b`)
+)
 
 func htmlOffset(data []byte, name string) int {
 	_, after, ok := bytes.Cut(data, []byte(name))

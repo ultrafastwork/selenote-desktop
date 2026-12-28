@@ -9,8 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nsgo-dev/nsgo/base/richeditor"
 	"github.com/nsgo-dev/nsgo/core"
 
+	"sealnote.local/desktop/internal/notedoc"
 	"sealnote.local/desktop/internal/vault"
 )
 
@@ -86,6 +88,30 @@ func TestClipboardHTML(t *testing.T) {
 	for _, bad := range []string{"", "<b>x</b>", "StartFragment:5\r\nEndFragment:999\r\n", "StartFragment:9\r\nEndFragment:2\r\n", "StartFragment:-4\r\nEndFragment:3\r\n", "StartFragment:x\r\nEndFragment:3\r\n"} {
 		if got := read(bad); got != "" {
 			t.Errorf("%q gave %q", bad, got)
+		}
+	}
+}
+
+// TestExcelCells pastes what Excel copies: the rows of a table without the table.
+func TestExcelCells(t *testing.T) {
+	const cells = "\r\n <col width=64 span=2 style='width:48pt'>\r\n <tr height=20 style='height:15.0pt'>\r\n  <td height=20 class=xl63 width=64>Fruit</td>\r\n  <td class=xl63>Count</td>\r\n </tr>\r\n <tr height=20>\r\n  <td height=20>Apple</td>\r\n  <td align=right>3</td>\r\n </tr>\r\n"
+	session, err := richeditor.NewSession(richeditor.SessionConfig{Extensions: notedoc.Extensions(notedoc.Options{})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	session.Paste("Fruit\tCount\r\nApple\t3\r\n", wholeTable(cells))
+	doc := session.JSON()
+	for what, n := range map[string]int{`"table"`: 1, `"tableRow"`: 2, `"tableCell"`: 4, `"Fruit"`: 1, `"3"`: 1} {
+		if got := strings.Count(doc, what); got != n {
+			t.Errorf("%d of %s, want %d, in %s", got, what, n, doc)
+		}
+	}
+	if got := wholeTable("\r\n <col width=64>\r\n <tr height=20>\r\n  <td>Fruit</td>\r\n </tr>\r\n"); got != "" {
+		t.Errorf("a single cell gave %q", got)
+	}
+	for _, html := range []string{"", "<p>x</p>", "<table><tr><td>x</td></tr></table>"} {
+		if got := wholeTable(html); got != html {
+			t.Errorf("%q became %q", html, got)
 		}
 	}
 }
