@@ -1,0 +1,213 @@
+// Package remote speaks the sync server's protocol, described in .agents/docs/protocol.md of the sealnote-server repository.
+package remote
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"sealnote.local/desktop/internal/crypt"
+)
+
+const maxResponse = 64 << 20
+
+// ErrInsecure refuses a server reached without TLS.
+var ErrInsecure = errors.New("remote: the server address must start with https://")
+
+// Error is an answer of the server that is not a success.
+type Error struct {
+	Status  int
+	Code    string
+	Message string
+}
+
+func (e *Error) Error() string { return fmt.Sprintf("remote: %s (%d %s)", e.Message, e.Status, e.Code) }
+
+// IsUnauthorized reports whether err says that the credentials are wrong or the session is over.
+func IsUnauthorized(err error) bool {
+	var e *Error
+	return errors.As(err, &e) && e.Status == http.StatusUnauthorized
+}
+
+type Session struct {
+	Token              string `json:"token"`
+	WrappedKey         []byte `json:"wrapped_key"`
+	RecoveryWrappedKey []byte `json:"recovery_wrapped_key"`
+}
+
+type Registration struct {
+	Email              string    `json:"email"`
+	KDF                crypt.KDF `json:"kdf"`
+	AuthKey            []byte    `json:"auth_key"`
+	WrappedKey         []byte    `json:"wrapped_key"`
+	RecoveryAuth       []byte    `json:"recovery_auth"`
+	RecoveryWrappedKey []byte    `json:"recovery_wrapped_key"`
+}
+
+// NewPassword replaces the password. AuthKey is the current login key for a change; Email and RecoveryAuth are for a recovery.
+type NewPassword struct {
+	AuthKey       []byte    `json:"auth_key,omitempty"`
+	Email         string    `json:"email,omitempty"`
+	RecoveryAuth  []byte    `json:"recovery_auth,omitempty"`
+	KDF           crypt.KDF `json:"kdf"`
+	NewAuthKey    []byte    `json:"new_auth_key"`
+	NewWrappedKey []byte    `json:"new_wrapped_key"`
+}
+
+type Item struct {
+	ID   string `json:"id"`
+	Rev  int64  `json:"rev"`
+	Seq  int64  `json:"seq"`
+	Blob []byte `json:"blob"`
+}
+
+type Change struct {
+	ID      string `json:"id"`
+	BaseRev int64  `json:"base_rev"`
+	Blob    []byte `json:"blob"`
+}
+
+type Result struct {
+	Item
+	Conflict bool `json:"conflict"`
+}
+
+type Client struct {
+	base  string
+	token string
+	http  *http.Client
+}
+
+// NormalizeURL is the address of a server as typed, made whole. Plain HTTP is for this machine only: the notes are encrypted anyway, but the login key and the session are not.
+func NormalizeURL(s string) (string, error) {
+	s = strings.TrimRight(strings.TrimSpace(s), "/")
+	if s != "" && !strings.Contains(s, "://") {
+		s = "https://" + s
+	}
+	u, err := url.Parse(s)
+	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return "", errors.New("remote: the server address is not valid")
+	}
+	if u.Scheme == "http" {
+		host := u.Hostname()
+		ip := net.ParseIP(host)
+		if host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+			return "", ErrInsecure
+		}
+	} else if u.Scheme != "https" {
+		return "", ErrInsecure
+	}
+	return u.String(), nil
+}
+
+// New returns a client of the server at base, which NormalizeURL returned. token is empty before a login.
+func New(base, token string) *Client {
+	return &Client{base: base, token: token, http: &http.Client{
+		Timeout: 2 * time.Minute,
+		// The API never redirects, and following one would send the credentials elsewhere.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}}
+}
+
+func (c *Client) Prelogin(ctx context.Context, email string) (crypt.KDF, error) {
+	var out struct{ KDF crypt.KDF }
+	err := c.do(ctx, "POST", "/v1/prelogin", map[string]string{"email": email}, &out)
+	return out.KDF, err
+}
+
+func (c *Client) Register(ctx context.Context, r Registration) (Session, error) {
+	var out Session
+	err := c.do(ctx, "POST", "/v1/accounts", r, &out)
+	return out, err
+}
+
+func (c *Client) Login(ctx context.Context, email string, authKey []byte) (Session, error) {
+	var out Session
+	err := c.do(ctx, "POST", "/v1/sessions", map[string]any{"email": email, "auth_key": authKey}, &out)
+	return out, err
+}
+
+func (c *Client) Logout(ctx context.Context) error {
+	return c.do(ctx, "DELETE", "/v1/sessions/current", nil, nil)
+}
+
+func (c *Client) ChangePassword(ctx context.Context, p NewPassword) (Session, error) {
+	var out Session
+	err := c.do(ctx, "PUT", "/v1/password", p, &out)
+	return out, err
+}
+
+func (c *Client) Recover(ctx context.Context, p NewPassword) (Session, error) {
+	var out Session
+	err := c.do(ctx, "POST", "/v1/recovery", p, &out)
+	return out, err
+}
+
+func (c *Client) Pull(ctx context.Context, since int64) (items []Item, more bool, err error) {
+	var out struct {
+		Items []Item
+		More  bool
+	}
+	err = c.do(ctx, "GET", "/v1/items?since="+strconv.FormatInt(since, 10), nil, &out)
+	return out.Items, out.More, err
+}
+
+func (c *Client) Push(ctx context.Context, changes []Change) ([]Result, error) {
+	var out struct{ Results []Result }
+	err := c.do(ctx, "POST", "/v1/items", map[string]any{"items": changes}, &out)
+	if err == nil && len(out.Results) != len(changes) {
+		err = errors.New("remote: the server answered for other changes than were sent")
+	}
+	return out.Results, err
+}
+
+func (c *Client) do(ctx context.Context, method, path string, in, out any) error {
+	var body io.Reader
+	if in != nil {
+		b, err := json.Marshal(in)
+		if err != nil {
+			return err
+		}
+		body = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.base+path, body)
+	if err != nil {
+		return err
+	}
+	if in != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
+	res, err := c.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	limited := io.LimitReader(res.Body, maxResponse)
+	if res.StatusCode < 200 || res.StatusCode > 299 {
+		e := &Error{Status: res.StatusCode}
+		if json.NewDecoder(limited).Decode(e) != nil || e.Message == "" {
+			e.Message = "The server gave an unexpected answer."
+		}
+		e.Status = res.StatusCode
+		return e
+	}
+	if out == nil {
+		return nil
+	}
+	if err := json.NewDecoder(limited).Decode(out); err != nil {
+		return fmt.Errorf("remote: read answer: %w", err)
+	}
+	return nil
+}

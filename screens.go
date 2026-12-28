@@ -1,0 +1,296 @@
+package main
+
+import (
+	"context"
+	"time"
+
+	"github.com/nsgo-dev/nsgo/base"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
+	"github.com/nsgo-dev/nsgo/ui"
+
+	"sealnote.local/desktop/internal/vault"
+)
+
+func (s *state) root(cx *core.Scope) core.Node {
+	colors := ui.ColorsOf(cx)
+	return core.View{Style: core.Style{FlexGrow: 1}, StyleFunc: func() core.Style {
+		return core.Style{Background: colors.Background(), Color: colors.Text()}
+	}, Children: []core.Node{core.Dynamic(func(cx *core.Scope) core.Node {
+		switch s.screen.Get() {
+		case screenCreate:
+			return s.createScreen(cx)
+		case screenSignIn:
+			return s.signInScreen(cx)
+		case screenUnlock:
+			return s.unlockScreen(cx)
+		case screenRecover:
+			return s.recoverScreen(cx)
+		case screenRecoveryKey:
+			return s.recoveryKeyScreen(cx)
+		case screenNotes:
+			return s.notesScreen(cx)
+		}
+		return s.welcomeScreen(cx)
+	})}}
+}
+
+// card centers a form in the window.
+func (s *state) card(cx *core.Scope, title, detail string, children ...core.Node) core.Node {
+	colors := ui.ColorsOf(cx)
+	head := []core.Node{
+		core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10}, Children: []core.Node{
+			core.Icon{SVG: lucide.LockKeyhole(), Style: core.Style{Width: core.Pt(22), Height: core.Pt(22)}, StyleFunc: ui.Colored(colors.Accent)},
+			core.Text{Content: title, Role: core.RoleHeader, TestID: "card-title", Style: ui.TypeHeading},
+		}},
+		core.Text{Content: detail, Style: ui.TypeBody, StyleFunc: ui.Colored(colors.Muted)},
+	}
+	return core.View{Style: core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Padding: core.All(24)}, Children: []core.Node{
+		core.View{Style: core.Style{Width: core.Pct(100), MaxWidth: core.Pt(400), Gap: 14}, Children: append(head, children...)},
+	}}
+}
+
+// field is a labelled text field over value.
+func (s *state) field(label, id string, value *core.Signal[string], masked, focus bool, submit func()) core.Node {
+	return core.View{Style: core.Style{Gap: 4}, Children: []core.Node{
+		core.Text{Content: label, Style: ui.TypeLabel},
+		ui.Input{Label: label, TestID: id, Value: value.Get, OnChange: value.Set, Masked: masked, AutoFocus: focus, Disabled: s.busy.Get,
+			OnSubmit: func(string) { submit() }},
+	}}
+}
+
+// issue shows the last error.
+func (s *state) issue(cx *core.Scope) core.Node {
+	colors := ui.ColorsOf(cx)
+	return core.Show{When: func() bool { return s.problem.Get() != "" }, Then: func(*core.Scope) core.Node {
+		return core.Text{TestID: "problem", ContentFunc: s.problem.Get, Style: ui.TypeBody, StyleFunc: ui.Colored(colors.Danger)}
+	}}
+}
+
+func (s *state) submit(text, id string, press func()) core.Node {
+	return ui.Button{Text: text, TestID: id, Busy: s.busy.Get, OnPress: press}
+}
+
+func link(text, id string, press func()) core.Node {
+	return ui.Button{Text: text, TestID: id, Variant: ui.ButtonGhost, OnPress: press}
+}
+
+func (s *state) welcomeScreen(cx *core.Scope) core.Node {
+	return s.card(cx, "Welcome to Sealnote", "Your notes are encrypted on this device. Nobody else can read them, and that includes the server you sync with.",
+		ui.Button{Text: "Create a new vault", TestID: "go-create", OnPress: func() { s.show(screenCreate) }},
+		ui.Button{Text: "Sign in to an existing one", TestID: "go-signin", Variant: ui.ButtonSecondary, OnPress: func() { s.show(screenSignIn) }},
+	)
+}
+
+func (s *state) createScreen(cx *core.Scope) core.Node {
+	password, repeat := core.NewSignal(cx, ""), core.NewSignal(cx, "")
+	create := func() {
+		p := password.GetUntracked()
+		if p != repeat.GetUntracked() {
+			s.problem.Set("The two passwords differ.")
+			return
+		}
+		var v *vault.Vault
+		var recovery string
+		s.work(func(context.Context) (err error) {
+			v, recovery, err = vault.Create(s.path, p)
+			return err
+		}, func() {
+			s.recovery.Set(recovery)
+			s.enter(v, screenRecoveryKey)
+		})
+	}
+	return s.card(cx, "Create your vault", "Choose a password of at least 10 characters. It cannot be reset without the recovery key you get next.",
+		s.field("Password", "password", password, true, true, create),
+		s.field("Repeat password", "repeat", repeat, true, false, create),
+		s.issue(cx),
+		s.submit("Create vault", "create", create),
+		link("Back", "back", func() { s.show(screenWelcome) }),
+	)
+}
+
+func (s *state) recoveryKeyScreen(cx *core.Scope) core.Node {
+	colors := ui.ColorsOf(cx)
+	noted := core.NewSignal(cx, false)
+	return s.card(cx, "Write down your recovery key", "It is the only way back in if you forget your password. It is shown once. Keep it on paper or in a password manager, away from this computer.",
+		core.View{Style: core.Style{Padding: core.All(14), CornerRadius: ui.RadiusControl}, StyleFunc: func() core.Style {
+			return core.Style{Background: colors.Inset()}
+		}, Children: []core.Node{
+			core.Text{TestID: "recovery-key", ContentFunc: s.recovery.Get, Selectable: core.SelectableOn, Style: ui.TypeCode.Merge(core.Style{FontSize: 15, LineHeight: 24})},
+		}},
+		ui.Button{Text: "Copy for one minute", Icon: lucide.Copy, Variant: ui.ButtonSecondary, OnPress: func() {
+			cx.SetClipboard(s.recovery.GetUntracked(), core.ClipboardOptions{Sensitive: true, Expire: time.Minute})
+		}},
+		ui.Checkbox{Text: "I have saved my recovery key", TestID: "noted", Checked: noted.Get, OnChange: noted.Set},
+		ui.Button{Text: "Continue", TestID: "continue", Disabled: func() bool { return !noted.Get() }, OnPress: func() {
+			s.recovery.Set("")
+			s.show(screenNotes)
+		}},
+	)
+}
+
+func (s *state) unlockScreen(cx *core.Scope) core.Node {
+	password := core.NewSignal(cx, "")
+	unlock := func() {
+		p := password.GetUntracked()
+		var v *vault.Vault
+		s.work(func(context.Context) (err error) {
+			v, err = vault.Unlock(s.path, p)
+			return err
+		}, func() { s.enter(v, screenNotes) })
+	}
+	return s.card(cx, "Unlock Sealnote", "Enter your password to open your notes.",
+		s.field("Password", "password", password, true, true, unlock),
+		s.issue(cx),
+		s.submit("Unlock", "unlock", unlock),
+		link("I forgot my password", "forgot", func() { s.show(screenRecover) }),
+	)
+}
+
+func (s *state) recoverScreen(cx *core.Scope) core.Node {
+	key, password, repeat := core.NewSignal(cx, ""), core.NewSignal(cx, ""), core.NewSignal(cx, "")
+	recover := func() {
+		k, p, r := key.GetUntracked(), password.GetUntracked(), repeat.GetUntracked()
+		if p != r {
+			s.problem.Set("The two passwords differ.")
+			return
+		}
+		var v *vault.Vault
+		s.work(func(ctx context.Context) (err error) {
+			v, err = vault.Recover(ctx, s.path, k, p)
+			return err
+		}, func() { s.enter(v, screenNotes) })
+	}
+	return s.card(cx, "Recover your vault", "Enter your recovery key and choose a new password. A vault that syncs needs its server to be reachable for this.",
+		s.field("Recovery key", "recovery", key, false, true, recover),
+		s.field("New password", "password", password, true, false, recover),
+		s.field("Repeat password", "repeat", repeat, true, false, recover),
+		s.issue(cx),
+		s.submit("Set new password", "recover", recover),
+		link("Back", "back", func() { s.show(screenUnlock) }),
+	)
+}
+
+func (s *state) signInScreen(cx *core.Scope) core.Node {
+	server, email, password := core.NewSignal(cx, ""), core.NewSignal(cx, ""), core.NewSignal(cx, "")
+	signIn := func() {
+		sv, em, p := server.GetUntracked(), email.GetUntracked(), password.GetUntracked()
+		var v *vault.Vault
+		s.work(func(ctx context.Context) (err error) {
+			v, err = vault.SignIn(ctx, s.path, sv, em, p)
+			return err
+		}, func() { s.enter(v, screenNotes) })
+	}
+	return s.card(cx, "Sign in", "Bring the notes of an account you have on a sync server to this device.",
+		s.field("Server", "server", server, false, true, signIn),
+		s.field("Email", "email", email, false, false, signIn),
+		s.field("Password", "password", password, true, false, signIn),
+		s.issue(cx),
+		s.submit("Sign in", "signin", signIn),
+		link("Back", "back", func() { s.show(screenWelcome) }),
+	)
+}
+
+// panels is the dialog over the notes, for what concerns the account.
+func (s *state) panels(cx *core.Scope) core.Node {
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		switch s.panel.Get() {
+		case panelConnect:
+			return s.connectPanel(cx)
+		case panelAccount:
+			return s.accountPanel(cx)
+		case panelPassword:
+			return s.passwordPanel(cx)
+		case panelReconnect:
+			return s.reconnectPanel(cx)
+		}
+		return core.View{}
+	})
+}
+
+func (s *state) dialog(title, detail string, footer []core.Node, children ...core.Node) core.Node {
+	return ui.Dialog{Open: func() bool { return true }, Title: title, Description: detail, TestID: "dialog",
+		OnOpenChange: func(open bool, _ base.Reason) {
+			if !open && !s.busy.GetUntracked() {
+				s.openPanel(panelNone)
+			}
+		},
+		Children: children, Footer: footer}
+}
+
+func (s *state) cancel() core.Node {
+	return ui.Button{Text: "Cancel", Variant: ui.ButtonSecondary, Disabled: s.busy.Get, OnPress: func() { s.openPanel(panelNone) }}
+}
+
+func (s *state) connectPanel(cx *core.Scope) core.Node {
+	server, email, password, recovery := core.NewSignal(cx, ""), core.NewSignal(cx, ""), core.NewSignal(cx, ""), core.NewSignal(cx, "")
+	connect := func() {
+		sv, em, p, r, v := server.GetUntracked(), email.GetUntracked(), password.GetUntracked(), recovery.GetUntracked(), s.vault
+		s.work(func(ctx context.Context) error { return v.Register(ctx, sv, em, p, r) }, func() {
+			s.refreshAccount()
+			s.openPanel(panelNone)
+			s.sync()
+		})
+	}
+	return s.dialog("Turn on sync", "This makes an account on your server. The server stores only encrypted notes.",
+		[]core.Node{s.cancel(), s.submit("Create account", "connect", connect)},
+		s.field("Server", "server", server, false, true, connect),
+		s.field("Email", "email", email, false, false, connect),
+		s.field("Vault password", "password", password, true, false, connect),
+		s.field("Recovery key", "recovery", recovery, false, false, connect),
+		s.issue(cx),
+	)
+}
+
+func (s *state) accountPanel(cx *core.Scope) core.Node {
+	disconnect := func() {
+		v := s.vault
+		s.flush()
+		s.work(v.Disconnect, func() {
+			s.refreshAccount()
+			s.openPanel(panelNone)
+		})
+	}
+	return s.dialog("Sync", "Signed in as "+s.email.GetUntracked()+" on "+s.server.GetUntracked()+". Turning sync off keeps your notes here and on the server.",
+		[]core.Node{
+			ui.Button{Text: "Turn off sync", TestID: "disconnect", Variant: ui.ButtonDanger, Busy: s.busy.Get, OnPress: disconnect},
+			ui.Button{Text: "Done", OnPress: func() { s.openPanel(panelNone) }},
+		},
+		s.issue(cx),
+	)
+}
+
+func (s *state) passwordPanel(cx *core.Scope) core.Node {
+	current, password, repeat := core.NewSignal(cx, ""), core.NewSignal(cx, ""), core.NewSignal(cx, "")
+	change := func() {
+		c, p, v := current.GetUntracked(), password.GetUntracked(), s.vault
+		if p != repeat.GetUntracked() {
+			s.problem.Set("The two passwords differ.")
+			return
+		}
+		s.work(func(ctx context.Context) error { return v.ChangePassword(ctx, c, p) }, func() { s.openPanel(panelNone) })
+	}
+	return s.dialog("Change password", "Your other devices will ask for the new password. Your recovery key stays the same.",
+		[]core.Node{s.cancel(), s.submit("Change password", "change", change)},
+		s.field("Current password", "current", current, true, true, change),
+		s.field("New password", "password", password, true, false, change),
+		s.field("Repeat password", "repeat", repeat, true, false, change),
+		s.issue(cx),
+	)
+}
+
+func (s *state) reconnectPanel(cx *core.Scope) core.Node {
+	password := core.NewSignal(cx, "")
+	reconnect := func() {
+		p, v := password.GetUntracked(), s.vault
+		s.work(func(ctx context.Context) error { return v.Reconnect(ctx, p) }, func() {
+			s.openPanel(panelNone)
+			s.sync()
+		})
+	}
+	return s.dialog("Sign in again", "The server ended this device's session. If you changed your password on another device, enter the new one.",
+		[]core.Node{s.cancel(), s.submit("Sign in", "reconnect", reconnect)},
+		s.field("Password", "password", password, true, true, reconnect),
+		s.issue(cx),
+	)
+}

@@ -1,0 +1,549 @@
+// Package vault keeps the notes: encrypted in a local SQLite file, decrypted in memory while unlocked, and synced through a server that cannot read them.
+package vault
+
+import (
+	"cmp"
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	_ "modernc.org/sqlite"
+
+	"sealnote.local/desktop/internal/crypt"
+	"sealnote.local/desktop/internal/remote"
+)
+
+var (
+	ErrWrongPassword = errors.New("vault: wrong password")
+	ErrWrongRecovery = errors.New("vault: wrong recovery key")
+	ErrTooLarge      = errors.New("vault: the note is too large")
+	ErrNoAccount     = errors.New("vault: not connected to a server")
+	ErrTampered      = errors.New("vault: the server sent data that does not belong to this vault")
+	ErrShortPassword = fmt.Errorf("vault: the password needs at least %d characters", MinPassword)
+	ErrExists        = errors.New("vault: a vault already exists here")
+)
+
+const (
+	MinPassword = 10
+	// maxBlob is the largest item the server takes.
+	maxBlob = 4 << 20
+	// pushItems and pushBytes keep a push within the server's limits, base64 included.
+	pushItems = 100
+	pushBytes = 10 << 20
+)
+
+const schema = `
+CREATE TABLE IF NOT EXISTS meta (
+	name  TEXT PRIMARY KEY,
+	value BLOB NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS notes (
+	id       TEXT PRIMARY KEY,
+	base_rev INTEGER NOT NULL,
+	dirty    INTEGER NOT NULL,
+	blob     BLOB NOT NULL
+) STRICT;
+`
+
+// The names of meta's rows.
+const (
+	metaKDF      = "kdf"
+	metaWrapped  = "wrapped_key"
+	metaRecovery = "recovery_wrapped_key"
+	metaAccount  = "account" // sealed
+	metaCursor   = "cursor"
+)
+
+// Note is a note in the clear. Doc is the editor's document as JSON and Text what it says, for the list and the search.
+type Note struct {
+	ID      string    `json:"-"`
+	Title   string    `json:"title,omitempty"`
+	Doc     string    `json:"doc,omitempty"`
+	Text    string    `json:"text,omitempty"`
+	Created time.Time `json:"created"`
+	Updated time.Time `json:"updated"`
+	Deleted bool      `json:"deleted,omitempty"`
+
+	// gen tells an editor's copy from before a sync replaced the note.
+	gen int
+}
+
+func (n Note) sameContent(o Note) bool {
+	return n.Title == o.Title && n.Doc == o.Doc && n.Deleted == o.Deleted
+}
+
+type account struct {
+	Server string `json:"server"`
+	Email  string `json:"email"`
+	Token  string `json:"token"`
+}
+
+// entry is a note with where it stands against the server: base is the revision last seen there, and edits counts the changes since, 0 when there are none.
+type entry struct {
+	note  Note
+	low   string
+	base  int64
+	edits int
+}
+
+// rev is the revision the entry's blob is sealed as: an edited note's is the one the server will give it.
+func (e *entry) rev() int64 {
+	if e.edits > 0 {
+		return e.base + 1
+	}
+	return e.base
+}
+
+// Vault is an unlocked vault. Its methods may be called from any goroutine.
+type Vault struct {
+	db  *sql.DB
+	box *crypt.Box
+
+	syncing sync.Mutex // held through a sync and whatever changes the account
+
+	mu      sync.Mutex // guards what follows and the writes that go with it
+	key     []byte
+	notes   map[string]*entry
+	account *account
+	now     func() time.Time
+}
+
+// Exists reports whether there is a vault at path.
+func Exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+func openDB(path string) (*sql.DB, error) {
+	q := url.Values{}
+	q.Add("_pragma", "busy_timeout(5000)")
+	q.Add("_pragma", "journal_mode(WAL)")
+	q.Add("_pragma", "synchronous(NORMAL)")
+	q.Set("_txlock", "immediate")
+	db, err := sql.Open("sqlite", "file:"+(&url.URL{Path: filepath.ToSlash(path)}).EscapedPath()+"?"+q.Encode())
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	if _, err := db.Exec(schema); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("vault: open %s: %w", filepath.Base(path), err)
+	}
+	return db, nil
+}
+
+type execer interface {
+	Exec(query string, args ...any) (sql.Result, error)
+}
+
+func setMeta(x execer, name string, value []byte) error {
+	_, err := x.Exec(`INSERT INTO meta (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value`, name, value)
+	return err
+}
+
+func getMeta(db *sql.DB, name string) ([]byte, error) {
+	var v []byte
+	err := db.QueryRow(`SELECT value FROM meta WHERE name = ?`, name).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return v, err
+}
+
+func inTx(db *sql.DB, f func(*sql.Tx) error) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := f(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// create makes the file of a new vault, whole or not at all: it is built beside path and moved there once done.
+func create(path string, kdf crypt.KDF, wrapped, recovery, key []byte, acc *account) (*Vault, error) {
+	if Exists(path) {
+		return nil, ErrExists
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, err
+	}
+	tmp := path + ".new"
+	for _, suffix := range []string{"", "-wal", "-shm"} { // left by a creation that was cut short
+		if err := os.Remove(tmp + suffix); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
+	}
+	db, err := openDB(tmp)
+	if err != nil {
+		return nil, err
+	}
+	err = inTx(db, func(tx *sql.Tx) error {
+		k, err := json.Marshal(kdf)
+		if err != nil {
+			return err
+		}
+		if err := errors.Join(setMeta(tx, metaKDF, k), setMeta(tx, metaWrapped, wrapped), setMeta(tx, metaRecovery, recovery)); err != nil {
+			return err
+		}
+		if acc != nil {
+			return saveAccount(tx, crypt.NewBox(key), acc)
+		}
+		return nil
+	})
+	if err = errors.Join(err, db.Close()); err != nil {
+		return nil, err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return nil, err
+	}
+	if db, err = openDB(path); err != nil {
+		return nil, err
+	}
+	return load(db, key)
+}
+
+// Create makes a new vault at path and returns it with the recovery key, which is shown once and kept nowhere.
+func Create(path, password string) (*Vault, string, error) {
+	if err := checkPassword(password); err != nil {
+		return nil, "", err
+	}
+	kdf := crypt.NewKDF()
+	keys, err := crypt.PasswordKeys(password, kdf)
+	if err != nil {
+		return nil, "", err
+	}
+	recovery := crypt.NewRecoveryKey()
+	rkeys, err := crypt.RecoveryKeys(recovery)
+	if err != nil {
+		return nil, "", err
+	}
+	key := crypt.NewVaultKey()
+	v, err := create(path, kdf, crypt.WrapVaultKey(keys.Wrap, key), crypt.WrapVaultKey(rkeys.Wrap, key), key, nil)
+	return v, recovery, err
+}
+
+func checkPassword(p string) error {
+	if len([]rune(p)) < MinPassword {
+		return ErrShortPassword
+	}
+	return nil
+}
+
+// Unlock opens the vault at path with its password.
+func Unlock(path, password string) (*Vault, error) {
+	db, err := openDB(path)
+	if err != nil {
+		return nil, err
+	}
+	keys, err := passwordKeys(db, password)
+	if err == nil {
+		var key []byte
+		if key, err = unwrap(db, metaWrapped, keys.Wrap); err == nil {
+			return load(db, key)
+		}
+		if errors.Is(err, crypt.ErrOpen) {
+			err = ErrWrongPassword
+		}
+	}
+	db.Close()
+	return nil, err
+}
+
+func passwordKeys(db *sql.DB, password string) (crypt.Keys, error) {
+	raw, err := getMeta(db, metaKDF)
+	if err != nil {
+		return crypt.Keys{}, err
+	}
+	var kdf crypt.KDF
+	if err := json.Unmarshal(raw, &kdf); err != nil {
+		return crypt.Keys{}, fmt.Errorf("vault: read settings: %w", err)
+	}
+	return crypt.PasswordKeys(password, kdf)
+}
+
+func unwrap(db *sql.DB, name string, wrap []byte) ([]byte, error) {
+	wrapped, err := getMeta(db, name)
+	if err != nil {
+		return nil, err
+	}
+	return crypt.UnwrapVaultKey(wrap, wrapped)
+}
+
+// Recover opens the vault at path with its recovery key and gives it a new password, on the server too when it is connected to one.
+func Recover(ctx context.Context, path, recovery, password string) (*Vault, error) {
+	if err := checkPassword(password); err != nil {
+		return nil, err
+	}
+	rkeys, err := crypt.RecoveryKeys(recovery)
+	if err != nil {
+		return nil, ErrWrongRecovery
+	}
+	db, err := openDB(path)
+	if err != nil {
+		return nil, err
+	}
+	key, err := unwrap(db, metaRecovery, rkeys.Wrap)
+	if err != nil {
+		db.Close()
+		if errors.Is(err, crypt.ErrOpen) {
+			err = ErrWrongRecovery
+		}
+		return nil, err
+	}
+	v, err := load(db, key)
+	if err != nil {
+		return nil, err
+	}
+	err = v.setPassword(password, func(c *remote.Client, p remote.NewPassword) (remote.Session, error) {
+		p.Email, p.RecoveryAuth = v.account.Email, rkeys.Auth
+		return c.Recover(ctx, p)
+	})
+	if err != nil {
+		v.Close()
+		return nil, err
+	}
+	return v, nil
+}
+
+// SignIn makes a vault at path from an account that exists on a server. Its notes come with the first Sync.
+func SignIn(ctx context.Context, path, server, email, password string) (*Vault, error) {
+	if Exists(path) {
+		return nil, ErrExists
+	}
+	base, err := remote.NormalizeURL(server)
+	if err != nil {
+		return nil, err
+	}
+	kdf, s, key, err := login(ctx, base, email, password)
+	if err != nil {
+		return nil, err
+	}
+	return create(path, kdf, s.WrappedKey, s.RecoveryWrappedKey, key, &account{Server: base, Email: email, Token: s.Token})
+}
+
+func login(ctx context.Context, base, email, password string) (crypt.KDF, remote.Session, []byte, error) {
+	fail := func(err error) (crypt.KDF, remote.Session, []byte, error) {
+		return crypt.KDF{}, remote.Session{}, nil, err
+	}
+	c := remote.New(base, "")
+	kdf, err := c.Prelogin(ctx, email)
+	if err != nil {
+		return fail(err)
+	}
+	keys, err := crypt.PasswordKeys(password, kdf)
+	if err != nil {
+		return fail(err)
+	}
+	s, err := c.Login(ctx, email, keys.Auth)
+	if err != nil {
+		if remote.IsUnauthorized(err) {
+			err = ErrWrongPassword
+		}
+		return fail(err)
+	}
+	key, err := crypt.UnwrapVaultKey(keys.Wrap, s.WrappedKey)
+	if err != nil {
+		return fail(ErrTampered)
+	}
+	return kdf, s, key, nil
+}
+
+// load reads the notes of an opened vault. It closes db when it fails.
+func load(db *sql.DB, key []byte) (_ *Vault, err error) {
+	defer func() {
+		if err != nil {
+			db.Close()
+		}
+	}()
+	v := &Vault{db: db, key: key, box: crypt.NewBox(key), notes: map[string]*entry{}, now: time.Now}
+	if raw, err := getMeta(db, metaAccount); err != nil {
+		return nil, err
+	} else if raw != nil {
+		plain, err := v.box.OpenLocal(metaAccount, raw)
+		if err != nil {
+			return nil, err
+		}
+		v.account = &account{}
+		if err := json.Unmarshal(plain, v.account); err != nil {
+			return nil, err
+		}
+	}
+	rows, err := db.Query(`SELECT id, base_rev, dirty, blob FROM notes`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var e entry
+		var blob []byte
+		if err := rows.Scan(&id, &e.base, &e.edits, &blob); err != nil {
+			return nil, err
+		}
+		n, err := v.open(id, e.rev(), blob)
+		if err != nil {
+			return nil, fmt.Errorf("vault: a saved note cannot be read: %w", err)
+		}
+		e.set(n)
+		v.notes[id] = &e
+	}
+	return v, rows.Err()
+}
+
+// Close locks the vault and forgets its key.
+func (v *Vault) Close() error {
+	v.syncing.Lock()
+	defer v.syncing.Unlock()
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	clear(v.key)
+	clear(v.notes)
+	return v.db.Close()
+}
+
+func (e *entry) set(n Note) {
+	e.note = n
+	e.low = strings.ToLower(n.Title + "\n" + n.Text)
+}
+
+func (v *Vault) open(id string, rev int64, blob []byte) (Note, error) {
+	plain, err := v.box.OpenNote(id, rev, blob)
+	if err != nil {
+		return Note{}, err
+	}
+	n := Note{ID: id}
+	return n, json.Unmarshal(plain, &n)
+}
+
+// put writes e's note as it stands, sealed. The caller holds mu.
+func (v *Vault) put(x execer, e *entry) error {
+	plain, err := json.Marshal(e.note)
+	if err != nil {
+		return err
+	}
+	blob := v.box.SealNote(e.note.ID, e.rev(), plain)
+	if len(blob) > maxBlob {
+		return ErrTooLarge
+	}
+	return putBlob(x, e, blob)
+}
+
+func putBlob(x execer, e *entry, blob []byte) error {
+	_, err := x.Exec(`INSERT INTO notes (id, base_rev, dirty, blob) VALUES (?, ?, ?, ?)
+		ON CONFLICT (id) DO UPDATE SET base_rev = excluded.base_rev, dirty = excluded.dirty, blob = excluded.blob`,
+		e.note.ID, e.base, min(e.edits, 1), blob)
+	return err
+}
+
+func newID() string {
+	b := make([]byte, 16)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+// NewNote returns an empty note, which the first Save of it keeps.
+func (v *Vault) NewNote() Note {
+	now := v.now().UTC()
+	return Note{ID: newID(), Created: now, Updated: now}
+}
+
+// Save keeps n and returns it as saved. When a sync replaced the note since n was read, n is kept beside it as a conflict copy, whose ID the returned note has.
+func (v *Vault) Save(n Note) (Note, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	old := v.notes[n.ID]
+	if old != nil {
+		if n.sameContent(old.note) {
+			return old.note, nil
+		}
+		if n.gen != old.note.gen {
+			c := v.conflictCopy(n)
+			e := &entry{edits: 1}
+			e.set(c)
+			if err := v.put(v.db, e); err != nil {
+				return n, err
+			}
+			v.notes[c.ID] = e
+			return c, nil
+		}
+	}
+	n.Updated = v.now().UTC()
+	e := &entry{edits: 1}
+	if old != nil {
+		e.base, e.edits = old.base, old.edits+1
+	}
+	e.set(n)
+	if err := v.put(v.db, e); err != nil {
+		return n, err
+	}
+	v.notes[n.ID] = e
+	return n, nil
+}
+
+// Delete removes the note, leaving an empty marker that tells the other devices.
+func (v *Vault) Delete(id string) error {
+	v.mu.Lock()
+	n, ok := Note{}, false
+	if e := v.notes[id]; e != nil {
+		n, ok = e.note, true
+	}
+	v.mu.Unlock()
+	if !ok {
+		return nil
+	}
+	_, err := v.Save(Note{ID: id, Created: n.Created, Deleted: true, gen: n.gen})
+	return err
+}
+
+func (v *Vault) conflictCopy(n Note) Note {
+	n.ID, n.gen, n.Updated = newID(), 0, v.now().UTC()
+	n.Title = strings.TrimSpace(n.Title + " (conflict copy)")
+	return n
+}
+
+// Get returns the note id names, and false when there is none.
+func (v *Vault) Get(id string) (Note, bool) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	e := v.notes[id]
+	if e == nil || e.note.Deleted {
+		return Note{}, false
+	}
+	return e.note, true
+}
+
+// Notes returns the notes that hold every word of query, the last changed first.
+func (v *Vault) Notes(query string) []Note {
+	words := strings.Fields(strings.ToLower(query))
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	out := make([]Note, 0, len(v.notes))
+next:
+	for _, e := range v.notes {
+		if e.note.Deleted {
+			continue
+		}
+		for _, w := range words {
+			if !strings.Contains(e.low, w) {
+				continue next
+			}
+		}
+		out = append(out, e.note)
+	}
+	slices.SortFunc(out, func(a, b Note) int { return cmp.Or(b.Updated.Compare(a.Updated), cmp.Compare(a.ID, b.ID)) })
+	return out
+}

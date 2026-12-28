@@ -1,0 +1,40 @@
+# Encryption
+
+Implemented in `internal/crypt`. Not yet reviewed by anyone outside the project.
+
+## Keys
+
+```
+password ──Argon2id──> master ──HKDF──> auth key ──> server, which stores its hash
+                                 └────> wrap key ──> opens the vault key
+
+recovery key (160 random bits) ──HKDF──> recovery auth ──> server, which stores its hash
+                                   └───> recovery wrap ──> opens the vault key
+
+vault key (256 random bits) ──HKDF──> notes key, local key
+```
+
+- Argon2id: 3 passes, 64 MiB, 4 lanes, a random 16-byte salt per password. The app refuses weaker settings from a server, which could otherwise make the login key easy to attack.
+- HKDF-SHA256 with a fixed context string for each key.
+- The vault key is stored twice, encrypted under each wrap key. Changing the password replaces one copy and leaves the notes alone.
+- Passwords are normalized to Unicode NFC.
+
+## Notes
+
+Each note is JSON, padded to a multiple of 256 bytes and sealed with XChaCha20-Poly1305 under a random 24-byte nonce. The associated data is `sealnote/v1/note/<id>/<rev>`, so a server cannot swap two notes or relabel an old revision as a new one.
+
+A blob is `nonce || ciphertext || tag`.
+
+## On this device
+
+`%APPDATA%` holds `vault.db` in the app's folder. Notes in it are the same blobs the server gets. The account's address, email and session token are sealed under the local key. In the clear are the KDF settings, note ids, revisions and the sync cursor.
+
+While unlocked, all notes are decrypted in memory, which is also what the search reads. There is no plaintext index on disk. The vault locks on request and after 10 minutes without input.
+
+## What this does not protect against
+
+- **Malware or someone at the unlocked computer.** They can read what you can. Go also cannot promise that keys and notes are wiped from memory after locking.
+- **A weak password.** Whoever has the vault file or the server's database can guess offline. Argon2id slows this down and cannot prevent it.
+- **A server that withholds changes.** It cannot forge or relabel notes, but it can stop sending new ones, or show a new device an old state.
+- **Metadata.** See "What the server can see" in the server's `protocol.md`.
+- **A stolen vault key.** A new password does not replace the vault key.
