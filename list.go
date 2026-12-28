@@ -252,17 +252,6 @@ func preview(n vault.Note) string {
 	return strings.Join(strings.Fields(string(text)), " ")
 }
 
-func when(at, now time.Time) string {
-	at = at.In(now.Location())
-	switch {
-	case now.Format(time.DateOnly) == at.Format(time.DateOnly):
-		return at.Format("15:04")
-	case now.Year() == at.Year():
-		return at.Format("2 Jan")
-	}
-	return at.Format("2 Jan 2006")
-}
-
 // cleanTags lowercases tags and drops the empty and repeated ones.
 func cleanTags(tags []string) []string {
 	var out []string

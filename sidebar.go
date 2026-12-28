@@ -101,7 +101,7 @@ func (s *state) navigation(cx *core.Scope) core.Node {
 		core.View{Style: bar, StyleFunc: line, Children: []core.Node{
 			core.Text{Content: "Sealnote", MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FontWeight: core.FontWeightSemibold, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Padding: core.Edges{Left: 6}})},
 			s.lockButton(),
-			s.mainMenu(cx, core.PlaceBottom),
+			s.settingsButton(),
 			ui.IconButton{Icon: lucide.PanelLeft, Label: "Fold the sidebar", TestID: "fold-sidebar", OnPress: func() {
 				if s.peek.GetUntracked() {
 					s.peek.Set(false)
@@ -402,26 +402,8 @@ func (s *state) syncButton() core.Node {
 	}}
 }
 
-// mainMenu has what is about the app and not about a note.
-func (s *state) mainMenu(cx *core.Scope, at core.Placement) core.Node {
-	var themes []core.Node
-	for i, l := range looks {
-		themes = append(themes, ui.MenuItem{Text: l.label, Icon: l.icon, TestID: "theme-" + l.name, Checked: func() bool { return look(cx) == i }, OnSelect: func() { setLook(s.app, i) }})
-	}
-	return ui.Menu{TestID: "more", Placement: at, Trigger: ui.Button{Icon: lucide.CircleUser, Label: "Account and settings", Variant: ui.ButtonGhost, Side: 28}, Children: []core.Node{
-		core.Dynamic(func(*core.Scope) core.Node {
-			if s.server.Get() == "" {
-				return ui.MenuItem{Text: "Turn on sync…", Icon: lucide.RefreshCw, TestID: "connect", OnSelect: func() { s.openPanel(panelConnect) }}
-			}
-			return ui.MenuItem{Text: "Sync account…", Icon: lucide.CircleUser, TestID: "account", OnSelect: func() { s.openPanel(panelAccount) }}
-		}),
-		ui.MenuItem{Text: "Change password…", Icon: lucide.KeyRound, TestID: "change-password", OnSelect: func() { s.openPanel(panelPassword) }},
-		ui.MenuItem{Text: "New recovery key…", Icon: lucide.LifeBuoy, TestID: "new-recovery", OnSelect: func() { s.openPanel(panelRecovery) }},
-		ui.MenuSeparator{},
-		ui.Submenu{Text: "Theme", Key: "theme", Back: "Back", Icon: lucide.SunMoon, TestID: "theme", Children: themes},
-		ui.MenuItem{Text: "Import notes…", Icon: lucide.FileInput, TestID: "import", OnSelect: s.openImport},
-		ui.MenuItem{Text: "Export notes…", Icon: lucide.FileOutput, TestID: "export", OnSelect: s.openExport},
-	}}
+func (s *state) settingsButton() core.Node {
+	return ui.IconButton{Icon: lucide.Settings, Label: "Settings", Shortcut: keySettings, TestID: "open-settings", OnPress: s.openSettings}
 }
 
 // strip is the sidebar as icons only.
@@ -481,6 +463,6 @@ func (s *state) strip(cx *core.Scope) core.Node {
 			}
 			return out
 		})}}}},
-		core.View{Style: group, Children: []core.Node{s.syncButton(), s.mainMenu(cx, core.PlaceRight), s.lockButton()}},
+		core.View{Style: group, Children: []core.Node{s.syncButton(), s.settingsButton(), s.lockButton()}},
 	}}
 }

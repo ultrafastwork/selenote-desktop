@@ -493,7 +493,7 @@ func TestImportScreen(t *testing.T) {
 	}
 	pick := bad
 	app.PickFiles = func(nsgotest.FilePick) []core.File { return []core.File{{Name: filepath.Base(pick), Path: pick}} }
-	app.Press("id:more")
+	openPage(app, pageFiles)
 	app.Press("id:import")
 	app.WaitFor("id:choose-export", patience)
 	app.Advance(time.Second)
@@ -544,7 +544,7 @@ func TestNewRecoveryKey(t *testing.T) {
 	app.Press("text:Plan")
 	app.WaitFor("id:editor", patience)
 	app.Type("id:title", "Plan B")
-	app.Press("id:more")
+	openPage(app, pageKeys)
 	app.Press("id:new-recovery")
 	app.WaitFor("id:replace-recovery", patience)
 	app.Advance(time.Second)
@@ -585,7 +585,7 @@ func TestExportScreen(t *testing.T) {
 	app.PickDirectories = func(nsgotest.DirectoryPick) []core.Directory { return []core.Directory{{Path: dir}} }
 	run := func(files int) {
 		t.Helper()
-		app.Press("id:more")
+		openPage(app, pageFiles)
 		app.Press("id:export")
 		app.WaitFor("id:choose-folder", patience)
 		app.Advance(time.Second)
@@ -627,7 +627,7 @@ func TestExportScreen(t *testing.T) {
 	app.Press("id:confirm-delete")
 	app.WaitForGone("id:confirm-delete", patience)
 	app.PickFiles = func(nsgotest.FilePick) []core.File { return []core.File{{Name: "export.zip", Path: files[0]}} }
-	app.Press("id:more")
+	openPage(app, pageFiles)
 	app.Press("id:import")
 	app.WaitFor("id:choose-export", patience)
 	app.Advance(time.Second)

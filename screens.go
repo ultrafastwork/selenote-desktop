@@ -14,6 +14,7 @@ import (
 
 func (s *state) root(cx *core.Scope) core.Node {
 	s.window = cx
+	s.followIn(cx)
 	colors := ui.ColorsOf(cx)
 	return core.View{Style: core.Style{FlexGrow: 1}, StyleFunc: func() core.Style {
 		return core.Style{Background: colors.Background(), Color: colors.Text()}
@@ -214,6 +215,8 @@ func (s *state) panels(cx *core.Scope) core.Node {
 			return s.exportPanel(cx)
 		case panelRecovery:
 			return s.recoveryPanel(cx)
+		case panelSettings:
+			return s.settingsPanel(cx)
 		}
 		return core.View{}
 	})

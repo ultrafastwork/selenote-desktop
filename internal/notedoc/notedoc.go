@@ -15,6 +15,8 @@ type Options struct {
 	OpenLink func(href string)
 	// EditLink lets the user write a link, for its key.
 	EditLink func()
+	// NoMarkdown leaves typed Markdown as it is.
+	NoMarkdown bool
 }
 
 // Extensions are the editor's parts.
@@ -24,14 +26,17 @@ func Extensions(o Options) []richeditor.Extension {
 	for i := range kit {
 		kit[i].Rules = nil // markdown has its own
 	}
-	return append(kit,
+	kit = append(kit,
 		richeditor.TableKit(richeditor.TableOptions{}),
 		richeditor.Details(),
 		keys(o),
 		codeKeys(),
-		markdown(),
 		highlighting(),
 	)
+	if !o.NoMarkdown {
+		kit = append(kit, markdown())
+	}
+	return kit
 }
 
 // Schema is the types alone, to read and write documents without an editor.

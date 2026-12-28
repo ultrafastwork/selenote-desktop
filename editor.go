@@ -44,7 +44,7 @@ func remoteImage(cx *core.Scope, p richeditor.NodeProps) core.Node {
 func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 	colors := ui.ColorsOf(cx)
 	trashed := !d.note.Trashed.IsZero()
-	session, err := richeditor.NewSession(richeditor.SessionConfig{Extensions: notedoc.Extensions(notedoc.Options{OpenLink: func(href string) { openLink(cx, href) }, EditLink: func() { s.editLink(d.session) }}), JSON: d.note.Doc, ReadOnly: trashed})
+	session, err := richeditor.NewSession(richeditor.SessionConfig{Extensions: notedoc.Extensions(notedoc.Options{OpenLink: func(href string) { openLink(cx, href) }, EditLink: func() { s.editLink(d.session) }, NoMarkdown: d.as.NoMarkdown}), JSON: d.note.Doc, ReadOnly: trashed})
 	if err != nil {
 		// Showing an empty editor would invite writing over the note.
 		return core.View{Style: core.Style{Padding: core.All(24)}, Children: []core.Node{
@@ -59,7 +59,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 		s.app.Post(name.Focus)
 	}
 	// The editor takes every key with Ctrl while it has the focus, so the menu does not hear its own.
-	for key, do := range map[string]func(){keyNew: s.newNote, keySync: s.sync, keyLock: s.lock} {
+	for key, do := range map[string]func(){keyNew: s.newNote, keySync: s.sync, keyLock: s.lock, keySettings: s.openSettings} {
 		cx.OnKeyWith(key, core.KeyOptions{When: core.KeyAlways, FocusWithin: text}, do)
 	}
 	cx.Cleanup(session.Subscribe(func(*richeditor.State, []*richeditor.Transaction) { rev.Update(func(n int) int { return n + 1 }) }))
@@ -107,7 +107,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 		core.View{Ref: text, Style: fill, OnFileDrop: s.dropFiles, Children: []core.Node{uirich.View{Editor: session, TestID: "editor", Label: "Note", Placeholder: "Start writing…",
 			NodeViews: s.nodeViews(),
 			OnChange:  func(int) { s.changed() }, OnPasteFiles: s.pasteFiles,
-			Styles: richeditor.Styles{Marks: noteMarks, Nodes: noteNodes, Content: core.Style{FontSize: 15, LineHeight: 25, Gap: 10, Width: core.Pct(100), MaxWidth: core.Pt(pageWidth), AlignSelf: core.AlignCenter, Padding: core.Edges{Top: 10, Bottom: 48, Left: pageInset, Right: pageInset}}},
+			Styles: richeditor.Styles{Marks: noteMarks, Nodes: noteNodes, Content: d.as.text().Merge(core.Style{Gap: 10, Width: core.Pct(100), MaxWidth: core.Pt(pageWidth), AlignSelf: core.AlignCenter, Padding: core.Edges{Top: 10, Bottom: 48, Left: pageInset, Right: pageInset}})},
 			Style:  fill}}},
 		core.Show{When: func() bool { return s.notice.Get() != "" }, Then: func(*core.Scope) core.Node {
 			return bar(core.Edges{Top: 1}, core.Text{TestID: "notice", ContentFunc: s.notice.Get, Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1), Color: core.ColorDanger})})
@@ -136,7 +136,8 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 				case !d.kept:
 					return "New note"
 				}
-				return "Saved, edited " + d.note.Updated.Local().Format("2 Jan 2006 15:04")
+				p, at := s.prefs.Get(), d.note.Updated.Local()
+				return "Saved, edited " + p.day(at) + " " + p.clock(at)
 			}},
 		),
 	}}

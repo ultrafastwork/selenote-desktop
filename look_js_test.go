@@ -146,10 +146,25 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 		app.Advance(time.Second)
 		app.Screenshot(name + "/tab-" + tab)
 	}
-	app.Press("id:more")
+	app.Press("id:open-settings")
+	app.WaitFor("id:page-sync", patience)
+	for _, page := range []string{pageSync, pageKeys, pageAppearance, pageBehaviour, pageEditor, pageDesktop, pagePrivacy, pageFiles} {
+		app.Press("id:page-" + page)
+		app.Advance(time.Second)
+		app.Screenshot(name + "/settings-" + page)
+	}
+	app.Type("id:search-settings", "date")
 	app.Advance(time.Second)
-	app.Screenshot(name + "/main-menu")
-	app.Key("escape")
+	app.Screenshot(name + "/settings-search")
+	app.Post(func() { s.prefer(func(p *prefs) { p.Font, p.FontSize, p.LineHeight = "serif", 18, "wide" }) })
+	app.Press("id:close-settings")
+	app.WaitForGone("id:close-settings", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/note-serif")
+	app.Post(func() {
+		s.prefer(func(p *prefs) { *p = prefs{} })
+		s.rewrite()
+	})
 	app.Advance(time.Second)
 	app.Press("id:notebook >> nth=2")
 	app.Advance(time.Second)

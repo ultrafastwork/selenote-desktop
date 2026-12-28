@@ -49,6 +49,7 @@ func (s *state) notesScreen(cx *core.Scope) core.Node {
 		s.panels(cx),
 		s.eraseDialog(),
 		s.removeDialog(),
+		s.shortenDialog(),
 	}}
 }
 
@@ -164,7 +165,7 @@ func (s *state) noteRow(cx *core.Scope, at func() row) core.Node {
 			return core.Text{ContentFunc: func() string { return preview(note()) }, MaxLines: 2, Style: ui.TypeCaption.Merge(core.Style{LineHeight: 17, Color: core.ColorTextMuted})}
 		}},
 		core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, MinWidth: core.Pt(0)}, Children: []core.Node{
-			core.Text{ContentFunc: func() string { return when(note().Updated, time.Now()) }, Style: core.Style{FontSize: 11, LineHeight: 15, FlexShrink: core.NoShrink, Color: core.ColorTextMuted}},
+			core.Text{ContentFunc: func() string { return s.prefs.Get().when(note().Updated, time.Now()) }, Style: core.Style{FontSize: 11, LineHeight: 15, FlexShrink: core.NoShrink, Color: core.ColorTextMuted}},
 			core.Show{When: func() bool { return note().Color != "" }, Then: func(*core.Scope) core.Node { return dot(func() string { return note().Color }, 9) }},
 			glyph(lucide.Pin(), func() bool { return note().Pinned }),
 			glyph(lucide.Star(), func() bool { return note().Starred }),

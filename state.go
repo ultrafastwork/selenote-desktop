@@ -2,6 +2,7 @@ package main
 
 import (
 	"archive/zip"
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -27,8 +28,6 @@ const (
 	// syncDelay follows a save, and syncEvery brings in what other devices did.
 	syncDelay = 3 * time.Second
 	syncEvery = time.Minute
-	// lockAfter is how long the computer may be left alone before the vault locks.
-	lockAfter = 10 * time.Minute
 )
 
 // screen is what the window shows.
@@ -59,6 +58,7 @@ const (
 	panelLink
 	panelExport
 	panelRecovery
+	panelSettings
 )
 
 // draft is the note in the editor.
@@ -68,6 +68,8 @@ type draft struct {
 	dirty   bool
 	// kept says that the vault has the note, so that its absence means it was deleted.
 	kept bool
+	// as is what the editor was built with.
+	as prefs
 }
 
 // state is the app's. Everything in it belongs to the engine's goroutine; work that takes time runs on others and comes back through Post.
@@ -79,6 +81,7 @@ type state struct {
 
 	screen  *core.Signal[screen]
 	panel   *core.Signal[panel]
+	backTo  panel // where the dialog that is open leads as it closes
 	busy    *core.Signal[bool]
 	problem *core.Signal[string]
 	// recovery is a new recovery key while it is shown.
@@ -113,6 +116,12 @@ type state struct {
 	files                     *core.Signal[int]         // counts the times attachments arrived
 	attaching                 *core.Signal[bool]
 	notice                    *core.Signal[string] // what went wrong with an attachment
+
+	prefs     *core.Signal[prefs]
+	page      *core.Signal[string] // of the settings
+	shorten   *core.Signal[shorten]
+	tray      *desktop.Tray // nil unless the user wants one
+	stopClean func() bool
 
 	opened   *core.Signal[int] // counts the notes put in the editor, which is built again for each
 	marks    *core.Signal[int] // counts the changes of tags, pins and the like
@@ -167,6 +176,9 @@ func start(app *core.Scope, path string) *state {
 		status:         core.NewSignal(app, ""),
 		signedOut:      core.NewSignal(app, false),
 		syncing:        core.NewSignal(app, false),
+		prefs:          core.NewSignal(app, loadPrefs(app)),
+		page:           core.NewSignal(app, pageAppearance),
+		shorten:        core.NewSignal(app, shorten{}),
 	}
 	if vault.Exists(path) {
 		s.screen.Set(screenUnlock)
@@ -174,11 +186,7 @@ func start(app *core.Scope, path string) *state {
 	app.SetTheme(theme())
 	app.SetAppearance(looks[look(app)].mode)
 	app.Effect(func() { desktop.SetApplicationMenu(app, s.menu()) })
-	desktop.WatchIdle(app, lockAfter, func(idle bool) {
-		if idle {
-			s.lock()
-		}
-	})
+	s.follow()
 	app.OnQuit(func(context.Context) {
 		if s.vault != nil {
 			s.flush()
@@ -196,6 +204,8 @@ const (
 	keyNew  = "mod+n"
 	keySync = "mod+r"
 	keyLock = "mod+l"
+
+	keySettings = "mod+,"
 )
 
 func (s *state) menu() []desktop.MenuItem {
@@ -208,6 +218,7 @@ func (s *state) menu() []desktop.MenuItem {
 			{Separator: true},
 			{Label: "Sync Now", Shortcut: keySync, Disabled: locked || s.server.Get() == "", OnSelect: s.sync},
 			{Label: "Lock", Shortcut: keyLock, Disabled: locked, OnSelect: s.lock},
+			{Label: "Settings…", Shortcut: keySettings, Disabled: locked, OnSelect: s.openSettings},
 			{Separator: true},
 			{Role: desktop.MenuQuit},
 		}},
@@ -225,8 +236,26 @@ func (s *state) show(to screen) {
 }
 
 func (s *state) openPanel(p panel) {
+	if p == panelNone {
+		p = s.backTo
+	}
+	s.backTo = panelNone
 	s.problem.Set("")
+	if s.panel.GetUntracked() == panelSettings && p != panelSettings {
+		s.rewrite()
+	}
 	s.panel.Set(p)
+}
+
+// rewrite builds the open editor again if the settings for it changed. What was typed is saved first; if that fails, the editor stays as it is.
+func (s *state) rewrite() {
+	d := s.draft
+	if d == nil || d.as == s.prefs.GetUntracked().written() {
+		return
+	}
+	if s.flush(); s.saveErr.GetUntracked() == "" {
+		s.edit(s.draft.note, s.draft.kept, false)
+	}
 }
 
 // work runs f on a goroutine, shows its error, and runs done back on the engine's when there is none.
@@ -259,8 +288,10 @@ func (s *state) enter(v *vault.Vault, next screen) {
 	s.session, s.end = context.WithCancel(context.Background())
 	s.query.Set("")
 	s.section.Set(sectionNotes)
+	s.tab.Set(cmp.Or(s.prefs.GetUntracked().FirstTab, tabHome))
 	s.refreshAccount()
 	s.refresh()
+	s.clean()
 	s.show(next)
 	s.sync()
 	go v.Tidy() // what it cannot remove now it will the next time
@@ -278,12 +309,12 @@ func (s *state) lock() {
 	v := s.vault
 	s.end()
 	s.vault, s.session, s.end = nil, nil, nil
-	for _, stop := range []func() bool{s.stopSave, s.stopSync} {
+	for _, stop := range []func() bool{s.stopSave, s.stopSync, s.stopClean} {
 		if stop != nil {
 			stop()
 		}
 	}
-	s.stopSave, s.stopSync = nil, nil
+	s.stopSave, s.stopSync, s.stopClean = nil, nil, nil
 	s.clearEditor()
 	s.tabs.Set(nil)
 	s.erasing.Set(nil)
@@ -299,6 +330,8 @@ func (s *state) lock() {
 	s.report.Set("")
 	s.naming = naming{}
 	s.query.Set("")
+	s.backTo = panelNone
+	s.shorten.Set(shorten{})
 	s.panel.Set(panelNone)
 	s.show(screenUnlock)
 	// Close waits for a sync to stop, and the vault can be unlocked again only after it.
@@ -371,7 +404,7 @@ func (s *state) edit(n vault.Note, kept, fresh bool) {
 	if s.draft != nil {
 		at = slices.Index(s.tabs.GetUntracked(), s.draft.note.ID)
 	}
-	s.draft = &draft{note: n, kept: kept}
+	s.draft = &draft{note: n, kept: kept, as: s.prefs.GetUntracked().written()}
 	s.notice.Set("")
 	s.unsaved.Set(false)
 	tabs := slices.Clone(s.tabs.GetUntracked())
@@ -459,6 +492,7 @@ func (s *state) newNote() {
 		return
 	}
 	n := s.vault.NewNote()
+	n.Title = s.prefs.GetUntracked().title(time.Now())
 	switch section := s.section.GetUntracked(); {
 	case section == sectionTrash:
 		s.goTo(sectionNotes)
@@ -643,7 +677,7 @@ func (s *state) synced(v *vault.Vault, changed bool, err error) {
 	switch {
 	case err == nil:
 		s.signedOut.Set(false)
-		s.status.Set("Synced " + time.Now().Format("15:04"))
+		s.status.Set("Synced " + s.prefs.GetUntracked().clock(time.Now()))
 		if again {
 			next = 0
 		}

@@ -106,7 +106,7 @@ func (s *state) notebookHeader(cx *core.Scope, id string) core.Node {
 			return core.Text{TestID: "notebook-about", MaxLines: 5, ContentFunc: func() string { return now().Description }, Style: ui.TypeBody}
 		}},
 		core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10}, Children: []core.Node{
-			core.Text{ContentFunc: func() string { return now().Updated.Local().Format("2 Jan 2006") }, Style: muted},
+			core.Text{ContentFunc: func() string { return s.prefs.Get().day(now().Updated.Local()) }, Style: muted},
 			core.Text{TestID: "notebook-count", ContentFunc: func() string { return plural(s.counts.Get().notebooks[id], "note") }, Style: muted},
 			core.View{Style: core.Style{FlexGrow: 1}},
 			core.View{Style: core.Style{Direction: core.Row, Gap: 2}, Children: []core.Node{
@@ -229,6 +229,7 @@ func (s *state) historyPanel(cx *core.Scope) core.Node {
 			[]core.Node{ui.Button{Text: "Close", OnPress: func() { s.openPanel(panelNone) }}})
 	}
 	var items []core.Node
+	p := s.prefs.GetUntracked()
 	for i, ver := range h.versions {
 		items = append(items, core.View{Role: core.RoleButton, TestID: "version", Label: ver.Saved.Local().Format("2 January 2006 15:04"), OnPress: func(core.PressEvent) { chosen.Set(i) },
 			Style: core.Style{Padding: core.Symmetric(7, 10), CornerRadius: ui.RadiusControl, FlexShrink: core.NoShrink}, StyleFunc: func() core.Style {
@@ -236,7 +237,7 @@ func (s *state) historyPanel(cx *core.Scope) core.Node {
 					return core.Style{Background: colors.Inset()}
 				}
 				return core.Style{Hover: &core.Style{Background: colors.Surface()}}
-			}, Children: []core.Node{core.Text{Content: ver.Saved.Local().Format("2 Jan 2006, 15:04"), Style: ui.TypeCaption}}})
+			}, Children: []core.Node{core.Text{Content: p.day(ver.Saved.Local()) + ", " + p.clock(ver.Saved.Local()), Style: ui.TypeCaption}}})
 	}
 	preview := core.Dynamic(func(cx *core.Scope) core.Node {
 		ver := h.versions[chosen.Get()]
