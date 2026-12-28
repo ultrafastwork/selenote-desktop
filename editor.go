@@ -97,9 +97,9 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 		),
 		core.View{Style: fill, OnFileDrop: s.dropFiles, Children: []core.Node{uirich.View{Editor: session, TestID: "editor", Label: "Note", Placeholder: "Start writing…",
 			NodeViews: s.nodeViews(),
-			OnChange:  func(int) { s.changed() },
-			Styles:    richeditor.Styles{Marks: noteMarks, Nodes: noteNodes, Content: core.Style{FontSize: 15, LineHeight: 25, Gap: 10, Width: core.Pct(100), MaxWidth: core.Pt(pageWidth), AlignSelf: core.AlignCenter, Padding: core.Edges{Top: 10, Bottom: 48, Left: pageInset, Right: pageInset}}},
-			Style:     fill}}},
+			OnChange:  func(int) { s.changed() }, OnPasteFiles: s.pasteFiles,
+			Styles: richeditor.Styles{Marks: noteMarks, Nodes: noteNodes, Content: core.Style{FontSize: 15, LineHeight: 25, Gap: 10, Width: core.Pct(100), MaxWidth: core.Pt(pageWidth), AlignSelf: core.AlignCenter, Padding: core.Edges{Top: 10, Bottom: 48, Left: pageInset, Right: pageInset}}},
+			Style:  fill}}},
 		core.Show{When: func() bool { return s.notice.Get() != "" }, Then: func(*core.Scope) core.Node {
 			return bar(core.Edges{Top: 1}, core.Text{TestID: "notice", ContentFunc: s.notice.Get, Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1), Color: core.ColorDanger})})
 		}},

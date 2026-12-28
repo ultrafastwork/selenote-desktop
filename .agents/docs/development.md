@@ -27,6 +27,8 @@ The vault is `vault.db` in the app's folder under `%APPDATA%`.
 - `richeditor.ParseHTML` drops images inside text and spaces that stand alone between two marks. `internal/notesnook` works around both.
 - `Style.StyleFunc: ui.Colored(…)` is gone in 0.8.0: use color tokens such as `core.ColorTextMuted`, or `core.ThemeColor("name")` for a color `theme.go` adds.
 - The bare `insertTable` command leaves the caret outside the table. `notedoc.InsertTable` does not.
+- `OnPasteFiles` gives an empty name for a picture and no bytes, and the text pasted with it is dropped. Word and Excel copy a picture beside their text. So `paste.go` reads the clipboard itself: the text if there is any, else the picture. On Windows (read in 0.8.0's source) the picture stays in memory, with no temporary file.
+- Typing over a selected picture replaces it, so `notedoc.InsertFiles` leaves the caret on the line after.
 - A selection of everything (Ctrl+A) is an `AllSelection`, not a `TextSelection`.
 - An attachment is an `image` node whose source is `sealnote-image:<id>` or `sealnote-file:<id>`. Copy and paste keep image nodes, and would lose a node type of our own.
 
@@ -74,7 +76,7 @@ $env:SEALNOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 - A notebook cannot be moved into another one.
 - An attachment can be saved as a copy, not opened directly: that would leave it unencrypted in a temporary folder.
 - Tabs are forgotten when the vault locks.
-- Pictures cannot be pasted. NSGo 0.8.0 now calls `OnPasteFiles`: check first that it leaves no unencrypted temporary file. Attaching and dropping work.
+- A pasted picture is kept as a PNG of up to 48 MB, NSGo's limit for the clipboard. A photo copied as a picture can be larger than its JPEG file.
 - Text pasted from a web page can lose a space that stands alone between two formatted words, because of NSGo's HTML reader. Copying inside Sealnote loses nothing.
 - Whether a section is folded is not saved.
 - Interface text is English only and not yet in NSGo's catalogs.

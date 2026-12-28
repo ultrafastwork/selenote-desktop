@@ -23,6 +23,7 @@ Seen only headless and in a headless browser:
 - The menus with submenus, and the version history dialog.
 - An import of a real Notesnook export.
 - The editor (added 2026-12-29): that the keyboard goes back to the note after a toolbar menu or the link dialog, the toolbar at the smallest window width, typing Markdown with a real keyboard, Ctrl+Alt shortcuts on layouts with AltGr, and copying code.
+- Pasting with the real clipboard (added 2026-12-29): a screenshot (Win+Shift+S), "Copy image" in a browser, cells from Excel, text from Word, and files copied in Explorer.
 
 ## Built app and installer
 

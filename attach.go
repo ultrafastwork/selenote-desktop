@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"sealnote.local/desktop/internal/notedoc"
 	"sealnote.local/desktop/internal/vault"
 )
 
@@ -49,10 +50,28 @@ func (s *state) dropFiles(uris []string) {
 	s.attach(files)
 }
 
-// attach encrypts files into the vault and puts them in the open note, where the caret is.
+// attachment is something to attach: its name, and where its bytes come from.
+type attachment struct {
+	name string
+	read func() ([]byte, error)
+}
+
 func (s *state) attach(files []core.File) {
+	var from []attachment
+	for _, f := range files {
+		from = append(from, attachment{f.Name, func() ([]byte, error) { return readFile(f) }})
+	}
+	s.add(from)
+}
+
+// add encrypts attachments into the vault and puts them in the open note, where the caret is.
+func (s *state) add(files []attachment) {
 	d, v := s.draft, s.vault
-	if d == nil || d.session == nil || !d.session.Editable() || len(files) == 0 || s.attaching.GetUntracked() {
+	if d == nil || d.session == nil || !d.session.Editable() || len(files) == 0 {
+		return
+	}
+	if s.attaching.GetUntracked() {
+		s.notice.Set("Not attached, because other files are still being attached. Try again in a moment.")
 		return
 	}
 	s.attaching.Set(true)
@@ -63,10 +82,10 @@ func (s *state) attach(files []core.File) {
 		for _, f := range files {
 			prefix, id, err := addFile(v, f)
 			if err != nil {
-				failed = append(failed, f.Name+": "+explain(err))
+				failed = append(failed, f.name+": "+explain(err))
 				continue
 			}
-			added = append(added, richeditor.Attrs{"src": prefix + id, "alt": f.Name})
+			added = append(added, richeditor.Attrs{"src": prefix + id, "alt": f.name})
 		}
 		s.app.Post(func() {
 			s.attaching.Set(false)
@@ -77,8 +96,9 @@ func (s *state) attach(files []core.File) {
 				s.notice.Set("The files were not attached, because another note was opened meanwhile. Attach them again.")
 				return
 			}
-			for _, attrs := range added {
-				insertFile(d.session, attrs)
+			if len(added) > 0 && !d.session.Run(notedoc.InsertFiles(added...)) {
+				s.notice.Set("The files cannot be put here. Move the caret and attach them again.")
+				return
 			}
 			if len(failed) > 0 {
 				s.notice.Set("Not attached. " + strings.Join(failed, " "))
@@ -87,16 +107,20 @@ func (s *state) attach(files []core.File) {
 	}()
 }
 
-func addFile(v *vault.Vault, f core.File) (prefix, id string, err error) {
+func readFile(f core.File) ([]byte, error) {
 	if f.Size > vault.MaxFile {
-		return "", "", vault.ErrFileTooLarge
+		return nil, vault.ErrFileTooLarge
 	}
 	r, err := f.Open()
 	if err != nil {
-		return "", "", err
+		return nil, err
 	}
 	defer r.Close()
-	data, err := io.ReadAll(io.LimitReader(r, vault.MaxFile+1))
+	return io.ReadAll(io.LimitReader(r, vault.MaxFile+1))
+}
+
+func addFile(v *vault.Vault, f attachment) (prefix, id string, err error) {
+	data, err := f.read()
 	if err != nil {
 		return "", "", err
 	}
@@ -106,20 +130,6 @@ func addFile(v *vault.Vault, f core.File) (prefix, id string, err error) {
 	}
 	id, err = v.AddFile(data)
 	return prefix, id, err
-}
-
-// insertFile puts an attachment after the block the caret is in, and the caret after it.
-func insertFile(session *richeditor.Session, attrs richeditor.Attrs) {
-	st := session.State()
-	at := st.Selection.ToPos()
-	pos := at.Pos
-	if at.Depth > 0 {
-		pos = at.After(1)
-	}
-	node := st.Doc.Type.Schema.Nodes["image"].Create(attrs, nil, nil)
-	tr := st.Tr().Insert(pos, node)
-	tr.SetSelection(richeditor.NewNodeSelection(tr.Doc.Resolve(pos)))
-	session.Dispatch(tr.ScrollIntoView())
 }
 
 // saveCopy writes an attachment, no longer encrypted, where the user says.

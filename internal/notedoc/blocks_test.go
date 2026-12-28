@@ -72,6 +72,37 @@ func TestTurnMany(t *testing.T) {
 	want(t, "picture", s.JSON(), before)
 }
 
+// TestInsertFiles types after each picture, which must stay.
+func TestInsertFiles(t *testing.T) {
+	a, b := richeditor.Attrs{"src": "sealnote-image:a"}, richeditor.Attrs{"src": "sealnote-file:b"}
+	shape := func(s *richeditor.Session) string {
+		var parts []string
+		for i := range s.State().Doc.ChildCount() {
+			n := s.State().Doc.Child(i)
+			parts = append(parts, n.Type.Name+" "+n.AttrStr("src")+n.TextContent())
+		}
+		return strings.Join(parts, ", ")
+	}
+	for _, c := range []struct {
+		name, html string
+		before     func(s *richeditor.Session)
+		want       string
+	}{
+		{"empty note", ``, func(*richeditor.Session) {}, "image sealnote-image:a, image sealnote-file:b, paragraph x, image sealnote-image:a, paragraph y"},
+		{"after text", `<p>one</p>`, func(*richeditor.Session) {}, "paragraph one, image sealnote-image:a, image sealnote-file:b, paragraph x, image sealnote-image:a, paragraph y"},
+		{"code", `<pre><code>one</code></pre>`, func(*richeditor.Session) {}, "codeBlock one, image sealnote-image:a, image sealnote-file:b, paragraph x, image sealnote-image:a, paragraph y, paragraph "},
+		{"all selected", `<p>one</p><p>two</p>`, func(s *richeditor.Session) { s.HandleKey("Mod-a") }, "paragraph one, paragraph two, image sealnote-image:a, image sealnote-file:b, paragraph x, image sealnote-image:a, paragraph y"},
+	} {
+		s := open(t, c.html)
+		c.before(s)
+		s.Run(InsertFiles(a, b))
+		typeIn(s, "x")
+		s.Run(InsertFiles(a))
+		typeIn(s, "y")
+		want(t, c.name, shape(s), c.want)
+	}
+}
+
 func TestInsert(t *testing.T) {
 	s := open(t, `<p>one</p>`)
 	s.Run(InsertDivider)

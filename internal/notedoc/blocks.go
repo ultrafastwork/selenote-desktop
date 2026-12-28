@@ -303,6 +303,32 @@ func InsertTable(s *state, dispatch func(*transaction)) bool {
 	return insertBlocks(s, dispatch, 0, s.Schema.Nodes["table"].Create(nil, richeditor.FragmentFrom(row("tableHeader"), row("tableCell"), row("tableCell")), nil))
 }
 
+// InsertFiles puts in pictures and files, which the document keeps as images, and the caret on an empty line after them: typing over a selected picture would replace it.
+func InsertFiles(files ...richeditor.Attrs) richeditor.Command {
+	return func(s *state, dispatch func(*transaction)) bool {
+		if len(files) == 0 {
+			return false
+		}
+		var nodes []*richeditor.Node
+		for _, attrs := range files {
+			nodes = append(nodes, s.Schema.Nodes["image"].Create(attrs, nil, nil))
+		}
+		nodes = append(nodes, s.Schema.Nodes["paragraph"].Create(nil, nil, nil))
+		if insertBlocks(s, dispatch, len(files), nodes...) {
+			return true
+		}
+		// With the whole note selected, they go to its end.
+		if dispatch != nil {
+			tr := s.Tr().Insert(s.Doc.Content.Size, nodes...)
+			if tr.Err != nil {
+				return false
+			}
+			dispatch(tr.SetSelection(richeditor.SelectionAtEnd(tr.Doc)).ScrollIntoView())
+		}
+		return true
+	}
+}
+
 // InsertDetails puts the selected blocks in a section that folds, or makes an empty one. The caret goes to its title.
 func InsertDetails(s *state, dispatch func(*transaction)) bool {
 	make := func(content *richeditor.Fragment) *richeditor.Node {
