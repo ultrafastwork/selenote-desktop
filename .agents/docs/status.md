@@ -17,5 +17,11 @@ Updated 2026-12-29. Covers this repository and `../sealnote-server`. Keep it cur
 
 ## Later
 
-- Compare with the real Notesnook side by side. The user allowed it on 2026-12-29, but its privacy mode hides its window from screenshots. Do not work around that: only the user may switch it off.
+- A settings dialog. Notesnook's, seen on 2026-12-29 with the user's permission, is one large dialog: a search and grouped sections with icons at the left (account, customization, import and export, privacy and security, other), and at the right the chosen section, with green group titles and one row for each setting: name, a line about it, and its control at the right edge. Sealnote has these things spread over the main menu. What Notesnook sets there and Sealnote has no choice for:
+  - Behaviour: the sidebar tab to start with, date and time formats, when the trash empties itself.
+  - Editor: the title of a new note, font, text size, line height, Markdown while typing.
+  - Backup: automatic encrypted backups, how often and where.
+  - Privacy: hiding the window's contents from screenshots, how long until the vault locks (Sealnote: always 10 minutes).
+  - Desktop: start with Windows, minimize or close to the tray.
+- Look at the real Notesnook only when the user offers it. Never open notes, the vault, the profile, authentication or the inbox there, and keep no pictures.
 - Known gaps in [development.md](development.md).
