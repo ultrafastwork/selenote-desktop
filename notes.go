@@ -54,7 +54,6 @@ func (s *state) notesScreen(cx *core.Scope) core.Node {
 
 // list is the column of the section's notes.
 func (s *state) list(cx *core.Scope) core.Node {
-	colors := ui.ColorsOf(cx)
 	at := func(i int) row {
 		if list := s.rows.Get(); i < len(list) {
 			return list[i]
@@ -62,24 +61,7 @@ func (s *state) list(cx *core.Scope) core.Node {
 		return row{}
 	}
 	return core.View{Style: fill, Children: []core.Node{
-		core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, Padding: core.Edges{Top: 10, Left: 14, Right: 12, Bottom: 8}}, Children: []core.Node{
-			core.Text{TestID: "section", Role: core.RoleHeader, MaxLines: 1, ContentFunc: func() string { return sectionTitle(s.section.Get(), s.notebooks.Get()) }, Style: ui.TypeHeading.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
-			core.Show{When: func() bool { return s.section.Get() == sectionTrash && s.counts.Get().trash > 0 }, Then: func(*core.Scope) core.Node {
-				return ui.Button{Text: "Empty", TestID: "empty-trash", Variant: ui.ButtonGhost, OnPress: func() {
-					var ids []string
-					for _, n := range s.vault.Notes("") {
-						if !n.Trashed.IsZero() {
-							ids = append(ids, n.ID)
-						}
-					}
-					s.erasing.Set(ids)
-				}}
-			}},
-			ui.IconButton{Icon: lucide.Plus, Label: "New note", Shortcut: keyNew, TestID: "new", Variant: ui.IconButtonFilled, Size: 28, Fill: colors.AccentFill, Tint: colors.OnAccent, OnPress: s.newNote},
-		}},
-		core.View{Style: core.Style{Padding: core.Edges{Left: 12, Right: 12, Bottom: 8}}, Children: []core.Node{
-			ui.Input{Label: "Search notes", Placeholder: "Search", TestID: "search", Value: s.query.Get, OnChange: s.search},
-		}},
+		s.listTop(cx),
 		ui.List{Label: "Notes", TestID: "notes", Style: fill,
 			Count: func() int { return len(s.rows.Get()) }, EstimatedSize: 84,
 			Key:       func(i int) any { return at(i).note.ID },
@@ -111,6 +93,54 @@ func (s *state) list(cx *core.Scope) core.Node {
 			}},
 		},
 	}}
+}
+
+// listTop is the section's title, or what there is to say of a notebook, with the search.
+func (s *state) listTop(cx *core.Scope) core.Node {
+	colors := ui.ColorsOf(cx)
+	newNote := func() core.Node {
+		return ui.IconButton{Icon: lucide.Plus, Label: "New note", Shortcut: keyNew, TestID: "new", Variant: ui.IconButtonFilled, Size: 28, Fill: colors.AccentFill, Tint: colors.OnAccent, OnPress: s.newNote}
+	}
+	search := func(where string) core.Node {
+		return ui.Input{Label: "Search notes", Placeholder: where, TestID: "search", Value: s.query.Get, OnChange: s.search}
+	}
+	// Only another notebook or name builds this again. Every search reads the notebooks anew, and must keep the keyboard.
+	type place struct{ id, name string }
+	in := core.NewMemo(cx, func() place {
+		id, _ := strings.CutPrefix(s.section.Get(), notebookPrefix)
+		b := notebookByID(id, s.notebooks.Get())
+		return place{b.ID, b.Name}
+	})
+	bar := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, Padding: core.Edges{Top: 10, Left: 14, Right: 12, Bottom: 8}}
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		if b := in.Get(); b.id != "" {
+			return core.Group{
+				core.View{Style: bar.Merge(core.Style{Padding: core.Edges{Top: 10, Left: 12, Right: 12, Bottom: 10}}), Children: []core.Node{
+					core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{search("Search in " + b.name)}},
+					newNote(),
+				}},
+				s.notebookHeader(cx, b.id),
+			}
+		}
+		return core.Group{
+			core.View{Style: bar, Children: []core.Node{
+				core.Text{TestID: "section", Role: core.RoleHeader, MaxLines: 1, ContentFunc: func() string { return sectionTitle(s.section.Get(), s.notebooks.Get()) }, Style: ui.TypeHeading.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
+				core.Show{When: func() bool { return s.section.Get() == sectionTrash && s.counts.Get().trash > 0 }, Then: func(*core.Scope) core.Node {
+					return ui.Button{Text: "Empty", TestID: "empty-trash", Variant: ui.ButtonGhost, OnPress: func() {
+						var ids []string
+						for _, n := range s.vault.Notes("") {
+							if !n.Trashed.IsZero() {
+								ids = append(ids, n.ID)
+							}
+						}
+						s.erasing.Set(ids)
+					}}
+				}},
+				newNote(),
+			}},
+			core.View{Style: core.Style{Padding: core.Edges{Left: 12, Right: 12, Bottom: 8}}, Children: []core.Node{search("Search")}},
+		}
+	})
 }
 
 func (s *state) noteRow(cx *core.Scope, at func() row) core.Node {

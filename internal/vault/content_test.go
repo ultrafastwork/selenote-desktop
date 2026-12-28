@@ -94,9 +94,9 @@ func TestContentTravels(t *testing.T) {
 	a, aPath, recovery := newVault(t)
 	must(t, a.Register(ctx, base, email, password, recovery))
 
-	work, err := a.AddNotebook("Work", "")
+	work, err := a.AddNotebook("Work", "", "")
 	must(t, err)
-	inner, err := a.AddNotebook("Projects", work.ID)
+	inner, err := a.AddNotebook("Projects", "", work.ID)
 	must(t, err)
 	picture := bytes.Repeat([]byte("a picture "), 500_000) // over the size of an item
 	id, err := a.AddFile(picture)
@@ -145,8 +145,8 @@ func TestContentTravels(t *testing.T) {
 	}
 
 	// Of two names given at once one stays, without a copy.
-	must(t, a.RenameNotebook(work.ID, "Office"))
-	must(t, b.RenameNotebook(work.ID, "Job"))
+	must(t, a.EditNotebook(work.ID, "Office", ""))
+	must(t, b.EditNotebook(work.ID, "Job", ""))
 	syncNow(t, a)
 	syncNow(t, b)
 	syncNow(t, a)
@@ -221,5 +221,29 @@ func TestVersionKeepsFile(t *testing.T) {
 	}
 	if _, err := v.AddFile(make([]byte, MaxFile+1)); !errors.Is(err, ErrFileTooLarge) {
 		t.Fatalf("a large file gives %v", err)
+	}
+}
+
+// TestNotebookDescription changes only the description: that counts as an edit, a shortcut does not, and the search finds neither.
+func TestNotebookDescription(t *testing.T) {
+	v, _, err := Create(filepath.Join(t.TempDir(), "vault.db"), "correct horse")
+	must(t, err)
+	defer v.Close()
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	v.now = func() time.Time { return at }
+	b, err := v.AddNotebook("Work", "", "")
+	must(t, err)
+	first := at
+	at = at.Add(48 * time.Hour)
+	must(t, v.PinNotebook(b.ID, true))
+	if got := v.Notebooks()[0]; !got.Pinned || !got.Updated.Equal(first) {
+		t.Errorf("a shortcut makes it %+v", got)
+	}
+	must(t, v.EditNotebook(b.ID, "Work", "For the office"))
+	if got := v.Notebooks()[0]; got.Description != "For the office" || !got.Pinned || !got.Updated.Equal(at) {
+		t.Errorf("a new description makes it %+v", got)
+	}
+	if found := v.Notes("office"); len(found) != 0 {
+		t.Errorf("the search finds %+v", found)
 	}
 }

@@ -87,7 +87,7 @@ func TestImport(t *testing.T) {
 	v, _, err := vault.Create(filepath.Join(t.TempDir(), "vault.db"), "correct horse")
 	must(t, err)
 	defer v.Close()
-	home, err := v.AddNotebook("Home", "")
+	home, err := v.AddNotebook("Home", "", "")
 	must(t, err)
 
 	files := []string{

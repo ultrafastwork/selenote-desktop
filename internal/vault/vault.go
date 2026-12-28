@@ -93,7 +93,7 @@ type Note struct {
 	Color   string    `json:"color,omitempty"`
 	// Notebooks are the IDs of those the note is in. One that no longer exists counts for nothing.
 	Notebooks []string `json:"notebooks,omitempty"`
-	// Kind is empty for a note, kindNotebook for a notebook, whose name is Title, kindTag for the shortcut of the tag in Title, and kindRecovery for the wrapped vault key in Doc.
+	// Kind is empty for a note, kindNotebook for a notebook, whose name is Title and whose description is Text, kindTag for the shortcut of the tag in Title, and kindRecovery for the wrapped vault key in Doc.
 	Kind   string `json:"kind,omitempty"`
 	Parent string `json:"parent,omitempty"` // the notebook a notebook is in
 	// Trashed is when the note went to the trash, zero for one that is not there.
@@ -111,7 +111,10 @@ func (n Note) sameContent(o Note) bool {
 		n.Kind == o.Kind && n.Parent == o.Parent
 }
 
-func (n Note) sameWords(o Note) bool { return n.Title == o.Title && n.Doc == o.Doc }
+// sameWords leaves out a note's Text, which follows its Doc. A notebook's is its description.
+func (n Note) sameWords(o Note) bool {
+	return n.Title == o.Title && n.Doc == o.Doc && (n.Kind != kindNotebook || n.Text == o.Text)
+}
 
 type account struct {
 	Server string `json:"server"`

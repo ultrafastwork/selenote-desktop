@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+	"time"
 )
 
 const (
@@ -17,9 +18,11 @@ var Colors = []string{"red", "orange", "yellow", "green", "blue", "purple", "gra
 
 // Notebook holds notes and other notebooks. It is stored and synced as a note is, so the server cannot tell the two apart.
 type Notebook struct {
-	ID, Name string
-	Parent   string // the ID of the one it is in, "" at the top
-	Pinned   bool   // whether it is a shortcut in the sidebar
+	ID, Name    string
+	Description string
+	Parent      string    // the ID of the one it is in, "" at the top
+	Pinned      bool      // whether it is a shortcut in the sidebar
+	Updated     time.Time // when its name or description last changed
 }
 
 // Notebooks returns all notebooks by name.
@@ -27,9 +30,9 @@ func (v *Vault) Notebooks() []Notebook {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	var out []Notebook
-	for id, e := range v.notes {
+	for _, e := range v.notes {
 		if e.note.Kind == kindNotebook && !e.note.Deleted {
-			out = append(out, Notebook{ID: id, Name: e.note.Title, Parent: e.note.Parent, Pinned: e.note.Pinned})
+			out = append(out, notebookOf(e.note))
 		}
 	}
 	slices.SortFunc(out, func(a, b Notebook) int {
@@ -38,15 +41,19 @@ func (v *Vault) Notebooks() []Notebook {
 	return out
 }
 
-func (v *Vault) AddNotebook(name, parent string) (Notebook, error) {
-	n := v.NewNote()
-	n.Kind, n.Title, n.Parent = kindNotebook, name, parent
-	n, err := v.Save(n)
-	return Notebook{ID: n.ID, Name: n.Title, Parent: n.Parent}, err
+func notebookOf(n Note) Notebook {
+	return Notebook{ID: n.ID, Name: n.Title, Description: n.Text, Parent: n.Parent, Pinned: n.Pinned, Updated: n.Updated}
 }
 
-func (v *Vault) RenameNotebook(id, name string) error {
-	return v.changeNotebook(id, func(n *Note) { n.Title = name })
+func (v *Vault) AddNotebook(name, description, parent string) (Notebook, error) {
+	n := v.NewNote()
+	n.Kind, n.Title, n.Text, n.Parent = kindNotebook, name, description, parent
+	n, err := v.Save(n)
+	return notebookOf(n), err
+}
+
+func (v *Vault) EditNotebook(id, name, description string) error {
+	return v.changeNotebook(id, func(n *Note) { n.Title, n.Text = name, description })
 }
 
 // PinNotebook makes a notebook a shortcut in the sidebar, or an ordinary one again.

@@ -86,7 +86,7 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 	old.Trashed = now
 	plan.Color, recipe.Color = "blue", "orange"
 	work, clients, home := vault.Notebook{ID: vault.NewID(), Name: "Work"}, vault.Notebook{ID: vault.NewID(), Name: "Clients"}, vault.Notebook{ID: vault.NewID(), Name: "Home"}
-	clients.Parent = work.ID
+	clients.Parent, clients.Description = work.ID, "Agreements, invoices and who to call"
 	plan.Notebooks, recipe.Notebooks = []string{clients.ID, home.ID}, []string{home.ID}
 	plan.ID = vault.NewID()
 	formats := note("Backups", "Copy the database every night", 4)
@@ -151,6 +151,19 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 	app.Screenshot(name + "/main-menu")
 	app.Key("escape")
 	app.Advance(time.Second)
+	app.Press("id:notebook >> nth=2")
+	app.Advance(time.Second)
+	app.Screenshot(name + "/notebook")
+	app.Press("id:edit-notebook")
+	app.WaitFor("id:notebook-name", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/edit-notebook")
+	app.Post(func() { s.openPanel(panelNone) })
+	app.WaitForGone("id:notebook-name", patience)
+	if app.Exists("id:open-sidebar") {
+		app.Press("id:open-sidebar")
+		app.Advance(time.Second)
+	}
 	app.Press("id:tab-home")
 	app.Press("id:go-notes")
 	app.Advance(time.Second)

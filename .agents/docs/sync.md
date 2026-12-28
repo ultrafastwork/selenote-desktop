@@ -17,7 +17,7 @@ Each local note has `base`, the last revision seen on the server, and `edits`, t
 
 Tags, notebooks, the color, the pin, the star and the trash count as content: pinning a note here while its text changes elsewhere also makes a conflict copy.
 
-A notebook is an item too, with `kind` `notebook`. Of two changes to one the server's stays, without a copy. Deleting a notebook leaves its id in its notes, where it counts for nothing.
+A notebook is an item too, with `kind` `notebook`, its name as the title and its description as the text. Of two changes to one the server's stays, without a copy. Deleting a notebook leaves its id in its notes, where it counts for nothing.
 
 A shortcut to a notebook is the notebook's pin. A tag exists only in notes, so a shortcut to one is an item with `kind` `tag` and the tag as its title. Two devices can each make one for the same tag: they show as one, and removing the shortcut deletes both.
 

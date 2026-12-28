@@ -36,7 +36,7 @@ func names(app *nsgotest.App, id string) []string {
 func TestSidebar(t *testing.T) {
 	app, path := openVault(t, func(v *vault.Vault) {
 		add := func(name, parent string) string {
-			b, err := v.AddNotebook(name, parent)
+			b, err := v.AddNotebook(name, "", parent)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -134,7 +134,7 @@ func TestSidebar(t *testing.T) {
 // TestSidebarStrip folds the sidebar, by hand and by a narrow window.
 func TestSidebarStrip(t *testing.T) {
 	app, _ := openVault(t, func(v *vault.Vault) {
-		b, err := v.AddNotebook("Kitchen", "")
+		b, err := v.AddNotebook("Kitchen", "", "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -181,4 +181,81 @@ func TestSidebarStrip(t *testing.T) {
 	app.Resize(1240, 780)
 	strip("wide again", false)
 	lockApp(app)
+}
+
+// TestNotebookHeader makes a notebook with a description inside another, and does all that its header offers.
+func TestNotebookHeader(t *testing.T) {
+	app, path := openVault(t, func(v *vault.Vault) {
+		work, err := v.AddNotebook("Work", "", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, title := range []string{"Bread", "Soup"} {
+			n := v.NewNote()
+			n.Title, n.Notebooks = title, []string{work.ID}
+			save(t, v, n)
+		}
+	})
+	text := func(id, want string) {
+		t.Helper()
+		app.Advance(time.Second)
+		if got := app.Find("id:" + id).Text; got != want {
+			t.Fatalf("%s says %q, want %q", id, got, want)
+		}
+	}
+	if app.Exists("id:notebook-header") {
+		t.Fatal("all notes have a notebook's header")
+	}
+	app.Press("id:tab-notebooks")
+	app.RightClick("id:notebook")
+	app.WaitFor("id:new-inside", patience)
+	app.Advance(time.Second)
+	app.Press("id:new-inside")
+	app.WaitFor("id:notebook-name", patience)
+	app.Type("id:notebook-name", "Clients")
+	app.Type("id:notebook-description", "Who pays")
+	app.Press("id:save-notebook")
+	app.WaitForGone("id:notebook-name", patience)
+	app.Advance(time.Second)
+	app.Press("id:notebook >> nth=1")
+	text("section", "Clients")
+	text("notebook-about", "Who pays")
+	text("notebook-count", "0 notes")
+	app.Press("id:new")
+	app.Type("id:title", "Invoice")
+	app.WaitUntil(patience, func() bool { return app.Find("id:notebook-count").Text == "1 note" })
+
+	app.Press("id:edit-notebook")
+	app.WaitFor("id:notebook-name", patience)
+	app.Advance(time.Second)
+	app.Clear("id:notebook-name")
+	app.Type("id:notebook-name", "Customers")
+	app.Clear("id:notebook-description")
+	app.Press("id:save-notebook")
+	app.WaitForGone("id:notebook-name", patience)
+	text("section", "Customers")
+	if app.Exists("id:notebook-about") {
+		t.Error("an empty description still shows")
+	}
+	app.Press("id:header-pin")
+	app.Advance(time.Second)
+
+	app.Press("id:notebook-above")
+	text("section", "Work")
+	if app.Exists("id:notebook-above") {
+		t.Error("a notebook at the top says it is in another")
+	}
+	// The search keeps the keyboard while it narrows the list.
+	app.Press("id:search")
+	for _, key := range "sou" {
+		app.Key(string(key))
+	}
+	app.Advance(time.Second)
+	if got := app.Find("id:search").Text; got != "sou" || !app.Exists("id:notes >> text:Soup") || app.Exists("id:notes >> text:Bread") {
+		t.Fatalf("the search has %q and shows %q", got, app.Texts())
+	}
+	v := reopen(t, app, path)
+	if b := v.Notebooks()[0]; b.Name != "Customers" || b.Description != "" || !b.Pinned {
+		t.Errorf("the vault has %+v", b)
+	}
 }

@@ -42,10 +42,12 @@ type data struct {
 }
 
 type notebook struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Parent   string `json:"parent,omitempty"`
-	Shortcut bool   `json:"shortcut,omitempty"`
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	Description string    `json:"description,omitempty"`
+	Parent      string    `json:"parent,omitempty"`
+	Shortcut    bool      `json:"shortcut,omitempty"`
+	Updated     time.Time `json:"updated,omitzero"`
 }
 
 type note struct {
@@ -122,7 +124,7 @@ func Export(ctx context.Context, v *vault.Vault, w io.Writer, progress func(done
 	out := data{Sealnote: version, Tags: v.PinnedTags(), Files: map[string]string{}, Notes: []note{}}
 	books := newShelf(v.Notebooks())
 	for _, b := range books.all {
-		out.Notebooks = append(out.Notebooks, notebook{b.ID, b.Name, b.Parent, b.Pinned})
+		out.Notebooks = append(out.Notebooks, notebook{b.ID, b.Name, b.Description, b.Parent, b.Pinned, b.Updated})
 	}
 	rep.Notebooks = len(out.Notebooks)
 
@@ -460,7 +462,7 @@ func placeNotebooks(from []notebook, have []vault.Notebook) (ids map[string]stri
 		at := place{parent, b.Name}
 		if here[at] == "" {
 			here[at] = vault.NewID()
-			added = append(added, vault.Notebook{ID: here[at], Name: b.Name, Parent: parent})
+			added = append(added, vault.Notebook{ID: here[at], Name: b.Name, Description: b.Description, Parent: parent, Updated: b.Updated})
 		}
 		ids[id] = here[at]
 		return ids[id]

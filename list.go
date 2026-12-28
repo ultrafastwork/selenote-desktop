@@ -78,15 +78,36 @@ func shelve(notebooks []vault.Notebook) []shelved {
 
 // notebookPath names a notebook with those it is in.
 func notebookPath(id string, notebooks []vault.Notebook) string {
+	var names []string
+	for _, b := range trail(id, notebooks) {
+		names = append(names, b.Name)
+	}
+	return strings.Join(names, " / ")
+}
+
+// trail is a notebook after those it is in, the outermost first. Two that are in each other end it.
+func trail(id string, notebooks []vault.Notebook) []vault.Notebook {
+	var out []vault.Notebook
+	for len(out) < len(notebooks) {
+		b := notebookByID(id, notebooks)
+		if b.ID == "" {
+			break
+		}
+		out = append(out, b)
+		id = b.Parent
+	}
+	slices.Reverse(out)
+	return out
+}
+
+// notebookByID is an empty notebook if there is none.
+func notebookByID(id string, notebooks []vault.Notebook) vault.Notebook {
 	for _, b := range notebooks {
 		if b.ID == id {
-			if above := notebookPath(b.Parent, notebooks); above != "" && b.Parent != id {
-				return above + " / " + b.Name
-			}
-			return b.Name
+			return b
 		}
 	}
-	return ""
+	return vault.Notebook{}
 }
 
 func inSection(n vault.Note, section string) bool {

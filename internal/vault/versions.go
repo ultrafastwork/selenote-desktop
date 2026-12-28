@@ -111,7 +111,11 @@ func (v *Vault) Import(notebooks []Notebook, notes []Note) (tooLarge []string, e
 	defer v.mu.Unlock()
 	all := make([]Note, 0, len(notebooks)+len(notes))
 	for _, b := range notebooks {
-		all = append(all, Note{ID: b.ID, Kind: kindNotebook, Title: b.Name, Parent: b.Parent, Created: v.now().UTC(), Updated: v.now().UTC()})
+		at := b.Updated.UTC()
+		if at.IsZero() {
+			at = v.now().UTC()
+		}
+		all = append(all, Note{ID: b.ID, Kind: kindNotebook, Title: b.Name, Text: b.Description, Parent: b.Parent, Created: at, Updated: at})
 	}
 	all = append(all, notes...)
 	next := make([]*entry, 0, len(all))

@@ -61,11 +61,11 @@ const rich = `{"type":"doc","content":[
 
 func TestExportAndBack(t *testing.T) {
 	v := newVault(t)
-	work, err := v.AddNotebook("Work/Life", "")
+	work, err := v.AddNotebook("Work/Life", "", "")
 	must(t, err)
-	clients, err := v.AddNotebook("Clients", work.ID)
+	clients, err := v.AddNotebook("Clients", "Who pays", work.ID)
 	must(t, err)
-	home, err := v.AddNotebook("attachments", "")
+	home, err := v.AddNotebook("attachments", "", "")
 	must(t, err)
 	must(t, v.PinNotebook(clients.ID, true))
 	must(t, v.PinTag("tax", true))
@@ -127,7 +127,7 @@ func TestExportAndBack(t *testing.T) {
 
 	// Another vault gets every note as it was.
 	to := newVault(t)
-	if _, err := to.AddNotebook("Work/Life", ""); err != nil {
+	if _, err := to.AddNotebook("Work/Life", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if !Is(r) {
@@ -167,9 +167,9 @@ func TestExportAndBack(t *testing.T) {
 	if !slices.Equal(files, []string{"PNG", "PDF"}) {
 		t.Errorf("the bill's attachments are %q", files)
 	}
-	pinned := slices.IndexFunc(to.Notebooks(), func(b vault.Notebook) bool { return b.Name == "Clients" && b.Pinned })
+	pinned := slices.IndexFunc(to.Notebooks(), func(b vault.Notebook) bool { return b.Name == "Clients" && b.Description == "Who pays" && b.Pinned })
 	if pinned < 0 || !slices.Equal(to.PinnedTags(), []string{"tax"}) {
-		t.Error("the shortcuts are gone")
+		t.Error("the shortcuts or a description are gone")
 	}
 
 	// Importing it again adds nothing.

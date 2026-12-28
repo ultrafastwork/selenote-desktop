@@ -25,7 +25,7 @@ NSGo is young and its API changes between releases. Read the version in use rath
 | `toolbar.go` | The formatting toolbar and the link dialog |
 | `codeblock.go` | How a code block looks |
 | `list.go` | Which notes a section shows, in what order and groups |
-| `organize.go` | Notebooks, colors and version history |
+| `organize.go` | Notebooks and their header, colors and version history |
 | `attach.go` | Attachments in the editor |
 | `paste.go` | Pasted pictures, files, and text that comes with a picture |
 | `import.go`, `export.go` | The import and export dialogs |

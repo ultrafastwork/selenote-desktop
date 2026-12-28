@@ -326,9 +326,7 @@ func (s *state) notebookItem(id string, tree func() []branch) ui.SidebarItem {
 	return ui.SidebarItem{ID: notebookPrefix + id, LabelFunc: name, TextFunc: name, Content: content, TestID: "notebook", Menu: []core.Node{
 		s.pinItem(notebookPrefix+id, func() bool { return now().Pinned }),
 		ui.MenuItem{Text: "New notebook inside…", Icon: lucide.Plus, TestID: "new-inside", OnSelect: func() { s.nameNotebook(naming{parent: id}) }},
-		ui.MenuItem{Text: "Rename…", Icon: lucide.Pencil, OnSelect: func() {
-			s.nameNotebook(naming{id: id, name: sectionTitle(notebookPrefix+id, s.notebooks.GetUntracked())})
-		}},
+		ui.MenuItem{Text: "Edit…", Icon: lucide.Pencil, OnSelect: func() { s.editNotebook(id) }},
 		ui.MenuSeparator{},
 		ui.MenuItem{Text: "Delete…", Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: func() { s.removing.Set(id) }},
 	}}

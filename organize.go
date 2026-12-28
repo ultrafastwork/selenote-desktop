@@ -15,8 +15,8 @@ import (
 	"sealnote.local/desktop/internal/vault"
 )
 
-// naming is what the notebook dialog does: rename the notebook id, or make one in parent and put note in it.
-type naming struct{ id, name, parent, note string }
+// naming is what the notebook dialog does: edit the notebook id, or make one in parent and put note in it.
+type naming struct{ id, name, description, parent, note string }
 
 // history is a note's past, as its dialog shows it.
 type history struct {
@@ -31,13 +31,13 @@ func (s *state) nameNotebook(n naming) {
 
 func (s *state) notebookPanel(cx *core.Scope) core.Node {
 	about := s.naming
-	name := core.NewSignal(cx, about.name)
+	name, description := core.NewSignal(cx, about.name), core.NewSignal(cx, about.description)
 	title, action := "New notebook", "Create"
 	if about.id != "" {
-		title, action = "Rename notebook", "Rename"
+		title, action = "Edit notebook", "Save"
 	}
 	save := func() {
-		to := strings.TrimSpace(name.GetUntracked())
+		to, says := strings.TrimSpace(name.GetUntracked()), strings.TrimSpace(description.GetUntracked())
 		if to == "" {
 			s.problem.Set("Give the notebook a name.")
 			return
@@ -46,11 +46,11 @@ func (s *state) notebookPanel(cx *core.Scope) core.Node {
 		id := about.id
 		if id == "" {
 			var b vault.Notebook
-			b, err = s.vault.AddNotebook(to, about.parent)
+			b, err = s.vault.AddNotebook(to, says, about.parent)
 			id = b.ID
 			s.fold(about.parent, false)
 		} else {
-			err = s.vault.RenameNotebook(id, to)
+			err = s.vault.EditNotebook(id, to, says)
 		}
 		if err != nil {
 			s.problem.Set(explain(err))
@@ -65,8 +65,66 @@ func (s *state) notebookPanel(cx *core.Scope) core.Node {
 	}
 	return s.dialog(title, "", []core.Node{s.cancel(), s.submit(action, "save-notebook", save)},
 		s.field("Name", "notebook-name", name, false, true, save),
+		s.field("Description (optional)", "notebook-description", description, false, false, save),
 		s.issue(cx),
 	)
+}
+
+func (s *state) editNotebook(id string) {
+	if b := notebookByID(id, s.notebooks.GetUntracked()); b.ID != "" {
+		s.nameNotebook(naming{id: id, name: b.Name, description: b.Description})
+	}
+}
+
+// notebookHeader is what stands above the notes of a notebook.
+func (s *state) notebookHeader(cx *core.Scope, id string) core.Node {
+	colors := ui.ColorsOf(cx)
+	now := func() vault.Notebook { return notebookByID(id, s.notebooks.Get()) }
+	muted := ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})
+	return core.View{TestID: "notebook-header", Style: core.Style{Gap: 6, FlexShrink: core.NoShrink, Padding: core.Edges{Top: 10, Bottom: 8, Left: 14, Right: 6}, Borders: core.Edges{Top: 1, Bottom: 1}}, StyleFunc: func() core.Style {
+		return core.Style{BorderColor: colors.Line(), Background: colors.Surface()}
+	}, Children: []core.Node{
+		core.Dynamic(func(*core.Scope) core.Node {
+			path := trail(id, s.notebooks.Get())
+			if len(path) < 2 {
+				return nil
+			}
+			var out []core.Node
+			for i, b := range path[:len(path)-1] {
+				if i > 0 {
+					out = append(out, core.Icon{SVG: lucide.ChevronRight(), Style: core.Style{Width: core.Pt(12), Height: core.Pt(12), FlexShrink: core.NoShrink, Color: core.ColorTextMuted}})
+				}
+				out = append(out, core.View{Role: core.RoleLink, Label: b.Name, TestID: "notebook-above", OnPress: func(core.PressEvent) { s.goTo(notebookPrefix + b.ID) },
+					Style:    core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), CornerRadius: 3, FocusVisible: ui.FocusRing(1)},
+					Children: []core.Node{core.Text{Content: b.Name, MaxLines: 1, Style: muted}}})
+			}
+			return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 3}, Children: out}
+		}),
+		core.Icon{SVG: lucide.Notebook(), Style: core.Style{Width: core.Pt(24), Height: core.Pt(24), Color: core.ColorText}},
+		core.Text{TestID: "section", Role: core.RoleHeader, MaxLines: 3, ContentFunc: func() string { return now().Name }, Style: ui.TypeHeading},
+		core.Show{When: func() bool { return now().Description != "" }, Then: func(*core.Scope) core.Node {
+			return core.Text{TestID: "notebook-about", MaxLines: 5, ContentFunc: func() string { return now().Description }, Style: ui.TypeBody}
+		}},
+		core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10}, Children: []core.Node{
+			core.Text{ContentFunc: func() string { return now().Updated.Local().Format("2 Jan 2006") }, Style: muted},
+			core.Text{TestID: "notebook-count", ContentFunc: func() string { return plural(s.counts.Get().notebooks[id], "note") }, Style: muted},
+			core.View{Style: core.Style{FlexGrow: 1}},
+			core.View{Style: core.Style{Direction: core.Row, Gap: 2}, Children: []core.Node{
+				ui.IconButton{Icon: func() *core.SVG {
+					if now().Pinned {
+						return lucide.PinOff()
+					}
+					return lucide.Pin()
+				}, LabelFunc: func() string {
+					if now().Pinned {
+						return "Remove from shortcuts"
+					}
+					return "Add to shortcuts"
+				}, Size: 26, IconSize: 14, TestID: "header-pin", OnPress: func() { s.pin(notebookPrefix+id, !notebookByID(id, s.notebooks.GetUntracked()).Pinned) }},
+				ui.IconButton{Icon: lucide.Pencil, Label: "Edit notebook", Size: 26, IconSize: 14, TestID: "edit-notebook", OnPress: func() { s.editNotebook(id) }},
+			}},
+		}},
+	}}
 }
 
 // removeDialog asks before a notebook is deleted.
