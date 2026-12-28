@@ -112,7 +112,7 @@ func (s *state) createScreen(cx *core.Scope) core.Node {
 func (s *state) recoveryKeyScreen(cx *core.Scope) core.Node {
 	colors := ui.ColorsOf(cx)
 	noted := core.NewSignal(cx, false)
-	return s.card(cx, "Write down your recovery key", "It is the only way back in if you forget your password. It is shown once, and any earlier key no longer works. Keep it on paper or in a password manager, away from this computer. If you lose it, make a new one from the menu while you still know your password.",
+	return s.card(cx, "Write down your recovery key", "It is the only way back in if you forget your password. It is shown once, and any earlier key no longer works. Keep it on paper or in a password manager, away from this computer. If you lose it, make a new one in the settings while you still know your password.",
 		core.View{Style: core.Style{Padding: core.All(14), CornerRadius: ui.RadiusControl}, StyleFunc: func() core.Style {
 			return core.Style{Background: colors.Inset()}
 		}, Children: []core.Node{

@@ -199,7 +199,7 @@ func start(app *core.Scope, path string) *state {
 	return s
 }
 
-// The shortcuts of the menu, which the editor binds too.
+// The shortcuts of the window, which the editor binds too.
 const (
 	keyNew  = "mod+n"
 	keySync = "mod+r"
