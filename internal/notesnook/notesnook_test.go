@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,6 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nsgo-dev/nsgo/base/richeditor"
+
+	"sealnote.local/desktop/internal/notedoc"
 	"sealnote.local/desktop/internal/vault"
 )
 
@@ -175,4 +179,52 @@ func TestRealExport(t *testing.T) {
 	rep, err := Import(t.Context(), v, &r.Reader, nil)
 	must(t, err)
 	t.Logf("%d notes, %d notebooks, %d files, %d problems", rep.Notes, rep.Notebooks, rep.Files, len(rep.Problems))
+}
+
+// What a page says about its blocks in styles and classes is kept.
+func TestFormatting(t *testing.T) {
+	v, _, err := vault.Create(filepath.Join(t.TempDir(), "vault.db"), "correct horse")
+	must(t, err)
+	defer v.Close()
+	page := `<html><head><title>Look</title></head><body>
+<h2 style="text-align: center">Mid</h2><p style="text-align:right;">a <strong>b</strong> <u>under</u></p><p style="text-align: left">left</p>
+<p>say <span style="background-color: #ffff00">bright</span> <span style="color: red">red</span> <s>gone</s> x<sup>2</sup></p>
+<pre class="codeblock language-js"><code><span class="token">let</span> a<br>  b</code></pre><pre class="codeblock language-plaintext"><code>plain</code></pre><pre class="language-go"></pre>
+<ul><li><p style="text-align:center">item</p></li></ul>
+<details><summary>More</summary><p>inside</p></details></body></html>`
+	md := "---\ntitle: Marked\ncreated_at: 05-03-2025 08:00 PM\n---\n\n```\nfirst\n```\n\n- a\n\n  ```py\n  x = 1\n  ```\n\n**hi** and `code`\n"
+	_, err = Import(t.Context(), v, export(t, "Look.html", page, "Marked.md", md), nil)
+	must(t, err)
+	schema, err := notedoc.Schema()
+	must(t, err)
+	notes := map[string]string{}
+	for _, n := range v.Notes("") {
+		doc, err := richeditor.DocFromJSONString(schema, n.Doc)
+		must(t, err)
+		var b strings.Builder
+		doc.Descendants(func(c *richeditor.Node, _ int, _ *richeditor.Node, _ int) bool {
+			if c.IsTextblock() {
+				fmt.Fprintf(&b, "%s %s%s:%s\n", c.Type.Name, c.AttrStr("textAlign"), c.AttrStr("language"), richeditor.WriteHTML(schema.TopNode.Create(nil, c.Content, nil)))
+			}
+			return true
+		})
+		notes[n.Title] = b.String()
+	}
+	if want := `heading center:Mid
+paragraph right:a <strong>b </strong><u>under</u>
+paragraph :left
+paragraph :say <mark>bright </mark>red <s>gone</s> x<sup>2</sup>
+codeBlock javascript:let a
+  b
+codeBlock :plain
+codeBlock go:
+paragraph center:item
+detailsSummary :More
+paragraph :inside
+`; notes["Look"] != want {
+		t.Errorf("the page became\n%swant\n%s", notes["Look"], want)
+	}
+	if want := "codeBlock :first\nparagraph :a\ncodeBlock python:x = 1\nparagraph :<strong>hi</strong> and <code>code</code>\n"; notes["Marked"] != want {
+		t.Errorf("the Markdown became\n%swant\n%s", notes["Marked"], want)
+	}
 }

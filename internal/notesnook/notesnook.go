@@ -18,6 +18,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo/base/richeditor"
 
+	"sealnote.local/desktop/internal/notedoc"
 	"sealnote.local/desktop/internal/vault"
 )
 
@@ -59,11 +60,11 @@ var (
 
 // Import reads the zip r into v. progress, which may be nil, hears how many of the notes are read.
 func Import(ctx context.Context, v *vault.Vault, r *zip.Reader, progress func(done, all int)) (Report, error) {
-	built, err := richeditor.Build(append(richeditor.StarterKit(richeditor.StarterOptions{}), richeditor.TableKit(richeditor.TableOptions{}))...)
+	schema, err := notedoc.Schema()
 	if err != nil {
 		return Report{}, err
 	}
-	im := &importer{v: v, schema: built.Schema, entries: map[string]*zip.File{}, stored: map[string]*zip.File{}, added: map[string]string{}}
+	im := &importer{v: v, schema: schema, entries: map[string]*zip.File{}, stored: map[string]*zip.File{}, added: map[string]string{}}
 	var files []*zip.File
 	for _, f := range r.File {
 		name := path.Clean(strings.ReplaceAll(f.Name, "\\", "/"))

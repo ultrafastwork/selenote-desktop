@@ -4,11 +4,13 @@ import (
 	"encoding/base64"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/base/richeditor"
 	"golang.org/x/net/html"
 
+	"sealnote.local/desktop/internal/notedoc"
 	"sealnote.local/desktop/internal/vault"
 )
 
@@ -55,6 +57,22 @@ func (p *page) markdown(source string) (meta, *richeditor.Node, error) {
 	if err != nil {
 		return m, nil, err
 	}
+	// The writer leaves out the languages.
+	var languages []string
+	doc.Descendants(func(n *richeditor.Node, _ int, _ *richeditor.Node, _ int) bool {
+		if n.Type.Name == string(notedoc.CodeBlock) {
+			languages = append(languages, n.AttrStr("language"))
+		}
+		return true
+	})
+	for n := range root.Descendants() {
+		if n.Type == html.ElementNode && n.Data == "pre" && len(languages) > 0 {
+			if languages[0] != "" {
+				setAttr(n, "class", "language-"+languages[0])
+			}
+			languages = languages[1:]
+		}
+	}
 	if m.title == "" {
 		if h := find(root, "h1"); h != nil {
 			m.title = text(h)
@@ -91,6 +109,7 @@ func (p *page) body(root *html.Node, title string) (*richeditor.Node, error) {
 	if h := firstChildElement(body); h != nil && h.Data == "h1" && strings.TrimSpace(text(h)) == strings.TrimSpace(title) {
 		body.RemoveChild(h)
 	}
+	var kept attributes
 	for n := range all(body) {
 		if n.Parent == nil {
 			continue // went with something around it
@@ -118,6 +137,18 @@ func (p *page) body(root *html.Node, title string) (*richeditor.Node, error) {
 			if c := n.FirstChild; c != nil && c == n.LastChild && c.Data == "br" {
 				n.RemoveChild(c) // how an empty line is written
 			}
+			kept.align(n)
+		case "h1", "h2", "h3", "h4", "h5", "h6":
+			kept.align(n)
+		case "span":
+			// The only way Notesnook highlights. The color is not kept.
+			if c := style(n, "background-color"); c != "" && c != "transparent" && c != "inherit" && !inside(n, "pre") {
+				n.Data, n.DataAtom, n.Attr = "mark", 0, nil
+			}
+		case "pre":
+			if l := language(n); l != "" {
+				kept.keep(n, "language", notedoc.LanguageID(l))
+			}
 		case "br":
 			if inside(n, "pre") {
 				replace(n, &html.Node{Type: html.TextNode, Data: "\n"})
@@ -134,7 +165,92 @@ func (p *page) body(root *html.Node, title string) (*richeditor.Node, error) {
 	if err := html.Render(&b, body); err != nil {
 		return nil, err
 	}
-	return richeditor.ParseHTML(p.im.schema, b.String())
+	doc, err := richeditor.ParseHTML(p.im.schema, b.String())
+	if err != nil {
+		return nil, err
+	}
+	return kept.restore(doc)
+}
+
+// attributes are what the editor's reader would drop. The text of a block that has one starts with a mark, until it is read.
+type attributes []struct {
+	name  string
+	value any
+}
+
+var kept = regexp.MustCompile("^\uE000([0-9]{1,9})\uE001")
+
+func (a *attributes) keep(n *html.Node, name string, value any) {
+	mark := &html.Node{Type: html.TextNode, Data: "\uE000" + strconv.Itoa(len(*a)) + "\uE001"}
+	into := n
+	for c := into.FirstChild; c != nil && c.Data == "code"; c = into.FirstChild {
+		into = c
+	}
+	into.InsertBefore(mark, into.FirstChild)
+	*a = append(*a, struct {
+		name  string
+		value any
+	}{name, value})
+}
+
+func (a *attributes) align(n *html.Node) {
+	at := style(n, "text-align")
+	if at == "" {
+		at = strings.ToLower(attr(n, "align"))
+	}
+	switch at {
+	case "center", "right", "justify":
+		a.keep(n, "textAlign", at)
+	}
+}
+
+// style is a property that n's own style sets.
+func style(n *html.Node, property string) string {
+	out := ""
+	for rule := range strings.SplitSeq(attr(n, "style"), ";") {
+		if name, value, _ := strings.Cut(rule, ":"); strings.EqualFold(strings.TrimSpace(name), property) {
+			out = strings.ToLower(strings.TrimSpace(value))
+		}
+	}
+	return out
+}
+
+func (a attributes) restore(doc *richeditor.Node) (*richeditor.Node, error) {
+	if len(a) == 0 {
+		return doc, nil
+	}
+	tr := richeditor.NewTransform(doc)
+	doc.Descendants(func(n *richeditor.Node, pos int, _ *richeditor.Node, _ int) bool {
+		if !n.IsTextblock() {
+			return true
+		}
+		m := kept.FindStringSubmatch(n.TextContent())
+		if m == nil {
+			return false
+		}
+		if i, _ := strconv.Atoi(m[1]); i < len(a) {
+			at := tr.Mapping.Map(pos, 1)
+			tr.SetNodeAttribute(at, a[i].name, a[i].value)
+			tr.Delete(at+1, at+1+len([]rune(m[0])))
+		}
+		return false
+	})
+	return tr.Doc, tr.Err
+}
+
+// language is the one a code block's class names.
+func language(pre *html.Node) string {
+	for _, n := range []*html.Node{pre, firstChildElement(pre)} {
+		if n == nil {
+			continue
+		}
+		for _, c := range strings.Fields(attr(n, "class")) {
+			if l, ok := strings.CutPrefix(c, "language-"); ok && l != "plaintext" && l != "plain" && l != "text" {
+				return l
+			}
+		}
+	}
+	return ""
 }
 
 // media puts an image or another file where n is, as a block of its own.
