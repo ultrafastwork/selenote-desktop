@@ -1,0 +1,215 @@
+package archive
+
+import (
+	"archive/zip"
+	"bytes"
+	"io"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"sealnote.local/desktop/internal/vault"
+)
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func newVault(t *testing.T) *vault.Vault {
+	t.Helper()
+	v, _, err := vault.Create(filepath.Join(t.TempDir(), "vault.db"), "correct horse")
+	must(t, err)
+	t.Cleanup(func() { v.Close() })
+	return v
+}
+
+func export(t *testing.T, v *vault.Vault) (*zip.Reader, Report) {
+	t.Helper()
+	var b bytes.Buffer
+	rep, err := Export(t.Context(), v, &b, nil)
+	must(t, err)
+	r, err := zip.NewReader(bytes.NewReader(b.Bytes()), int64(b.Len()))
+	must(t, err)
+	return r, rep
+}
+
+func content(t *testing.T, r *zip.Reader, name string) string {
+	t.Helper()
+	f, err := r.Open(name)
+	must(t, err)
+	defer f.Close()
+	b, err := io.ReadAll(f)
+	must(t, err)
+	return string(b)
+}
+
+const rich = `{"type":"doc","content":[
+{"type":"heading","attrs":{"level":2,"textAlign":"center"},"content":[{"type":"text","text":"Plan <b>"}]},
+{"type":"paragraph","content":[{"type":"text","marks":[{"type":"bold"}],"text":"one"},{"type":"text","text":" "},{"type":"text","marks":[{"type":"italic"}],"text":"two"}]},
+{"type":"paragraph"},
+{"type":"codeBlock","attrs":{"language":"go"},"content":[{"type":"text","text":"a := 1\nb := 2"}]},
+{"type":"taskList","content":[{"type":"taskItem","attrs":{"checked":true},"content":[{"type":"paragraph","content":[{"type":"text","text":"done"}]}]}]},
+{"type":"image","attrs":{"src":"sealnote-image:PIC","alt":"beach photo.png"}},
+{"type":"image","attrs":{"src":"sealnote-file:PDF","alt":"bill #1.pdf"}},
+{"type":"image","attrs":{"src":"sealnote-file:GONE","alt":"gone.zip"}},
+{"type":"image","attrs":{"src":"https://example.com/track.png","alt":"far"}}]}`
+
+func TestExportAndBack(t *testing.T) {
+	v := newVault(t)
+	work, err := v.AddNotebook("Work/Life", "")
+	must(t, err)
+	clients, err := v.AddNotebook("Clients", work.ID)
+	must(t, err)
+	home, err := v.AddNotebook("attachments", "")
+	must(t, err)
+	must(t, v.PinNotebook(clients.ID, true))
+	must(t, v.PinTag("tax", true))
+	pic, err := v.AddFile([]byte("PNG"))
+	must(t, err)
+	pdf, err := v.AddFile([]byte("PDF"))
+	must(t, err)
+	gone := vault.NewID()
+	doc := strings.NewReplacer("PIC", pic, "PDF", pdf, "GONE", gone).Replace(rich)
+	old := time.Date(2025, 2, 3, 4, 5, 6, 0, time.UTC)
+	add := func(n vault.Note) {
+		n.ID, n.Created, n.Updated = vault.NewID(), old, old.Add(time.Hour)
+		if _, err := v.Import(nil, []vault.Note{n}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add(vault.Note{Title: "Bill: <May>", Doc: doc, Text: "Plan", Tags: []string{"tax"}, Color: "blue", Pinned: true, Starred: true, Notebooks: []string{clients.ID, home.ID, "gone"}})
+	add(vault.Note{Title: "same", Text: "1"})
+	add(vault.Note{Title: "Same", Text: "2"})
+	add(vault.Note{Title: "con", Text: "a <script>x</script>"})
+	add(vault.Note{Title: "Index", Text: "4"})
+	add(vault.Note{Text: "Thrown away", Trashed: old})
+
+	r, rep := export(t, v)
+	if rep.Notes != 6 || rep.Notebooks != 3 || rep.Files != 2 || len(rep.Problems) != 1 || !strings.Contains(rep.Problems[0], "gone.zip") {
+		t.Fatalf("report %+v", rep)
+	}
+	var got []string
+	seen := map[string]bool{}
+	for _, f := range r.File {
+		if low := strings.ToLower(f.Name); seen[low] {
+			t.Errorf("two files are named %s", f.Name)
+		} else {
+			seen[low] = true
+		}
+		got = append(got, f.Name)
+	}
+	for _, want := range []string{"index.html", "data.json", "attachments/beach photo.png", "attachments/bill #1.pdf", "Work-Life/Clients/Bill- -May-.html", "_con.html", "Trash/Untitled.html"} {
+		if !slices.Contains(got, want) {
+			t.Errorf("the zip lacks %q: %q", want, got)
+		}
+	}
+	page := content(t, r, "Work-Life/Clients/Bill- -May-.html")
+	for _, want := range []string{"<h1>Bill: &lt;May&gt;</h1>", `text-align: center`, "Plan &lt;b&gt;", "<strong>one</strong> <em>two</em>", `class="language-go"`, "a := 1\nb := 2", `data-checked="true"`,
+		`src="./../../attachments/beach%20photo.png"`, `href="./../../attachments/bill%20%231.pdf"`, "[Missing attachment: gone.zip]", `<a href="https://example.com/track.png">far</a>`, "Work/Life / Clients, attachments", "Tags: tax"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page lacks %s:\n%s", want, page)
+		}
+	}
+	if strings.Contains(page, `src="http`) {
+		t.Error("the page loads a picture from the web")
+	}
+	if p := content(t, r, "_con.html"); strings.Contains(p, "<script>") {
+		t.Error("a note's text became a script")
+	}
+	if p := content(t, r, "index.html"); !strings.Contains(p, `href="./Work-Life/Clients/Bill-%20-May-.html"`) || strings.Count(p, "<li>") != 6 {
+		t.Errorf("the index is %s", p)
+	}
+
+	// Another vault gets every note as it was.
+	to := newVault(t)
+	if _, err := to.AddNotebook("Work/Life", ""); err != nil {
+		t.Fatal(err)
+	}
+	if !Is(r) {
+		t.Fatal("the zip is not recognized")
+	}
+	rep, err = Import(t.Context(), to, r, nil)
+	must(t, err)
+	if rep.Notes != 6 || rep.Notebooks != 2 || rep.Files != 2 || len(rep.Problems) != 1 {
+		t.Fatalf("report %+v", rep)
+	}
+	byText := map[string]vault.Note{}
+	for _, n := range to.Notes("") {
+		byText[n.Text] = n
+	}
+	paths := newShelf(to.Notebooks())
+	for _, was := range v.Notes("") {
+		n := byText[was.Text]
+		if n.Title != was.Title || !n.Created.Equal(was.Created) || !n.Updated.Equal(was.Updated) || !n.Trashed.Equal(was.Trashed) || n.Pinned != was.Pinned || n.Starred != was.Starred || n.Color != was.Color || !slices.Equal(n.Tags, was.Tags) {
+			t.Errorf("%q came back as %+v", was.Title, n)
+		}
+		blank := func(string) string { return "" }
+		if vault.MapFiles(n.Doc, blank) != vault.MapFiles(was.Doc, blank) {
+			t.Errorf("%q says %s, want %s", was.Title, n.Doc, was.Doc)
+		}
+	}
+	bill := byText["Plan"]
+	if got := paths.paths(bill.Notebooks); !slices.Equal(got, []string{"Work/Life / Clients", "attachments"}) {
+		t.Errorf("the bill is in %q", got)
+	}
+	var files []string
+	vault.MapFiles(bill.Doc, func(id string) string {
+		if b, err := to.File(id); err == nil {
+			files = append(files, string(b))
+		}
+		return id
+	})
+	if !slices.Equal(files, []string{"PNG", "PDF"}) {
+		t.Errorf("the bill's attachments are %q", files)
+	}
+	pinned := slices.IndexFunc(to.Notebooks(), func(b vault.Notebook) bool { return b.Name == "Clients" && b.Pinned })
+	if pinned < 0 || !slices.Equal(to.PinnedTags(), []string{"tax"}) {
+		t.Error("the shortcuts are gone")
+	}
+
+	// Importing it again adds nothing.
+	rep, err = Import(t.Context(), to, r, nil)
+	must(t, err)
+	if rep.Notes != 0 || rep.Known != 6 || rep.Notebooks != 0 || rep.Files != 0 || len(to.Notes("")) != 6 || len(to.Notebooks()) != 3 {
+		t.Errorf("a second import gives %+v", rep)
+	}
+}
+
+func TestExportEmpty(t *testing.T) {
+	r, rep := export(t, newVault(t))
+	if rep.Notes != 0 || !Is(r) {
+		t.Fatalf("report %+v", rep)
+	}
+	if _, err := Import(t.Context(), newVault(t), r, nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSafeNames(t *testing.T) {
+	for in, want := range map[string]string{"": "_", "..": "_", "a/b\\c": "a-b-c", "NUL.txt": "_NUL.txt", "com1": "_com1", "comb": "comb", " end. ": "end", "tab\there": "tab-here", strings.Repeat("é", 100): strings.Repeat("é", 80)} {
+		if got := safe(in); got != want {
+			t.Errorf("safe(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// TestUnreadableNote exports and imports a note whose document no editor takes: its words stay, and the others are not held back.
+func TestUnreadableNote(t *testing.T) {
+	v, to := newVault(t), newVault(t)
+	_, err := v.Import(nil, []vault.Note{{ID: vault.NewID(), Title: "Odd", Text: "first\n\nlast", Doc: `{"type":"doc","content":[{"type":"hologram"}]}`}, {ID: vault.NewID(), Title: "Fine", Text: "x"}})
+	must(t, err)
+	r, _ := export(t, v)
+	if p := content(t, r, "Odd.html"); !strings.Contains(p, "<p>last</p>") {
+		t.Errorf("the page says %s", p)
+	}
+	rep, err := Import(t.Context(), to, r, nil)
+	must(t, err)
+	if rep.Notes != 2 || len(rep.Problems) != 1 || len(to.Notes("last")) != 1 || !strings.Contains(to.Notes("last")[0].Doc, `"text":"last"`) {
+		t.Fatalf("report %+v", rep)
+	}
+}

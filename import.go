@@ -4,11 +4,11 @@ import (
 	"archive/zip"
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"sealnote.local/desktop/internal/archive"
 	"sealnote.local/desktop/internal/notesnook"
 )
 
@@ -35,9 +35,15 @@ func (s *state) importPanel(cx *core.Scope) core.Node {
 				return err
 			}
 			defer r.Close()
-			rep, err = notesnook.Import(ctx, v, &r.Reader, func(done, all int) {
+			progress := func(done, all int) {
 				s.app.Post(func() { step.Set(fmt.Sprintf("Note %d of %d", done+1, all)) })
-			})
+			}
+			if archive.Is(&r.Reader) {
+				own, err := archive.Import(ctx, v, &r.Reader, progress)
+				rep = notesnook.Report(own)
+				return err
+			}
+			rep, err = notesnook.Import(ctx, v, &r.Reader, progress)
 			return err
 		}, func() {
 			s.refresh()
@@ -60,7 +66,7 @@ func (s *state) importPanel(cx *core.Scope) core.Node {
 			return s.dialog("Import finished", "", []core.Node{ui.Button{Text: "Done", TestID: "import-done", OnPress: func() { s.openPanel(panelNone) }}},
 				core.Scroll{Style: core.Style{MaxHeight: core.Pt(320)}, Children: []core.Node{core.Text{TestID: "import-report", Content: report, Selectable: core.SelectableOn, Style: ui.TypeBody}}})
 		}
-		return s.dialog("Import from Notesnook", "In Notesnook, open Settings, go to Backup & export under Import & export, and export all notes as HTML. Then choose the zip file here. Notebooks, tags, colors, favorites, dates and attachments come along.",
+		return s.dialog("Import notes", "Choose a zip file that Sealnote or Notesnook exported. In Notesnook, open Settings, go to Backup & export under Import & export, and export all notes as HTML. Notebooks, tags, colors, favorites, dates and attachments come along.",
 			[]core.Node{s.cancel(), s.submit("Choose zip file…", "choose-export", choose)},
 			core.Text{Content: "The zip file itself is not encrypted. Delete it once you have checked your notes.", Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
 			core.Show{When: s.busy.Get, Then: func(*core.Scope) core.Node {
@@ -86,9 +92,5 @@ func describe(r notesnook.Report) string {
 	if len(r.Problems) == 0 {
 		return out
 	}
-	shown, more := r.Problems, ""
-	if n := len(shown) - shownProblems; n > 0 {
-		shown, more = shown[:shownProblems], fmt.Sprintf("\nand %d more", n)
-	}
-	return out + "\n\nNot everything came over whole:\n" + strings.Join(shown, "\n") + more
+	return out + "\n\nNot everything came over whole:\n" + firstOf(r.Problems)
 }

@@ -38,6 +38,14 @@ func fileRefs(doc string) []string {
 	return out
 }
 
+// MapFiles returns doc with the ID of each attachment it names replaced by what to says.
+func MapFiles(doc string, to func(id string) string) string {
+	return fileRef.ReplaceAllStringFunc(doc, func(ref string) string {
+		at := len(ref) - 32
+		return ref[:at] + to(ref[at:])
+	})
+}
+
 // AddFile keeps an attachment and returns its ID. One that no note names is removed after a while.
 func (v *Vault) AddFile(data []byte) (string, error) {
 	if len(data) > MaxFile {

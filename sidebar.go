@@ -406,9 +406,11 @@ func (s *state) mainMenu(cx *core.Scope, at core.Placement) core.Node {
 			return ui.MenuItem{Text: "Sync account…", Icon: lucide.CircleUser, TestID: "account", OnSelect: func() { s.openPanel(panelAccount) }}
 		}),
 		ui.MenuItem{Text: "Change password…", Icon: lucide.KeyRound, TestID: "change-password", OnSelect: func() { s.openPanel(panelPassword) }},
+		ui.MenuItem{Text: "New recovery key…", Icon: lucide.LifeBuoy, TestID: "new-recovery", OnSelect: func() { s.openPanel(panelRecovery) }},
 		ui.MenuSeparator{},
 		ui.Submenu{Text: "Theme", Key: "theme", Back: "Back", Icon: lucide.SunMoon, TestID: "theme", Children: themes},
-		ui.MenuItem{Text: "Import from Notesnook…", Icon: lucide.FileInput, TestID: "import", OnSelect: s.openImport},
+		ui.MenuItem{Text: "Import notes…", Icon: lucide.FileInput, TestID: "import", OnSelect: s.openImport},
+		ui.MenuItem{Text: "Export notes…", Icon: lucide.FileOutput, TestID: "export", OnSelect: s.openExport},
 	}}
 }
 

@@ -533,3 +533,108 @@ func TestSidebarCounts(t *testing.T) {
 	app.WaitUntil(patience, shows(sectionStarred, "1"))
 	lockApp(app)
 }
+
+// TestNewRecoveryKey replaces the key with a note open, writes on, and gets back in with the new key.
+func TestNewRecoveryKey(t *testing.T) {
+	app, path := openVault(t, func(v *vault.Vault) {
+		n := v.NewNote()
+		n.Title = "Plan"
+		save(t, v, n)
+	})
+	app.Press("text:Plan")
+	app.WaitFor("id:editor", patience)
+	app.Type("id:title", "Plan B")
+	app.Press("id:more")
+	app.Press("id:new-recovery")
+	app.WaitFor("id:replace-recovery", patience)
+	app.Advance(time.Second)
+	app.Screenshot("new-recovery")
+	app.Type("id:password", "wrong password")
+	app.Press("id:replace-recovery")
+	app.WaitFor("id:problem", patience)
+	app.Clear("id:password")
+	app.Type("id:password", testPassword)
+	app.Press("id:replace-recovery")
+	app.WaitFor("id:recovery-key", patience)
+	recovery := app.Find("id:recovery-key").Text
+	app.Advance(time.Second)
+	app.Press("id:noted")
+	app.Press("id:continue")
+	app.WaitFor("id:title", patience)
+	app.Clear("id:title")
+	app.Type("id:title", "Plan C")
+	v := reopen(t, app, path)
+	if n := v.Notes(""); len(n) != 1 || n[0].Title != "Plan C" {
+		t.Fatalf("the vault has %+v", n)
+	}
+	v.Close()
+	v, err := vault.Recover(t.Context(), path, recovery, "another password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.Close()
+}
+
+func TestExportScreen(t *testing.T) {
+	app, path := openVault(t, func(v *vault.Vault) {
+		n := v.NewNote()
+		n.Title, n.Text, n.Doc = "Bread", "Flour", `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Flour"}]}]}`
+		save(t, v, n)
+	})
+	dir := t.TempDir()
+	app.PickDirectories = func(nsgotest.DirectoryPick) []core.Directory { return []core.Directory{{Path: dir}} }
+	run := func(files int) {
+		t.Helper()
+		app.Press("id:more")
+		app.Press("id:export")
+		app.WaitFor("id:choose-folder", patience)
+		app.Advance(time.Second)
+		app.Screenshot("export")
+		app.Type("id:password", "wrong password")
+		app.Press("id:choose-folder")
+		app.WaitFor("id:problem", patience)
+		if left, _ := os.ReadDir(dir); len(left) != files-1 {
+			t.Fatal("a wrong password exports")
+		}
+		app.Clear("id:password")
+		app.Type("id:password", testPassword)
+		app.Press("id:choose-folder")
+		app.WaitFor("id:export-report", patience)
+		if got := app.Find("id:export-report").Text; !strings.HasPrefix(got, "Exported 1 note, 0 notebooks and 0 attachments to "+dir) {
+			t.Fatalf("the report is %q", got)
+		}
+		app.Advance(time.Second)
+		app.Press("id:export-done")
+		app.WaitForGone("id:export-done", patience)
+		app.Advance(time.Second)
+	}
+	run(1)
+	run(2) // beside the first, not over it
+	files, _ := filepath.Glob(filepath.Join(dir, "*"))
+	if len(files) != 2 || filepath.Ext(files[0]) != ".zip" || filepath.Ext(files[1]) != ".zip" {
+		t.Fatalf("the folder has %q", files)
+	}
+
+	// The same file comes in again, once the note is gone.
+	app.Press("text:Bread")
+	app.Press("id:delete")
+	app.Press("id:go-trash")
+	app.Press("text:Bread")
+	app.Press("id:delete-forever")
+	app.Advance(time.Second)
+	app.Press("id:confirm-delete")
+	app.WaitForGone("id:confirm-delete", patience)
+	app.PickFiles = func(nsgotest.FilePick) []core.File { return []core.File{{Name: "export.zip", Path: files[0]}} }
+	app.Press("id:more")
+	app.Press("id:import")
+	app.WaitFor("id:choose-export", patience)
+	app.Advance(time.Second)
+	app.Press("id:choose-export")
+	app.WaitFor("id:import-report", patience)
+	app.Press("id:import-done")
+	app.WaitForGone("id:import-done", patience)
+	v := reopen(t, app, path)
+	if n := v.Notes(""); len(n) != 1 || n[0].Title != "Bread" || n[0].Text != "Flour" {
+		t.Fatalf("the vault has %+v", n)
+	}
+}

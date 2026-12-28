@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"sealnote.local/desktop/internal/crypt"
 	"sealnote.local/desktop/internal/remote"
 	"sealnote.local/desktop/internal/servertest"
 )
@@ -373,5 +374,69 @@ func TestMarks(t *testing.T) {
 	got, ok := v.Get(n.ID)
 	if !ok || !got.sameContent(n) {
 		t.Fatalf("got %+v, want %+v", got, n)
+	}
+}
+
+// TestReplaceRecovery replaces the recovery key on one device: from then on only the new one opens the vault, on the others too.
+func TestReplaceRecovery(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	a, aPath, first := newVault(t)
+	add(t, a, "Kept")
+	if _, err := a.ReplaceRecovery(ctx, "wrong password"); !errors.Is(err, ErrWrongPassword) {
+		t.Fatalf("a wrong password gives %v", err)
+	}
+	second, err := a.ReplaceRecovery(ctx, password)
+	must(t, err)
+	base := servertest.Start(t)
+	if err := a.Register(ctx, base, email, password, first); !errors.Is(err, ErrWrongRecovery) {
+		t.Fatalf("the replaced key still counts: %v", err)
+	}
+	must(t, a.Register(ctx, base, email, password, second))
+	syncNow(t, a)
+	bPath := filepath.Join(t.TempDir(), "b.db")
+	b, err := SignIn(ctx, bPath, base, email, password)
+	must(t, err)
+	syncNow(t, b)
+
+	// Both devices replace it, one after the other.
+	third, err := b.ReplaceRecovery(ctx, password)
+	must(t, err)
+	syncNow(t, b)
+	fourth, err := a.ReplaceRecovery(ctx, password)
+	must(t, err)
+	syncNow(t, a)
+	syncNow(t, b)
+	for name, v := range map[string]*Vault{"a": a, "b": b} {
+		if n := len(v.Notes("")); n != 1 {
+			t.Errorf("%s has %d notes", name, n)
+		}
+	}
+	must(t, a.Close())
+	must(t, b.Close())
+	for _, old := range []string{first, second, third} {
+		for _, path := range []string{aPath, bPath} {
+			if _, err := Recover(ctx, path, old, "new password 1"); !errors.Is(err, ErrWrongRecovery) {
+				t.Fatalf("a replaced key gives %v", err)
+			}
+		}
+	}
+	b, err = Recover(ctx, bPath, fourth, "new password 1")
+	must(t, err)
+	defer b.Close()
+	syncNow(t, b)
+	if titles(b)["Kept"] != 1 {
+		t.Fatal("the note is gone")
+	}
+
+	// Without the server nothing changes: the key in hand must stay good.
+	b.account.Server = "http://127.0.0.1:1"
+	if _, err := b.ReplaceRecovery(ctx, "new password 1"); err == nil {
+		t.Fatal("the key was replaced without the server")
+	}
+	rkeys, err := crypt.RecoveryKeys(fourth)
+	must(t, err)
+	if _, err := unwrap(b.db, metaRecovery, rkeys.Wrap); err != nil {
+		t.Fatalf("a failed replacement broke the key: %v", err)
 	}
 }

@@ -63,6 +63,13 @@ type NewPassword struct {
 	NewWrappedKey []byte    `json:"new_wrapped_key"`
 }
 
+// NewRecovery replaces the recovery key. AuthKey is the current login key.
+type NewRecovery struct {
+	AuthKey    []byte `json:"auth_key"`
+	Auth       []byte `json:"new_recovery_auth"`
+	WrappedKey []byte `json:"new_recovery_wrapped_key"`
+}
+
 type Item struct {
 	ID   string `json:"id"`
 	Rev  int64  `json:"rev"`
@@ -151,6 +158,10 @@ func (c *Client) Recover(ctx context.Context, p NewPassword) (Session, error) {
 	var out Session
 	err := c.do(ctx, "POST", "/v1/recovery", p, &out)
 	return out, err
+}
+
+func (c *Client) ReplaceRecovery(ctx context.Context, r NewRecovery) error {
+	return c.do(ctx, "PUT", "/v1/recovery-key", r, nil)
 }
 
 func (c *Client) Pull(ctx context.Context, since int64) (items []Item, more bool, err error) {

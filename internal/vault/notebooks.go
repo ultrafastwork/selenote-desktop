@@ -9,6 +9,7 @@ import (
 const (
 	kindNotebook = "notebook"
 	kindTag      = "tag"
+	kindRecovery = "recovery" // see ReplaceRecovery
 )
 
 // Colors are what a note's Color can be. Notesnook uses the same names.

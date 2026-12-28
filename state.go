@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"sealnote.local/desktop/internal/archive"
 	"sealnote.local/desktop/internal/crypt"
 	"sealnote.local/desktop/internal/notesnook"
 	"sealnote.local/desktop/internal/remote"
@@ -56,6 +57,8 @@ const (
 	panelHistory
 	panelImport
 	panelLink
+	panelExport
+	panelRecovery
 )
 
 // draft is the note in the editor.
@@ -78,7 +81,7 @@ type state struct {
 	panel   *core.Signal[panel]
 	busy    *core.Signal[bool]
 	problem *core.Signal[string]
-	// recovery is the new vault's recovery key while it is shown.
+	// recovery is a new recovery key while it is shown.
 	recovery *core.Signal[string]
 
 	vault   *vault.Vault
@@ -200,7 +203,8 @@ func (s *state) menu() []desktop.MenuItem {
 	return []desktop.MenuItem{
 		{Label: "File", Items: []desktop.MenuItem{
 			{Label: "New Note", Shortcut: keyNew, Disabled: locked, OnSelect: s.newNote},
-			{Label: "Import from Notesnook…", Disabled: locked, OnSelect: s.openImport},
+			{Label: "Import Notes…", Disabled: locked, OnSelect: s.openImport},
+			{Label: "Export Notes…", Disabled: locked, OnSelect: s.openExport},
 			{Separator: true},
 			{Label: "Sync Now", Shortcut: keySync, Disabled: locked || s.server.Get() == "", OnSelect: s.sync},
 			{Label: "Lock", Shortcut: keyLock, Disabled: locked, OnSelect: s.lock},
@@ -262,7 +266,7 @@ func (s *state) enter(v *vault.Vault, next screen) {
 	go v.Tidy() // what it cannot remove now it will the next time
 }
 
-// lock forgets the notes and asks for the password again. It waits while the recovery key shows, which is not shown again.
+// lock forgets the notes and asks for the password again. It waits while the recovery key shows, which cannot be shown again.
 func (s *state) lock() {
 	if s.vault == nil || s.busy.GetUntracked() || s.screen.GetUntracked() != screenNotes {
 		return
@@ -690,6 +694,8 @@ func explain(err error) string {
 		return "Files can be up to 50 MB."
 	case errors.Is(err, zip.ErrFormat), errors.Is(err, notesnook.ErrNotExport):
 		return "This is not a zip file of exported notes. A Notesnook backup (.nnbackupz) does not work here."
+	case errors.Is(err, archive.ErrNewer):
+		return "A newer version of Sealnote made this file. Update Sealnote to import it."
 	case errors.Is(err, vault.ErrTampered):
 		return "Sync stopped: the server sent data that does not match this vault."
 	case errors.Is(err, crypt.ErrWeakKDF):

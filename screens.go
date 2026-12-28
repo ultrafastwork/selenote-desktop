@@ -111,7 +111,7 @@ func (s *state) createScreen(cx *core.Scope) core.Node {
 func (s *state) recoveryKeyScreen(cx *core.Scope) core.Node {
 	colors := ui.ColorsOf(cx)
 	noted := core.NewSignal(cx, false)
-	return s.card(cx, "Write down your recovery key", "It is the only way back in if you forget your password. It is shown once. Keep it on paper or in a password manager, away from this computer.",
+	return s.card(cx, "Write down your recovery key", "It is the only way back in if you forget your password. It is shown once, and any earlier key no longer works. Keep it on paper or in a password manager, away from this computer. If you lose it, make a new one from the menu while you still know your password.",
 		core.View{Style: core.Style{Padding: core.All(14), CornerRadius: ui.RadiusControl}, StyleFunc: func() core.Style {
 			return core.Style{Background: colors.Inset()}
 		}, Children: []core.Node{
@@ -210,6 +210,10 @@ func (s *state) panels(cx *core.Scope) core.Node {
 			return s.importPanel(cx)
 		case panelLink:
 			return s.linkPanel(cx)
+		case panelExport:
+			return s.exportPanel(cx)
+		case panelRecovery:
+			return s.recoveryPanel(cx)
 		}
 		return core.View{}
 	})
@@ -282,6 +286,31 @@ func (s *state) passwordPanel(cx *core.Scope) core.Node {
 		s.field("Current password", "current", current, true, true, change),
 		s.field("New password", "password", password, true, false, change),
 		s.field("Repeat password", "repeat", repeat, true, false, change),
+		s.issue(cx),
+	)
+}
+
+// recoveryPanel replaces the recovery key and shows the new one as a new vault's.
+func (s *state) recoveryPanel(cx *core.Scope) core.Node {
+	password := core.NewSignal(cx, "")
+	replace := func() {
+		p, v := password.GetUntracked(), s.vault
+		s.flush()
+		var recovery string
+		s.work(func(ctx context.Context) (err error) {
+			recovery, err = v.ReplaceRecovery(ctx, p)
+			return err
+		}, func() {
+			s.recovery.Set(recovery)
+			s.openPanel(panelNone)
+			s.show(screenRecoveryKey)
+			s.refresh()
+			s.sync()
+		})
+	}
+	return s.dialog("New recovery key", "Make a new one if you lost your recovery key or someone else may have seen it. The key you have now stops working at once. If you sync, the server must be reachable, and your other devices learn of it at their next sync.",
+		[]core.Node{s.cancel(), s.submit("Make new key", "replace-recovery", replace)},
+		s.field("Vault password", "password", password, true, true, replace),
 		s.issue(cx),
 	)
 }

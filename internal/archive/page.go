@@ -1,0 +1,231 @@
+package archive
+
+import (
+	"cmp"
+	"html/template"
+	"io"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/nsgo-dev/nsgo/base/richeditor"
+	"golang.org/x/net/html"
+
+	"sealnote.local/desktop/internal/notedoc"
+	"sealnote.local/desktop/internal/vault"
+)
+
+const look = `
+:root { color-scheme: light dark }
+body { font: 16px/1.6 "Segoe UI", system-ui, sans-serif; max-width: 46rem; margin: 2.5rem auto; padding: 0 1.25rem }
+h1 { line-height: 1.25; margin: 0 0 .25rem }
+.about { opacity: .7; font-size: .85rem; margin: 0 0 2rem }
+p:empty::before { content: "\00a0" }
+img { max-width: 100%; height: auto }
+pre { overflow-x: auto; padding: .8rem 1rem; border-radius: 6px; background: rgba(128,128,128,.15) }
+code { font-family: Consolas, "Cascadia Mono", monospace; font-size: .92em }
+blockquote { margin-left: 0; padding-left: 1rem; border-left: 3px solid rgba(128,128,128,.5) }
+table { border-collapse: collapse }
+td, th { border: 1px solid rgba(128,128,128,.5); padding: .3rem .6rem; vertical-align: top }
+td p, th p, li p { margin: 0 }
+ul[data-type="taskList"] { list-style: none; padding-left: 1.6rem }
+li[data-checked]::before { content: "\2610"; float: left; margin-left: -1.6rem }
+li[data-checked="true"]::before { content: "\2611" }
+`
+
+// The pages allow no scripts and load nothing from the web: opening one must not tell anybody.
+var pages = template.Must(template.New("").Parse(`{{define "head"}}<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="script-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'"><meta name="referrer" content="no-referrer">
+<title>{{.Title}}</title><style>{{.Look}}</style></head>
+<body>
+{{end}}{{define "note"}}{{template "head" .}}<h1>{{.Title}}</h1>
+<p class="about">{{range $i, $l := .About}}{{if $i}}<br>{{end}}{{$l}}{{end}}</p>
+{{.Body}}
+</body></html>
+{{end}}{{define "index"}}{{template "head" .}}<h1>{{.Title}}</h1>
+<p class="about">{{range $i, $l := .About}}{{if $i}}<br>{{end}}{{$l}}{{end}}</p>
+<ul>{{range .Notes}}
+<li><a href="{{.Link}}">{{.Name}}</a></li>{{end}}
+</ul>
+</body></html>
+{{end}}`))
+
+type entry struct {
+	Link template.URL
+	Name string
+}
+
+type view struct {
+	Title string
+	Look  template.CSS
+	About []string
+	Body  template.HTML
+	Notes []entry
+}
+
+const when = "2 Jan 2006 15:04"
+
+func writePage(w io.Writer, n vault.Note, notebooks []string, body string) error {
+	about := []string{"Created " + n.Created.Local().Format(when) + ", edited " + n.Updated.Local().Format(when)}
+	add := func(label string, values []string) {
+		if len(values) > 0 {
+			about = append(about, label+": "+strings.Join(values, ", "))
+		}
+	}
+	add("Notebooks", notebooks)
+	add("Tags", n.Tags)
+	if n.Color != "" {
+		add("Color", []string{n.Color})
+	}
+	if n.Starred {
+		about = append(about, "Favorite")
+	}
+	if n.Pinned {
+		about = append(about, "Pinned")
+	}
+	return pages.ExecuteTemplate(w, "note", view{Title: cmp.Or(n.Title, "Untitled"), Look: look, About: about, Body: template.HTML(body)})
+}
+
+func writeIndex(w io.Writer, notes []note, now time.Time) error {
+	v := view{Title: "Notes from Sealnote", Look: look, About: []string{"Exported " + now.Format(when), "These files are not encrypted: anyone who has them can read them."}}
+	for _, n := range notes {
+		v.Notes = append(v.Notes, entry{template.URL(link("index.html", n.Page)), strings.TrimSuffix(n.Page, ".html")})
+	}
+	return pages.ExecuteTemplate(w, "index", v)
+}
+
+// link is the address of one of the zip's files as another refers to it.
+func link(from, to string) string {
+	var parts []string
+	for p := range strings.SplitSeq(to, "/") {
+		parts = append(parts, url.PathEscape(p))
+	}
+	return "./" + strings.Repeat("../", strings.Count(from, "/")) + strings.Join(parts, "/")
+}
+
+// render is what a note says as HTML. file puts an attachment into the zip and returns its name there, "" for one that is missing.
+func render(schema *richeditor.Schema, n vault.Note, page string, file func(id, name string) (string, error)) (string, error) {
+	doc, err := richeditor.DocFromJSONString(schema, n.Doc)
+	if err != nil || doc == nil {
+		var b strings.Builder
+		for line := range strings.SplitSeq(n.Text, "\n") {
+			b.WriteString("<p>" + html.EscapeString(line) + "</p>\n")
+		}
+		return b.String(), nil
+	}
+	root, err := html.Parse(strings.NewReader(richeditor.WriteHTML(doc)))
+	if err != nil {
+		return "", err
+	}
+	body := body(root)
+	dress(doc, body)
+	for _, img := range slices.Collect(body.Descendants()) {
+		if img.Type != html.ElementNode || img.Data != "img" {
+			continue
+		}
+		src, name := attr(img, "src"), attr(img, "alt")
+		picture := strings.HasPrefix(src, vault.ImagePrefix)
+		id, ok := strings.CutPrefix(src, vault.ImagePrefix)
+		if !ok {
+			id, ok = strings.CutPrefix(src, vault.FilePrefix)
+		}
+		if !ok {
+			// A picture on the web would load by itself, so it becomes a link.
+			replace(img, anchor(src, cmp.Or(name, src)))
+			continue
+		}
+		p, err := file(id, cmp.Or(name, "attachment"))
+		switch {
+		case err != nil:
+			return "", err
+		case p == "":
+			replace(img, &html.Node{Type: html.TextNode, Data: "[Missing attachment: " + name + "]"})
+		case picture:
+			img.Attr = []html.Attribute{{Key: "src", Val: link(page, p)}, {Key: "alt", Val: name}}
+		default:
+			replace(img, anchor(link(page, p), cmp.Or(name, p)))
+		}
+	}
+	var b strings.Builder
+	for c := body.FirstChild; c != nil; c = c.NextSibling {
+		if err := html.Render(&b, c); err != nil {
+			return "", err
+		}
+		b.WriteByte('\n')
+	}
+	return b.String(), nil
+}
+
+// dress adds what the editor's writer leaves out: the languages of code blocks, and alignment.
+func dress(doc *richeditor.Node, body *html.Node) {
+	var code, lines []*richeditor.Node
+	doc.Descendants(func(n *richeditor.Node, _ int, _ *richeditor.Node, _ int) bool {
+		switch n.Type.Name {
+		case string(notedoc.CodeBlock):
+			code = append(code, n)
+		case "paragraph", "heading":
+			lines = append(lines, n)
+		}
+		return true
+	})
+	var pres, blocks []*html.Node
+	for n := range body.Descendants() {
+		if n.Type != html.ElementNode {
+			continue
+		}
+		switch n.Data {
+		case "pre":
+			pres = append(pres, n)
+		case "p", "h1", "h2", "h3", "h4", "h5", "h6":
+			blocks = append(blocks, n)
+		}
+	}
+	if len(pres) == len(code) {
+		for i, n := range code {
+			if l := n.AttrStr("language"); l != "" {
+				pres[i].Attr = append(pres[i].Attr, html.Attribute{Key: "class", Val: "language-" + l})
+			}
+		}
+	}
+	if len(blocks) == len(lines) {
+		for i, n := range lines {
+			switch at := n.AttrStr("textAlign"); at {
+			case "center", "right", "justify":
+				blocks[i].Attr = append(blocks[i].Attr, html.Attribute{Key: "style", Val: "text-align: " + at})
+			}
+		}
+	}
+}
+
+func anchor(href, label string) *html.Node {
+	a := &html.Node{Type: html.ElementNode, Data: "a"}
+	if low := strings.ToLower(href); strings.HasPrefix(low, "./") || strings.HasPrefix(low, "https://") || strings.HasPrefix(low, "http://") {
+		a.Attr = []html.Attribute{{Key: "href", Val: href}}
+	}
+	a.AppendChild(&html.Node{Type: html.TextNode, Data: label})
+	return a
+}
+
+func body(root *html.Node) *html.Node {
+	for n := range root.Descendants() {
+		if n.Type == html.ElementNode && n.Data == "body" {
+			return n
+		}
+	}
+	return root
+}
+
+func attr(n *html.Node, key string) string {
+	for _, a := range n.Attr {
+		if a.Key == key {
+			return a.Val
+		}
+	}
+	return ""
+}
+
+func replace(n, with *html.Node) {
+	n.Parent.InsertBefore(with, n)
+	n.Parent.RemoveChild(n)
+}

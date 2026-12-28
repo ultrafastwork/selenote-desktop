@@ -282,6 +282,9 @@ func (v *Vault) take(items []remote.Item, cursor int64) (changed bool, err error
 			if err != nil {
 				return ErrTampered
 			}
+			if err := takeRecovery(tx, n); err != nil {
+				return err
+			}
 			if old != nil {
 				n.gen = old.note.gen
 				if !n.sameContent(old.note) {
