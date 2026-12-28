@@ -214,7 +214,7 @@ func TestToolbarOnOneLine(t *testing.T) {
 		app.Key("escape")
 		app.Advance(time.Second)
 	}
-	for _, width := range []core.Points{1600, 1240, 1080, 940} {
+	for _, width := range []core.Points{1600, 1240, 1080, 940, 800} {
 		app.Resize(width, 780)
 		app.Advance(time.Second)
 		check("text")

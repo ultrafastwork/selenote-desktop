@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -15,7 +14,6 @@ import (
 )
 
 const (
-	navWidth  = 200
 	listWidth = 300
 	barHeight = 40
 )
@@ -29,8 +27,13 @@ func (s *state) notesScreen(cx *core.Scope) core.Node {
 			return core.Style{BorderColor: colors.Line(), Background: background()}
 		}, Children: []core.Node{child}}
 	}
-	return core.View{Style: fill.Merge(core.Style{Direction: core.Row}), Children: []core.Node{
-		column(navWidth, colors.Surface, s.navigation(cx)),
+	return core.View{Style: fill.Merge(core.Style{Direction: core.Row}), OnLayout: func(b core.Bounds) {
+		if narrow := b.Size.Width < stripBelow; narrow != s.narrow.GetUntracked() {
+			s.narrow.Set(narrow)
+			s.peek.Set(false)
+		}
+	}, Children: []core.Node{
+		s.sidebar(cx),
 		column(listWidth, colors.Background, s.list(cx)),
 		core.View{Style: fill, Children: []core.Node{
 			s.tabBar(cx),
@@ -42,89 +45,10 @@ func (s *state) notesScreen(cx *core.Scope) core.Node {
 				return s.editor(cx, s.draft)
 			}),
 		}},
+		s.scrim(),
 		s.panels(cx),
 		s.eraseDialog(),
 		s.removeDialog(),
-	}}
-}
-
-// navigation is the column of the vault's sections and tags.
-func (s *state) navigation(cx *core.Scope) core.Node {
-	colors := ui.ColorsOf(cx)
-	// number follows a count by itself: the sidebar keeps a row, and with it what the row was first given to end with.
-	number := func(of func(counts) int) core.Node {
-		return core.Text{ContentFunc: func() string {
-			if n := of(s.counts.Get()); n > 0 {
-				return strconv.Itoa(n)
-			}
-			return ""
-		}, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}
-	}
-	item := func(id string, icon func() *core.SVG, of func(counts) int) ui.SidebarItem {
-		return ui.SidebarItem{ID: id, Text: strings.TrimPrefix(sectionTitle(id, nil), "#"), Icon: icon, Trailing: number(of), TestID: "go-" + id}
-	}
-	return core.View{Style: fill, Children: []core.Node{
-		core.View{Style: fill.Merge(core.Style{Padding: core.Edges{Top: 8}}), Children: []core.Node{
-			ui.Sidebar{TestID: "navigation", Selected: s.section.Get, OnSelect: s.goTo, SectionsFunc: func() []ui.SidebarSection {
-				c := s.counts.Get()
-				out := []ui.SidebarSection{{Items: []ui.SidebarItem{
-					item(sectionNotes, lucide.StickyNote, func(c counts) int { return c.notes }),
-					item(sectionStarred, lucide.Star, func(c counts) int { return c.starred }),
-					item(sectionTrash, lucide.Trash, func(c counts) int { return c.trash }),
-				}}}
-				var colored []ui.SidebarItem
-				for _, color := range vault.Colors {
-					if c.colors[color] > 0 {
-						it := item(colorPrefix+color, nil, func(c counts) int { return c.colors[color] })
-						it.Leading, it.LeadingWidth = dot(func() string { return color }, 12), 16
-						colored = append(colored, it)
-					}
-				}
-				if len(colored) > 0 {
-					out = append(out, ui.SidebarSection{Title: "Colors", Collapsible: true, Items: colored})
-				}
-				out = append(out, s.notebookSection(colors, number))
-				if len(c.tags) > 0 {
-					tags := ui.SidebarSection{Title: "Tags", Collapsible: true}
-					for _, t := range c.tags {
-						tags.Items = append(tags.Items, item(tagPrefix+t.name, lucide.Hash, func(c counts) int { return c.tagged(t.name) }))
-					}
-					out = append(out, tags)
-				}
-				return out
-			}},
-		}},
-		core.View{Style: core.Style{Gap: 4, Padding: core.Edges{Top: 8, Bottom: 8, Left: 10, Right: 10}, Borders: core.Edges{Top: 1}}, StyleFunc: func() core.Style {
-			return core.Style{BorderColor: colors.Line()}
-		}, Children: []core.Node{
-			core.Text{TestID: "status", ContentFunc: s.status.Get, MaxLines: 3, Style: ui.TypeCaption.Merge(core.Style{Padding: core.Symmetric(0, 6), Color: core.ColorTextMuted})},
-			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween}, Children: []core.Node{
-				ui.IconButton{Icon: lucide.RefreshCw, TestID: "sync", LabelFunc: func() string {
-					if s.server.Get() == "" {
-						return "Turn on sync"
-					}
-					return "Sync now"
-				}, Disabled: s.syncing.Get, OnPress: func() {
-					switch {
-					case s.server.GetUntracked() == "":
-						s.openPanel(panelConnect)
-					case s.signedOut.GetUntracked():
-						s.openPanel(panelReconnect)
-					default:
-						s.sync()
-					}
-				}},
-				core.Show{When: func() bool { return s.server.Get() != "" }, Then: func(*core.Scope) core.Node {
-					return ui.IconButton{Icon: lucide.CircleUser, Label: "Sync account", TestID: "account", OnPress: func() { s.openPanel(panelAccount) }}
-				}},
-				ui.IconButton{Icon: func() *core.SVG { return looks[look(cx)].icon() }, LabelFunc: func() string { return looks[look(cx)].label }, TestID: "theme", OnPress: func() { nextLook(s.app) }},
-				ui.Menu{TestID: "more", Placement: core.PlaceTop, Trigger: ui.Button{Icon: lucide.Ellipsis, Label: "More", Variant: ui.ButtonGhost, Side: 28}, Children: []core.Node{
-					ui.MenuItem{Text: "Import from Notesnook…", Icon: lucide.FileInput, TestID: "import", OnSelect: s.openImport},
-					ui.MenuItem{Text: "Change password…", Icon: lucide.KeyRound, TestID: "change-password", OnSelect: func() { s.openPanel(panelPassword) }},
-				}},
-				ui.IconButton{Icon: lucide.Lock, Label: "Lock", Shortcut: keyLock, TestID: "lock", OnPress: s.lock},
-			}},
-		}},
 	}}
 }
 

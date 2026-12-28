@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"image"
 	"image/color"
 	"image/png"
@@ -116,6 +117,9 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 		if err != nil {
 			t.Error(err)
 		}
+		if err := errors.Join(v.PinNotebook(clients.ID, true), v.PinTag("recipes", true)); err != nil {
+			t.Error(err)
+		}
 		bill, err := v.AddFile(make([]byte, 48_000))
 		if err != nil {
 			t.Error(err)
@@ -134,6 +138,22 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 	app.Press("text:Release plan")
 	app.WaitFor("id:editor", patience)
 	app.Screenshot(name + "/note")
+	if app.Exists("id:open-sidebar") {
+		app.Press("id:open-sidebar")
+	}
+	for _, tab := range []string{"home", "tags", "notebooks"} {
+		app.Press("id:tab-" + tab)
+		app.Advance(time.Second)
+		app.Screenshot(name + "/tab-" + tab)
+	}
+	app.Press("id:more")
+	app.Advance(time.Second)
+	app.Screenshot(name + "/main-menu")
+	app.Key("escape")
+	app.Advance(time.Second)
+	app.Press("id:tab-home")
+	app.Press("id:go-notes")
+	app.Advance(time.Second)
 	app.Press("id:block-menu")
 	app.Advance(time.Second)
 	app.Screenshot(name + "/block-menu")

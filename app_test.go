@@ -257,10 +257,12 @@ func TestTabsAndMarks(t *testing.T) {
 	app.Press("id:star")
 	app.Advance(time.Second)
 
+	app.Press("id:tab-tags")
 	app.Press("id:go-tag:fruit")
 	if !hasText(app, "#fruit") || hasText(app, "Apples") {
 		t.Fatalf("the tag shows %q", app.Texts())
 	}
+	app.Press("id:tab-home")
 	app.Press("id:go-starred")
 	if app.Find("id:section").Text != "Favorites" || !app.Exists("id:notes >> text:Plums") {
 		t.Fatalf("the favorites show %q", app.Texts())
@@ -319,6 +321,7 @@ func TestNotebooksAndColors(t *testing.T) {
 			save(t, v, n)
 		}
 	})
+	app.Press("id:tab-notebooks")
 	app.Press("id:new-notebook")
 	app.WaitFor("id:notebook-name", patience)
 	app.Type("id:notebook-name", "Fruit")
@@ -341,10 +344,12 @@ func TestNotebooksAndColors(t *testing.T) {
 	app.WaitFor("id:color-green", patience)
 	app.Press("id:color-green")
 	app.Advance(time.Second)
+	app.Press("id:tab-home")
 	app.Press("id:go-color:green")
 	if app.Find("id:section").Text != "Green" || !app.Exists("id:notes >> text:Apples") || app.Exists("id:notes >> text:Pears") {
 		t.Fatalf("the color shows %q", app.Texts())
 	}
+	app.Press("id:tab-notebooks")
 	app.Press("id:notebook")
 	if app.Find("id:section").Text != "Fruit" || app.Exists("id:notes >> text:Pears") {
 		t.Fatalf("the notebook shows %q", app.Texts())
@@ -503,6 +508,7 @@ func TestImportScreen(t *testing.T) {
 	}
 	app.Press("id:import-done")
 	app.WaitForGone("id:import-done", patience)
+	app.Press("id:tab-notebooks")
 	app.Press("id:notebook")
 	app.Press("text:Bread")
 	app.WaitFor("id:editor", patience)

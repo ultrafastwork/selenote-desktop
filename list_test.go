@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -45,5 +46,42 @@ func TestRows(t *testing.T) {
 func TestCleanTags(t *testing.T) {
 	if got := cleanTags([]string{" #Work ", "work", "", "#", "to do"}); !slices.Equal(got, []string{"work", "to do"}) {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestBranches(t *testing.T) {
+	notebooks := []vault.Notebook{{ID: "a", Name: "alpha"}, {ID: "b", Name: "Beta"}, {ID: "b1", Name: "inner", Parent: "b"}, {ID: "b2", Name: "deep", Parent: "b1"}, {ID: "c", Name: "gamma", Parent: "gone"}}
+	notes := map[string]int{"c": 3, "b": 1}
+	for _, c := range []struct {
+		name, filter, order string
+		folded              []string
+		want                string
+	}{
+		{"all", "", "", nil, "a b+ b1+ b2 c"},
+		{"folded", "", "", []string{"b", "a"}, "a b- c"},
+		{"inner folded", "", "", []string{"b1"}, "a b+ b1- c"},
+		{"filter looks inside", "DEEP", "", []string{"b"}, "b+ b1+ b2"},
+		{"filter hides children", "beta", "", nil, "b"},
+		{"no match", "zeta", "", nil, ""},
+		{"Z to A", "", "desc", nil, "c b+ b1+ b2 a"},
+		{"most notes", "", "count", nil, "c b+ b1+ b2 a"},
+	} {
+		folded := map[string]bool{}
+		for _, id := range c.folded {
+			folded[id] = true
+		}
+		var got []string
+		for _, b := range branches(notebooks, notes, folded, c.filter, c.order) {
+			s := b.ID
+			if b.folded {
+				s += "-"
+			} else if b.parent {
+				s += "+"
+			}
+			got = append(got, s)
+		}
+		if s := strings.Join(got, " "); s != c.want {
+			t.Errorf("%s: %q, want %q", c.name, s, c.want)
+		}
 	}
 }

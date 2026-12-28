@@ -65,15 +65,15 @@ func dot(color func() string, size core.Points) core.Node {
 
 const appearanceKey = "appearance"
 
-// looks are the appearances the theme button goes through.
+// looks are the appearances to choose from.
 var looks = []struct {
 	name, label string
 	mode        core.Appearance
 	icon        func() *core.SVG
 }{
-	{"system", "Theme: same as Windows", core.AppearanceSystem, lucide.SunMoon},
-	{"light", "Theme: light", core.AppearanceLight, lucide.Sun},
-	{"dark", "Theme: dark", core.AppearanceDark, lucide.Moon},
+	{"system", "Same as Windows", core.AppearanceSystem, lucide.SunMoon},
+	{"light", "Light", core.AppearanceLight, lucide.Sun},
+	{"dark", "Dark", core.AppearanceDark, lucide.Moon},
 }
 
 // look is the index of the appearance the user chose. It follows a change.
@@ -87,8 +87,8 @@ func look(cx *core.Scope) int {
 	return 0
 }
 
-func nextLook(cx *core.Scope) {
-	next := looks[(look(cx)+1)%len(looks)]
+func setLook(cx *core.Scope, i int) {
+	next := looks[i]
 	if cx.Storage().SetItem(appearanceKey, next.name) == nil {
 		cx.SetAppearance(next.mode)
 	}

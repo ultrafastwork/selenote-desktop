@@ -10,5 +10,5 @@ import (
 
 func main() {
 	nsgo.Run(func(app *core.Scope) { start(app, filepath.Join(app.DataDir(), "vault.db")) },
-		nsgo.WindowSize(1240, 780), nsgo.WindowConstraints(core.WindowConstraints{MinWidth: 940, MinHeight: 520}))
+		nsgo.WindowSize(1240, 780), nsgo.WindowConstraints(core.WindowConstraints{MinWidth: 800, MinHeight: 520}))
 }

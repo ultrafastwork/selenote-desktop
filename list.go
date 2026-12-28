@@ -253,3 +253,71 @@ func cleanTags(tags []string) []string {
 	}
 	return out
 }
+
+// orders are how the notebooks and tags of the sidebar can be sorted.
+var orders = []struct{ name, label string }{{"", "A to Z"}, {"desc", "Z to A"}, {"count", "Most notes first"}}
+
+// inOrder compares two names with their numbers of notes in one of orders.
+func inOrder(order, a, b string, na, nb int) int {
+	byName := cmp.Or(cmp.Compare(strings.ToLower(a), strings.ToLower(b)), cmp.Compare(a, b))
+	switch order {
+	case "desc":
+		return -byName
+	case "count":
+		return cmp.Or(cmp.Compare(nb, na), byName)
+	}
+	return byName
+}
+
+func matches(name, filter string) bool {
+	return strings.Contains(strings.ToLower(name), strings.ToLower(strings.TrimSpace(filter)))
+}
+
+// branch is a notebook the sidebar shows, whether it has others inside, and whether those are hidden.
+type branch struct {
+	shelved
+	parent, folded bool
+}
+
+// branches are the notebooks the sidebar shows, in order. A filter shows those it matches with the ones they are in, folded or not.
+func branches(notebooks []vault.Notebook, notes map[string]int, folded map[string]bool, filter, order string) []branch {
+	sorted := slices.Clone(notebooks)
+	slices.SortStableFunc(sorted, func(a, b vault.Notebook) int { return inOrder(order, a.Name, b.Name, notes[a.ID], notes[b.ID]) })
+	filtered := strings.TrimSpace(filter) != ""
+	if filtered {
+		above := map[string]string{}
+		for _, b := range sorted {
+			above[b.ID] = b.Parent
+		}
+		keep := map[string]bool{}
+		for _, b := range sorted {
+			if matches(b.Name, filter) {
+				for id := b.ID; id != "" && !keep[id]; id = above[id] {
+					keep[id] = true
+				}
+			}
+		}
+		sorted = slices.DeleteFunc(sorted, func(b vault.Notebook) bool { return !keep[b.ID] })
+	}
+	all := shelve(sorted)
+	var out []branch
+	hidden := -1 // how deep the folded notebook is that the next ones may be in
+	for i, b := range all {
+		if hidden >= 0 && b.depth > hidden {
+			continue
+		}
+		hidden = -1
+		row := branch{shelved: b, parent: i+1 < len(all) && all[i+1].depth > b.depth}
+		if row.parent && folded[b.ID] && !filtered {
+			row.folded, hidden = true, b.depth
+		}
+		out = append(out, row)
+	}
+	return out
+}
+
+func tagsBy(tags []tagCount, filter, order string) []tagCount {
+	out := slices.DeleteFunc(slices.Clone(tags), func(t tagCount) bool { return !matches(t.name, filter) })
+	slices.SortStableFunc(out, func(a, b tagCount) int { return inOrder(order, a.name, b.name, a.count, b.count) })
+	return out
+}

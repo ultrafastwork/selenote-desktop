@@ -94,16 +94,22 @@ type state struct {
 	selected *ui.Selection
 	draft    *draft
 
-	notebooks *core.Signal[[]vault.Notebook]
-	naming    naming                    // what the notebook dialog is about
-	linking   linking                   // what the link dialog is about
-	toolRoom  *core.Signal[core.Points] // the width the toolbar has
-	removing  *core.Signal[string]      // the notebook a dialog asks about deleting
-	history   *core.Signal[history]     // of the note its dialog is about
-	report    *core.Signal[string]      // of the last import
-	files     *core.Signal[int]         // counts the times attachments arrived
-	attaching *core.Signal[bool]
-	notice    *core.Signal[string] // what went wrong with an attachment
+	notebooks                 *core.Signal[[]vault.Notebook]
+	tab                       *core.Signal[string]          // the sidebar's
+	folded                    *core.Signal[map[string]bool] // the notebooks whose own are hidden, by ID
+	notebookFilter, tagFilter *core.Signal[string]
+	pinnedTags                *core.Signal[[]string]
+	narrow                    *core.Signal[bool]        // whether the window has room for only a strip of the sidebar
+	peek                      *core.Signal[bool]        // whether the sidebar is open over the list
+	naming                    naming                    // what the notebook dialog is about
+	linking                   linking                   // what the link dialog is about
+	toolRoom                  *core.Signal[core.Points] // the width the toolbar has
+	removing                  *core.Signal[string]      // the notebook a dialog asks about deleting
+	history                   *core.Signal[history]     // of the note its dialog is about
+	report                    *core.Signal[string]      // of the last import
+	files                     *core.Signal[int]         // counts the times attachments arrived
+	attaching                 *core.Signal[bool]
+	notice                    *core.Signal[string] // what went wrong with an attachment
 
 	opened   *core.Signal[int] // counts the notes put in the editor, which is built again for each
 	marks    *core.Signal[int] // counts the changes of tags, pins and the like
@@ -122,35 +128,42 @@ type state struct {
 func start(app *core.Scope, path string) *state {
 	s := &state{
 		app: app, path: path,
-		screen:    core.NewSignal(app, screenWelcome),
-		panel:     core.NewSignal(app, panelNone),
-		busy:      core.NewSignal(app, false),
-		problem:   core.NewSignal(app, ""),
-		recovery:  core.NewSignal(app, ""),
-		rows:      core.NewSignalFunc(app, []row(nil), nil),
-		counts:    core.NewSignalFunc(app, counts{}, nil),
-		section:   core.NewSignal(app, sectionNotes),
-		tabs:      core.NewSignalFunc(app, []string(nil), slices.Equal[[]string]),
-		erasing:   core.NewSignalFunc(app, []string(nil), nil),
-		notebooks: core.NewSignalFunc(app, []vault.Notebook(nil), slices.Equal[[]vault.Notebook]),
-		removing:  core.NewSignal(app, ""),
-		history:   core.NewSignalFunc(app, history{}, nil),
-		report:    core.NewSignal(app, ""),
-		files:     core.NewSignal(app, 0),
-		attaching: core.NewSignal(app, false),
-		notice:    core.NewSignal(app, ""),
-		toolRoom:  core.NewSignal(app, core.Points(600)),
-		marks:     core.NewSignal(app, 0),
-		unsaved:   core.NewSignal(app, false),
-		query:     core.NewSignal(app, ""),
-		selected:  ui.NewSelection(app, false),
-		opened:    core.NewSignal(app, 0),
-		saveErr:   core.NewSignal(app, ""),
-		server:    core.NewSignal(app, ""),
-		email:     core.NewSignal(app, ""),
-		status:    core.NewSignal(app, ""),
-		signedOut: core.NewSignal(app, false),
-		syncing:   core.NewSignal(app, false),
+		screen:         core.NewSignal(app, screenWelcome),
+		panel:          core.NewSignal(app, panelNone),
+		busy:           core.NewSignal(app, false),
+		problem:        core.NewSignal(app, ""),
+		recovery:       core.NewSignal(app, ""),
+		rows:           core.NewSignalFunc(app, []row(nil), nil),
+		counts:         core.NewSignalFunc(app, counts{}, nil),
+		section:        core.NewSignal(app, sectionNotes),
+		tabs:           core.NewSignalFunc(app, []string(nil), slices.Equal[[]string]),
+		erasing:        core.NewSignalFunc(app, []string(nil), nil),
+		notebooks:      core.NewSignalFunc(app, []vault.Notebook(nil), slices.Equal[[]vault.Notebook]),
+		removing:       core.NewSignal(app, ""),
+		tab:            core.NewSignal(app, tabHome),
+		folded:         core.NewSignalFunc(app, map[string]bool{}, nil),
+		notebookFilter: core.NewSignal(app, ""),
+		tagFilter:      core.NewSignal(app, ""),
+		pinnedTags:     core.NewSignalFunc(app, []string(nil), slices.Equal[[]string]),
+		narrow:         core.NewSignal(app, false),
+		peek:           core.NewSignal(app, false),
+		history:        core.NewSignalFunc(app, history{}, nil),
+		report:         core.NewSignal(app, ""),
+		files:          core.NewSignal(app, 0),
+		attaching:      core.NewSignal(app, false),
+		notice:         core.NewSignal(app, ""),
+		toolRoom:       core.NewSignal(app, core.Points(600)),
+		marks:          core.NewSignal(app, 0),
+		unsaved:        core.NewSignal(app, false),
+		query:          core.NewSignal(app, ""),
+		selected:       ui.NewSelection(app, false),
+		opened:         core.NewSignal(app, 0),
+		saveErr:        core.NewSignal(app, ""),
+		server:         core.NewSignal(app, ""),
+		email:          core.NewSignal(app, ""),
+		status:         core.NewSignal(app, ""),
+		signedOut:      core.NewSignal(app, false),
+		syncing:        core.NewSignal(app, false),
 	}
 	if vault.Exists(path) {
 		s.screen.Set(screenUnlock)
@@ -273,6 +286,10 @@ func (s *state) lock() {
 	s.rows.Set(nil)
 	s.counts.Set(counts{})
 	s.notebooks.Set(nil)
+	s.pinnedTags.Set(nil)
+	s.notebookFilter.Set("")
+	s.tagFilter.Set("")
+	s.peek.Set(false)
 	s.removing.Set("")
 	s.history.Set(history{})
 	s.report.Set("")
@@ -303,6 +320,7 @@ func (s *state) refresh() {
 	section := s.section.GetUntracked()
 	notebooks := s.vault.Notebooks()
 	s.notebooks.Set(notebooks)
+	s.pinnedTags.Set(s.vault.PinnedTags())
 	gone := false
 	if tag, ok := strings.CutPrefix(section, tagPrefix); ok {
 		gone = !slices.ContainsFunc(c.tags, func(t tagCount) bool { return t.name == tag })

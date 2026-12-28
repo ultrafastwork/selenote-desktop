@@ -24,29 +24,6 @@ type history struct {
 	versions []vault.Version
 }
 
-// notebookSection is the part of the navigation that lists the notebooks.
-func (s *state) notebookSection(colors ui.Colors, number func(func(counts) int) core.Node) ui.SidebarSection {
-	out := ui.SidebarSection{Title: "Notebooks", Collapsible: true,
-		Actions: ui.IconButton{Icon: lucide.Plus, Label: "New notebook", Size: 22, IconSize: 14, TestID: "new-notebook", OnPress: func() { s.nameNotebook(naming{}) }}}
-	for _, b := range shelve(s.notebooks.Get()) {
-		indent := core.Points(14 * min(b.depth, 5))
-		out.Items = append(out.Items, ui.SidebarItem{ID: notebookPrefix + b.ID, Text: b.Name, TestID: "notebook", Trailing: number(func(c counts) int { return c.notebooks[b.ID] }),
-			Leading: core.View{Style: core.Style{Padding: core.Edges{Left: indent}}, Children: []core.Node{
-				core.Icon{SVG: lucide.Notebook(), Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), Color: core.ColorAccent}},
-			}}, LeadingWidth: 16 + indent,
-			Menu: []core.Node{
-				ui.MenuItem{Text: "New notebook inside…", Icon: lucide.Plus, OnSelect: func() { s.nameNotebook(naming{parent: b.ID}) }},
-				ui.MenuItem{Text: "Rename…", Icon: lucide.Pencil, OnSelect: func() { s.nameNotebook(naming{id: b.ID, name: b.Name}) }},
-				ui.MenuSeparator{},
-				ui.MenuItem{Text: "Delete…", Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: func() { s.removing.Set(b.ID) }},
-			}})
-	}
-	if len(out.Items) == 0 {
-		out.Note = core.Text{Content: "None yet", Style: ui.TypeCaption.Merge(core.Style{Padding: core.Symmetric(2, 10), Color: core.ColorTextMuted})}
-	}
-	return out
-}
-
 func (s *state) nameNotebook(n naming) {
 	s.naming = n
 	s.openPanel(panelNotebook)
@@ -71,6 +48,7 @@ func (s *state) notebookPanel(cx *core.Scope) core.Node {
 			var b vault.Notebook
 			b, err = s.vault.AddNotebook(to, about.parent)
 			id = b.ID
+			s.fold(about.parent, false)
 		} else {
 			err = s.vault.RenameNotebook(id, to)
 		}
