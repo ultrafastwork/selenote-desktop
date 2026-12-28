@@ -30,6 +30,13 @@ The vault is `vault.db` in the app's folder under `%APPDATA%`.
 - `OnPasteFiles` gives an empty name for a picture and no bytes, and the text pasted with it is dropped. Word and Excel copy a picture beside their text. So `paste.go` reads the clipboard itself: the text if there is any, else the picture. On Windows (read in 0.8.0's source) the picture stays in memory, with no temporary file.
 - Typing over a selected picture replaces it, so `notedoc.InsertFiles` leaves the caret on the line after.
 - A selection of everything (Ctrl+A) is an `AllSelection`, not a `TextSelection`.
+- Open system dialogs from `s.window`, never `s.app`. The app's own scope belongs to a hidden window, which gets the keyboard as the dialog closes: what is typed next is lost. Tests answer the dialogs themselves and cannot show it.
+- A menu, and a dialog opened from one, leaves the focus nowhere in a real window, though headless it can come back by itself. Give it back with `session.Focus` through `Post`.
+- The rich editor swallows every Ctrl+letter, so menu shortcuts are dead in the text unless `editor.go` binds them with `FocusWithin`.
+- `AutoFocus` acts only when an input first mounts. A view that is used again does not mount again.
+- A `ui.Sidebar` row keeps the `Trailing` it was first given. Pass a node that follows a signal.
+- Excel copies table rows without the table around them. `wholeTable` in `paste.go` adds it.
+- `nsgotest`'s `Paste` and `DropFiles` skip the test in real windows, so `TestPaste` and `TestAttachments` run fully only headless.
 - An attachment is an `image` node whose source is `sealnote-image:<id>` or `sealnote-file:<id>`. Copy and paste keep image nodes, and would lose a node type of our own.
 
 ## The editor
