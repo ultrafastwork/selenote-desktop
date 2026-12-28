@@ -3,7 +3,7 @@ module sealnote.local/desktop
 go 1.27.5
 
 require (
-	github.com/nsgo-dev/nsgo v0.7.0
+	github.com/nsgo-dev/nsgo v0.8.0
 	golang.org/x/crypto v0.62.0
 	golang.org/x/net v0.65.0
 	golang.org/x/text v0.45.0

@@ -37,13 +37,12 @@ func (s *state) root(cx *core.Scope) core.Node {
 
 // card centers a form in the window.
 func (s *state) card(cx *core.Scope, title, detail string, children ...core.Node) core.Node {
-	colors := ui.ColorsOf(cx)
 	head := []core.Node{
 		core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10}, Children: []core.Node{
-			core.Icon{SVG: lucide.LockKeyhole(), Style: core.Style{Width: core.Pt(22), Height: core.Pt(22)}, StyleFunc: ui.Colored(colors.Accent)},
+			core.Icon{SVG: lucide.LockKeyhole(), Style: core.Style{Width: core.Pt(22), Height: core.Pt(22), Color: core.ColorAccent}},
 			core.Text{Content: title, Role: core.RoleHeader, TestID: "card-title", Style: ui.TypeHeading},
 		}},
-		core.Text{Content: detail, Style: ui.TypeBody, StyleFunc: ui.Colored(colors.Muted)},
+		core.Text{Content: detail, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted})},
 	}
 	return core.View{Style: core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Padding: core.All(24)}, Children: []core.Node{
 		core.View{Style: core.Style{Width: core.Pct(100), MaxWidth: core.Pt(400), Gap: 14}, Children: append(head, children...)},
@@ -61,9 +60,8 @@ func (s *state) field(label, id string, value *core.Signal[string], masked, focu
 
 // issue shows the last error.
 func (s *state) issue(cx *core.Scope) core.Node {
-	colors := ui.ColorsOf(cx)
 	return core.Show{When: func() bool { return s.problem.Get() != "" }, Then: func(*core.Scope) core.Node {
-		return core.Text{TestID: "problem", ContentFunc: s.problem.Get, Style: ui.TypeBody, StyleFunc: ui.Colored(colors.Danger)}
+		return core.Text{TestID: "problem", ContentFunc: s.problem.Get, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})}
 	}}
 }
 

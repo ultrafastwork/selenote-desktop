@@ -247,7 +247,7 @@ func (s *state) fileCard(cx *core.Scope, p richeditor.NodeProps, id, name string
 		StyleFunc: func() core.Style {
 			return outline(colors, p, core.Style{BorderColor: colors.Line(), Background: colors.Surface()})
 		}, Children: []core.Node{
-			core.Icon{SVG: lucide.Paperclip(), Style: core.Style{Width: core.Pt(18), Height: core.Pt(18), FlexShrink: core.NoShrink}, StyleFunc: ui.Colored(colors.Accent)},
+			core.Icon{SVG: lucide.Paperclip(), Style: core.Style{Width: core.Pt(18), Height: core.Pt(18), FlexShrink: core.NoShrink, Color: core.ColorAccent}},
 			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{
 				core.Text{Content: name, MaxLines: 1, Style: ui.TypeBody},
 				core.Text{ContentFunc: func() string {
@@ -255,7 +255,7 @@ func (s *state) fileCard(cx *core.Scope, p richeditor.NodeProps, id, name string
 						return sizeText(n)
 					}
 					return "Not on this device yet"
-				}, Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)},
+				}, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
 			}},
 			ui.IconButton{Icon: lucide.Download, Label: "Save a copy", TestID: "save-copy", Disabled: func() bool { return size() < 0 }, OnPress: func() { s.saveCopy(id, name) }},
 		}}

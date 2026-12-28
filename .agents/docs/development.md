@@ -14,7 +14,7 @@ Run `go run ./cmd/sealnote-server` in `../sealnote-server`, then turn on sync in
 
 The vault is `vault.db` in the app's folder under `%APPDATA%`.
 
-## NSGo findings (v0.7.0)
+## NSGo findings (v0.8.0)
 
 - `core.NewSignal` needs a comparable type. Slices take `core.NewSignalFunc(cx, v, nil)`.
 - `ui` has no `Reason`: it is `base.Reason`.

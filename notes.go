@@ -55,7 +55,7 @@ func (s *state) navigation(cx *core.Scope) core.Node {
 		if n == 0 {
 			return nil
 		}
-		return core.Text{Content: strconv.Itoa(n), Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)}
+		return core.Text{Content: strconv.Itoa(n), Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}
 	}
 	item := func(id string, icon func() *core.SVG, n int) ui.SidebarItem {
 		return ui.SidebarItem{ID: id, Text: strings.TrimPrefix(sectionTitle(id, nil), "#"), Icon: icon, Trailing: number(n), TestID: "go-" + id}
@@ -94,7 +94,7 @@ func (s *state) navigation(cx *core.Scope) core.Node {
 		core.View{Style: core.Style{Gap: 4, Padding: core.Edges{Top: 8, Bottom: 8, Left: 10, Right: 10}, Borders: core.Edges{Top: 1}}, StyleFunc: func() core.Style {
 			return core.Style{BorderColor: colors.Line()}
 		}, Children: []core.Node{
-			core.Text{TestID: "status", ContentFunc: s.status.Get, MaxLines: 3, Style: ui.TypeCaption.Merge(core.Style{Padding: core.Symmetric(0, 6)}), StyleFunc: ui.Colored(colors.Muted)},
+			core.Text{TestID: "status", ContentFunc: s.status.Get, MaxLines: 3, Style: ui.TypeCaption.Merge(core.Style{Padding: core.Symmetric(0, 6), Color: core.ColorTextMuted})},
 			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween}, Children: []core.Node{
 				ui.IconButton{Icon: lucide.RefreshCw, TestID: "sync", LabelFunc: func() string {
 					if s.server.Get() == "" {
@@ -169,7 +169,7 @@ func (s *state) list(cx *core.Scope) core.Node {
 			Row: func(cx *core.Scope, r core.ListRow) core.Node {
 				return s.noteRow(cx, func() row { return at(r.Index()) })
 			},
-			Empty: core.Text{Style: ui.TypeBody.Merge(core.Style{Padding: core.Symmetric(8, 14)}), StyleFunc: ui.Colored(colors.Muted), ContentFunc: func() string {
+			Empty: core.Text{Style: ui.TypeBody.Merge(core.Style{Padding: core.Symmetric(8, 14), Color: core.ColorTextMuted}), ContentFunc: func() string {
 				switch {
 				case s.query.Get() != "":
 					return "No notes match."
@@ -193,7 +193,7 @@ func (s *state) noteRow(cx *core.Scope, at func() row) core.Node {
 	chosen := func() bool { return s.selected.Has(id()) }
 	glyph := func(icon *core.SVG, when func() bool) core.Node {
 		return core.Show{When: when, Then: func(*core.Scope) core.Node {
-			return core.Icon{SVG: icon, Style: core.Style{Width: core.Pt(12), Height: core.Pt(12), FlexShrink: core.NoShrink}, StyleFunc: ui.Colored(colors.Accent)}
+			return core.Icon{SVG: icon, Style: core.Style{Width: core.Pt(12), Height: core.Pt(12), FlexShrink: core.NoShrink, Color: core.ColorAccent}}
 		}}
 	}
 	body := core.View{Style: core.Style{Gap: 3, Padding: core.Edges{Top: 9, Bottom: 9, Left: 12, Right: 12}, Borders: core.Edges{Left: 2}, MinWidth: core.Pt(0)}, StyleFunc: func() core.Style {
@@ -204,10 +204,10 @@ func (s *state) noteRow(cx *core.Scope, at func() row) core.Node {
 	}, Children: []core.Node{
 		core.Text{ContentFunc: func() string { return heading(note()) }, MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FontSize: 14, FontWeight: core.FontWeightSemibold})},
 		core.Show{When: func() bool { return preview(note()) != "" }, Then: func(*core.Scope) core.Node {
-			return core.Text{ContentFunc: func() string { return preview(note()) }, MaxLines: 2, Style: ui.TypeCaption.Merge(core.Style{LineHeight: 17}), StyleFunc: ui.Colored(colors.Muted)}
+			return core.Text{ContentFunc: func() string { return preview(note()) }, MaxLines: 2, Style: ui.TypeCaption.Merge(core.Style{LineHeight: 17, Color: core.ColorTextMuted})}
 		}},
 		core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, MinWidth: core.Pt(0)}, Children: []core.Node{
-			core.Text{ContentFunc: func() string { return when(note().Updated, time.Now()) }, Style: core.Style{FontSize: 11, LineHeight: 15, FlexShrink: core.NoShrink}, StyleFunc: ui.Colored(colors.Muted)},
+			core.Text{ContentFunc: func() string { return when(note().Updated, time.Now()) }, Style: core.Style{FontSize: 11, LineHeight: 15, FlexShrink: core.NoShrink, Color: core.ColorTextMuted}},
 			core.Show{When: func() bool { return note().Color != "" }, Then: func(*core.Scope) core.Node { return dot(func() string { return note().Color }, 9) }},
 			glyph(lucide.Pin(), func() bool { return note().Pinned }),
 			glyph(lucide.Star(), func() bool { return note().Starred }),
@@ -217,7 +217,7 @@ func (s *state) noteRow(cx *core.Scope, at func() row) core.Node {
 					b.WriteString("#" + t + " ")
 				}
 				return strings.TrimSpace(b.String())
-			}, MaxLines: 1, Style: core.Style{FontSize: 11, LineHeight: 15, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, StyleFunc: ui.Colored(colors.Accent)},
+			}, MaxLines: 1, Style: core.Style{FontSize: 11, LineHeight: 15, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: core.ColorAccent}},
 		}},
 	}}
 	trashed := func() bool { return !note().Trashed.IsZero() }
@@ -246,7 +246,7 @@ func (s *state) noteRow(cx *core.Scope, at func() row) core.Node {
 	})}
 	return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{
 		core.Show{When: func() bool { return at().group != "" }, Then: func(*core.Scope) core.Node {
-			return core.Text{ContentFunc: func() string { return at().group }, Style: core.Style{FontSize: 12, LineHeight: 16, FontWeight: core.FontWeightSemibold, Padding: core.Edges{Top: 10, Bottom: 4, Left: 14}}, StyleFunc: ui.Colored(colors.Accent)}
+			return core.Text{ContentFunc: func() string { return at().group }, Style: core.Style{FontSize: 12, LineHeight: 16, FontWeight: core.FontWeightSemibold, Padding: core.Edges{Top: 10, Bottom: 4, Left: 14}, Color: core.ColorAccent}}
 		}},
 		ui.ContextMenu{Trigger: body, Children: menu},
 	}}
@@ -281,10 +281,9 @@ func (s *state) tabBar(cx *core.Scope) core.Node {
 }
 
 func (s *state) nothingOpen(cx *core.Scope) core.Node {
-	colors := ui.ColorsOf(cx)
 	return core.View{Style: fill.Merge(core.Style{AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 14}), Children: []core.Node{
-		core.Icon{SVG: lucide.LockKeyhole(), Style: core.Style{Width: core.Pt(44), Height: core.Pt(44)}, StyleFunc: ui.Colored(colors.Faint)},
-		core.Text{Content: "Select a note, or start a new one.", Style: ui.TypeBody, StyleFunc: ui.Colored(colors.Muted)},
+		core.Icon{SVG: lucide.LockKeyhole(), Style: core.Style{Width: core.Pt(44), Height: core.Pt(44), Color: ui.ColorFaint}},
+		core.Text{Content: "Select a note, or start a new one.", Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted})},
 		ui.Button{Text: "New note", Icon: lucide.Plus, OnPress: s.newNote},
 	}}
 }

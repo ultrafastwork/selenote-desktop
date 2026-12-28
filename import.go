@@ -23,7 +23,6 @@ func (s *state) openImport() {
 }
 
 func (s *state) importPanel(cx *core.Scope) core.Node {
-	colors := ui.ColorsOf(cx)
 	step := core.NewSignal(cx, "")
 	take := func(name string) {
 		v := s.vault
@@ -63,7 +62,7 @@ func (s *state) importPanel(cx *core.Scope) core.Node {
 		}
 		return s.dialog("Import from Notesnook", "In Notesnook, open Settings, go to Backup & export under Import & export, and export all notes as HTML. Then choose the zip file here. Notebooks, tags, colors, favorites, dates and attachments come along.",
 			[]core.Node{s.cancel(), s.submit("Choose zip file…", "choose-export", choose)},
-			core.Text{Content: "The zip file itself is not encrypted. Delete it once you have checked your notes.", Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)},
+			core.Text{Content: "The zip file itself is not encrypted. Delete it once you have checked your notes.", Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
 			core.Show{When: s.busy.Get, Then: func(*core.Scope) core.Node {
 				return core.Text{TestID: "import-step", ContentFunc: step.Get, Style: ui.TypeBody}
 			}},

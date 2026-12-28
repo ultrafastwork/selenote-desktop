@@ -32,8 +32,7 @@ func openLink(cx *core.Scope, href string) {
 
 // remoteImage stands in for a picture on the web, which showing would tell its server that the note was read.
 func remoteImage(cx *core.Scope, p richeditor.NodeProps) core.Node {
-	colors := ui.ColorsOf(cx)
-	return core.Text{Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted), ContentFunc: func() string {
+	return core.Text{Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted}), ContentFunc: func() string {
 		if alt := p.Node().AttrStr("alt"); alt != "" {
 			return "[Image not loaded: " + alt + "]"
 		}
@@ -53,7 +52,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 	if err != nil {
 		// Showing an empty editor would invite writing over the note.
 		return core.View{Style: core.Style{Padding: core.All(24)}, Children: []core.Node{
-			core.Text{Content: "This note cannot be shown. A newer version of Sealnote may have written it.", Style: ui.TypeBody, StyleFunc: ui.Colored(colors.Danger)}}}
+			core.Text{Content: "This note cannot be shown. A newer version of Sealnote may have written it.", Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})}}}
 	}
 	d.session = session
 	title := core.NewSignal(cx, d.note.Title)
@@ -72,7 +71,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 	top := bar(core.Edges{Bottom: 1}, s.formatting(session, rev), core.View{Style: core.Style{FlexGrow: 1}}, s.actions(d))
 	if trashed {
 		top = bar(core.Edges{Bottom: 1},
-			core.Text{Content: "This note is in the trash.", Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, Padding: core.Symmetric(0, 6)}), StyleFunc: ui.Colored(colors.Muted)},
+			core.Text{Content: "This note is in the trash.", Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, Padding: core.Symmetric(0, 6), Color: core.ColorTextMuted})},
 			ui.Button{Text: "Restore", Icon: lucide.RotateCcw, TestID: "restore", Variant: ui.ButtonSecondary, OnPress: func() { s.restore(d.note.ID) }},
 			ui.Button{Text: "Delete forever", TestID: "delete-forever", Variant: ui.ButtonDanger, OnPress: func() { s.erasing.Set([]string{d.note.ID}) }})
 	}
@@ -82,7 +81,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 		top,
 		page(core.Style{Padding: core.Edges{Top: 26, Left: pageInset, Right: pageInset}, Gap: 6},
 			core.Show{When: func() bool { return s.notebooksOf(d) != "" }, Then: func(*core.Scope) core.Node {
-				return core.Text{TestID: "notebooks-of", MaxLines: 1, ContentFunc: func() string { return s.notebooksOf(d) }, Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)}
+				return core.Text{TestID: "notebooks-of", MaxLines: 1, ContentFunc: func() string { return s.notebooksOf(d) }, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}
 			}},
 			ui.Input{Label: "Title", Placeholder: "Note title", TestID: "title", Value: title.Get, AutoFocus: !d.kept, Readonly: trashed,
 				Style: plain.Merge(core.Style{Height: core.Pt(42), FontSize: 28, FontWeight: core.FontWeightSemibold}),
@@ -106,13 +105,13 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 			Styles:    richeditor.Styles{Content: core.Style{FontSize: 15, LineHeight: 25, Gap: 10, Width: core.Pct(100), MaxWidth: core.Pt(pageWidth), AlignSelf: core.AlignCenter, Padding: core.Edges{Top: 10, Bottom: 48, Left: pageInset, Right: pageInset}}},
 			Style:     fill}}},
 		core.Show{When: func() bool { return s.notice.Get() != "" }, Then: func(*core.Scope) core.Node {
-			return bar(core.Edges{Top: 1}, core.Text{TestID: "notice", ContentFunc: s.notice.Get, Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1)}), StyleFunc: ui.Colored(colors.Danger)})
+			return bar(core.Edges{Top: 1}, core.Text{TestID: "notice", ContentFunc: s.notice.Get, Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1), Color: core.ColorDanger})})
 		}},
 		core.Show{When: func() bool { return s.saveErr.Get() != "" }, Then: func(*core.Scope) core.Node {
-			return bar(core.Edges{Top: 1}, core.Text{TestID: "save-error", ContentFunc: func() string { return "Not saved. " + s.saveErr.Get() }, Style: ui.TypeBody, StyleFunc: ui.Colored(colors.Danger)})
+			return bar(core.Edges{Top: 1}, core.Text{TestID: "save-error", ContentFunc: func() string { return "Not saved. " + s.saveErr.Get() }, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})})
 		}},
 		bar(core.Edges{Top: 1},
-			core.Text{TestID: "words", Style: ui.TypeCaption.Merge(core.Style{FlexGrow: 1, Padding: core.Symmetric(0, 6)}), StyleFunc: ui.Colored(colors.Muted), ContentFunc: func() string {
+			core.Text{TestID: "words", Style: ui.TypeCaption.Merge(core.Style{FlexGrow: 1, Padding: core.Symmetric(0, 6), Color: core.ColorTextMuted}), ContentFunc: func() string {
 				rev.Get()
 				n := len(strings.Fields(session.Text()))
 				if n == 1 {
@@ -120,7 +119,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 				}
 				return fmt.Sprintf("%d words", n)
 			}},
-			core.Text{TestID: "saved", Style: ui.TypeCaption.Merge(core.Style{Padding: core.Symmetric(0, 6)}), StyleFunc: ui.Colored(colors.Muted), ContentFunc: func() string {
+			core.Text{TestID: "saved", Style: ui.TypeCaption.Merge(core.Style{Padding: core.Symmetric(0, 6), Color: core.ColorTextMuted}), ContentFunc: func() string {
 				s.marks.Get()
 				switch {
 				case s.attaching.Get():

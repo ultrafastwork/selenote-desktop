@@ -31,7 +31,7 @@ func (s *state) notebookSection(colors ui.Colors, c counts, number func(int) cor
 		indent := core.Points(14 * min(b.depth, 5))
 		out.Items = append(out.Items, ui.SidebarItem{ID: notebookPrefix + b.ID, Text: b.Name, TestID: "notebook", Trailing: number(c.notebooks[b.ID]),
 			Leading: core.View{Style: core.Style{Padding: core.Edges{Left: indent}}, Children: []core.Node{
-				core.Icon{SVG: lucide.Notebook(), Style: core.Style{Width: core.Pt(16), Height: core.Pt(16)}, StyleFunc: ui.Colored(colors.Accent)},
+				core.Icon{SVG: lucide.Notebook(), Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), Color: core.ColorAccent}},
 			}}, LeadingWidth: 16 + indent,
 			Menu: []core.Node{
 				ui.MenuItem{Text: "New notebook inside…", Icon: lucide.Plus, OnSelect: func() { s.nameNotebook(naming{parent: b.ID}) }},
@@ -41,7 +41,7 @@ func (s *state) notebookSection(colors ui.Colors, c counts, number func(int) cor
 			}})
 	}
 	if len(out.Items) == 0 {
-		out.Note = core.Text{Content: "None yet", Style: ui.TypeCaption.Merge(core.Style{Padding: core.Symmetric(2, 10)}), StyleFunc: ui.Colored(colors.Muted)}
+		out.Note = core.Text{Content: "None yet", Style: ui.TypeCaption.Merge(core.Style{Padding: core.Symmetric(2, 10), Color: core.ColorTextMuted})}
 	}
 	return out
 }
@@ -205,7 +205,7 @@ func (s *state) historyPanel(cx *core.Scope) core.Node {
 		ver := h.versions[chosen.Get()]
 		session, err := richeditor.NewSession(richeditor.SessionConfig{Extensions: extensions(cx), JSON: ver.Doc, ReadOnly: true})
 		if err != nil {
-			return core.Text{Content: "This version cannot be shown.", Style: ui.TypeBody, StyleFunc: ui.Colored(colors.Danger)}
+			return core.Text{Content: "This version cannot be shown.", Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})}
 		}
 		title := heading(vault.Note{Title: ver.Title, Text: ver.Text})
 		return core.View{Style: fill, Children: []core.Node{
