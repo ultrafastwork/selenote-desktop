@@ -25,7 +25,28 @@ The vault is `vault.db` in the app's folder under `%APPDATA%`.
 - Pictures in a pasted page would load from the web by themselves. `notes.go` replaces their view.
 
 - `richeditor.ParseHTML` drops images inside text and spaces that stand alone between two marks. `internal/notesnook` works around both.
+- `Style.StyleFunc: ui.Colored(…)` is gone in 0.8.0: use color tokens such as `core.ColorTextMuted`, or `core.ThemeColor("name")` for a color `theme.go` adds.
+- The bare `insertTable` command leaves the caret outside the table. `notedoc.InsertTable` does not.
+- A selection of everything (Ctrl+A) is an `AllSelection`, not a `TextSelection`.
 - An attachment is an `image` node whose source is `sealnote-image:<id>` or `sealnote-file:<id>`. Copy and paste keep image nodes, and would lose a node type of our own.
+
+## The editor
+
+All of it is in `internal/notedoc`, tested without a window.
+
+- NSGo's own typing rules are switched off (`kit[i].Rules = nil`). Compared in our editor on 0.8.0, most work, but these do not: `[text](url)`, `***both***`, a mark after `(`, `1)`, `- [ ]`, `[x]` as a checked task, `~~~`, languages such as `c++`, and three backticks followed by Enter. They also change `*` inside a code span being typed, `!=` and `--`, and Ctrl+Z takes the typed text away with the change.
+- A rule of ours first puts in what was typed, then makes the change as an undo step of its own. So Ctrl+Z, or Backspace right after, brings back the typed text. Text composed with an input method is never changed.
+- Nothing changes in a code block or code span, after a backslash, or inside a web address. `![text](url)` stays text, since showing it would load it from the web.
+- The caption, language and copy button of a code block are drawn, not in the document. Colors are found again at each change, up to 40,000 characters.
+- `toolbar.go` measures its room and moves buttons into "More formatting" by their `keep`. `TestToolbarOnOneLine` guards it.
+
+Left out on purpose:
+
+- Text colors, fonts and sizes: they fight with light and dark, and headings and highlight cover most of it.
+- Highlight colors: one color, so an import keeps the highlight and not its color.
+- Formulas, embedded pages, callouts and mentions: each needs a document type of its own, and embeds load from the web.
+- A bubble menu, a slash menu and dragging blocks: a second way to do what the toolbar and typing do.
+- Tables by typing `|a|b|`.
 
 ## Importing from Notesnook
 
@@ -39,6 +60,7 @@ $env:SEALNOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 - Links to attachments look wrong for notes in folders, so they are found by the hash in their name.
 - Links between notes become plain text, a color with a name of its own becomes a tag, and archived notes get the tag `archived`.
 - Importing again skips the notes that are unchanged.
+- Languages of code blocks, alignment and highlights are kept, though NSGo's HTML reader drops the first two: `page.go` marks the blocks and puts them back.
 
 ## Speed
 
@@ -52,7 +74,9 @@ $env:SEALNOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 - A notebook cannot be moved into another one.
 - An attachment can be saved as a copy, not opened directly: that would leave it unencrypted in a temporary folder.
 - Tabs are forgotten when the vault locks.
-- Pictures cannot be pasted: NSGo 0.7.0 declares `OnPasteFiles` on the editor and never calls it (0.8.0 does). Attaching and dropping work.
+- Pictures cannot be pasted. NSGo 0.8.0 now calls `OnPasteFiles`: check first that it leaves no unencrypted temporary file. Attaching and dropping work.
+- Text pasted from a web page can lose a space that stands alone between two formatted words, because of NSGo's HTML reader. Copying inside Sealnote loses nothing.
+- Whether a section is folded is not saved.
 - Interface text is English only and not yet in NSGo's catalogs.
 - Builds are not signed, and there is no updater.
 - Only Windows has been tested.

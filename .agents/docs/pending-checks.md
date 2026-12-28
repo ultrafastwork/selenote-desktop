@@ -22,6 +22,7 @@ Seen only headless and in a headless browser:
 - Dropping files on a note, and pictures as Windows decodes them (JPEG and WebP too).
 - The menus with submenus, and the version history dialog.
 - An import of a real Notesnook export.
+- The editor (added 2026-12-29): that the keyboard goes back to the note after a toolbar menu or the link dialog, the toolbar at the smallest window width, typing Markdown with a real keyboard, Ctrl+Alt shortcuts on layouts with AltGr, and copying code.
 
 ## Built app and installer
 
