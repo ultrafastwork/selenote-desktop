@@ -7,11 +7,11 @@ Updated 2026-12-29. Covers this repository and `../sealnote-server`. Keep it cur
 - Both apps work and are committed. Neither repository has a remote, nothing is deployed, and nobody uses Sealnote for real notes yet.
 - Done: vault and encryption, sync between devices, a Notesnook-like interface in light and dark, a sidebar with tabs, shortcuts and a narrow form, tags, notebooks with descriptions and a header, colors, favorites, pins, trash, attachments, version history, import of a Notesnook export, an export that can be imported again, replacing the recovery key, a settings dialog, and an editor with a grouped toolbar, code blocks in color, tables, foldable sections, links, pasted pictures and Markdown while typing. NSGo is at 0.8.0.
 - All tests passed on 2026-12-29, windowless and in real windows, with the export, the new recovery key, the notebook header and the settings. Four settings tests run windowless only; what they pretend was tried by hand in a trial copy: the tray icon, minimizing and closing to it and coming back, hiding from screenshots, and keeping the choices over a restart. `TestAttachments` and `TestPaste` skip parts in real windows. Most of the interface was also tried by hand that day, before the sidebar was rebuilt. What is left: [pending-checks.md](pending-checks.md).
-- `dist/` was built on 2026-12-29 from `dc0adb7`. Nobody has run it or its installer yet.
+- `dist/` was built on 2026-12-29 from `dc0adb7`. Its installer was run on the user's laptop that day, for their user alone, and the installed app opened and quit cleanly. It holds no vault yet: leave that to the user.
 
 ## Next, in this order
 
-1. Try the app and the installer in `dist/`. Ask first: see [pending-checks.md](pending-checks.md).
+1. Give the app an icon of its own (`assets/Icon.png`, see `nsgo.yaml`). Windows shows a generic one now.
 2. Try a real Notesnook export. The user has to make it: see [development.md](development.md).
 3. Deploy the server, once the user names a machine and a domain: `../sealnote-server/.agents/docs/deployment.md`. It builds for Linux.
 

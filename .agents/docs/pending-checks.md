@@ -22,4 +22,6 @@ nsgo build -target windows_x64 -installers=false -name 'Sealnote Trial' -id loca
 
 ## Built app and installer
 
-Built on 2026-12-29 with the settings dialog. Neither the app there nor the setup program has been started. The setup program is not signed, so Windows may warn. Check first run, quitting and uninstalling.
+Installing, the first screen and quitting passed on 2026-12-29. Still to check: uninstalling, installing over an older version, and a downloaded copy, which Windows may warn about because the setup program is not signed.
+
+An agent inside the Claude desktop app must start the setup program from the user's Terminal panel. Started from the agent's own shell, it would install into a private copy of `AppData` and the registry.
