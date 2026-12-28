@@ -72,6 +72,14 @@ func TestSidebar(t *testing.T) {
 
 	app.Press("id:tab-notebooks")
 	want("at first", "notebook", "Home", "Work", "Clients")
+	leads := app.Query("id:notebook-lead")
+	row := app.Find("id:notebook >> nth=0").Frame.Origin.X
+	if len(leads) != 3 || leads[0].Frame.Origin.X != leads[1].Frame.Origin.X || leads[0].Frame.Origin.X-row > 10 || leads[2].Frame.Origin.X <= leads[1].Frame.Origin.X {
+		t.Errorf("the notebooks' icons do not start at the row's edge, %v: %v, %v, %v", row, leads[0].Frame, leads[1].Frame, leads[2].Frame)
+	}
+	if !app.Exists("id:notebook >> text:0") {
+		t.Error("an empty notebook has no 0")
+	}
 	app.Press("id:fold")
 	want("folded", "notebook", "Home", "Work")
 	if app.Find("id:section").Text != "Notes" {

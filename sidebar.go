@@ -95,7 +95,7 @@ func (s *state) navigation(cx *core.Scope) core.Node {
 	line := func() core.Style { return core.Style{BorderColor: colors.Line()} }
 	bar := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 2, Height: core.Pt(barHeight), FlexShrink: core.NoShrink, Padding: core.Edges{Left: 10, Right: 6}, Borders: core.Edges{Bottom: 1}}
 	tab := func(name, label string, icon func() *core.SVG) core.Node {
-		return ui.IconButton{Icon: icon, Label: label, Size: 30, IconSize: 16, TestID: "tab-" + name, Selected: func() bool { return s.tab.Get() == name }, OnPress: func() { s.tab.Set(name) }}
+		return ui.IconButton{Icon: icon, Label: label, Size: 30, IconSize: 16, TestID: "tab-" + name, Selected: func() bool { return s.tab.Get() == name }, Tint: tint(func() bool { return s.tab.Get() == name }), OnPress: func() { s.tab.Set(name) }}
 	}
 	return core.View{Style: fill, Children: []core.Node{
 		core.View{Style: bar, StyleFunc: line, Children: []core.Node{
@@ -145,18 +145,27 @@ func (s *state) navigation(cx *core.Scope) core.Node {
 	}}
 }
 
+// tint is the color of a sidebar icon: only the chosen one stands out.
+func tint(chosen func() bool) func() core.Color {
+	return func() core.Color {
+		if chosen() {
+			return core.ColorAccent
+		}
+		return core.ColorTextMuted
+	}
+}
+
+func (s *state) in(section string) func() bool {
+	return func() bool { return s.section.Get() == section }
+}
+
 // number follows a count by itself: the sidebar keeps a row, and with it what the row was first given to end with.
 func (s *state) number(of func(counts) int) core.Node {
-	return core.Text{ContentFunc: func() string {
-		if n := of(s.counts.Get()); n > 0 {
-			return strconv.Itoa(n)
-		}
-		return ""
-	}, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}
+	return core.Text{ContentFunc: func() string { return strconv.Itoa(of(s.counts.Get())) }, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}
 }
 
 func (s *state) place(id string, icon func() *core.SVG, of func(counts) int) ui.SidebarItem {
-	return ui.SidebarItem{ID: id, Text: strings.TrimPrefix(sectionTitle(id, nil), "#"), Icon: icon, Trailing: s.number(of), TestID: "go-" + id}
+	return ui.SidebarItem{ID: id, Text: strings.TrimPrefix(sectionTitle(id, nil), "#"), Icon: icon, IconTint: tint(s.in(id)), Trailing: s.number(of), TestID: "go-" + id}
 }
 
 // places are the sections every vault has, with their icons.
@@ -190,7 +199,7 @@ func (s *state) home() core.Node {
 		}
 		pinned := ui.SidebarSection{Title: "Shortcuts", Collapsible: true}
 		for _, p := range s.shortcuts() {
-			it := ui.SidebarItem{ID: p.section, Text: p.name, Icon: p.icon, Trailing: s.number(p.of), TestID: "shortcut",
+			it := ui.SidebarItem{ID: p.section, Text: p.name, Icon: p.icon, IconTint: tint(s.in(p.section)), Trailing: s.number(p.of), TestID: "shortcut",
 				Menu: []core.Node{ui.MenuItem{Text: "Remove from shortcuts", Icon: lucide.PinOff, TestID: "unpin", OnSelect: func() { s.pin(p.section, false) }}}}
 			pinned.Items = append(pinned.Items, it)
 		}
@@ -289,12 +298,13 @@ func (s *state) notebookItem(id string, tree func() []branch) ui.SidebarItem {
 		return branch{}
 	}
 	name := func() string { return now().Name }
-	content := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, StyleFunc: func() core.Style {
-		return core.Style{Padding: core.Edges{Left: core.Points(12 * min(now().depth, 6))}}
+	content := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, StyleFunc: func() core.Style {
+		return core.Style{Padding: core.Edges{Left: core.Points(14 * min(now().depth, 6))}}
 	}, Children: []core.Node{
-		core.View{Style: core.Style{Width: core.Pt(18), Height: core.Pt(18), FlexShrink: core.NoShrink}, Children: []core.Node{
+		// A notebook with others inside has the arrow in place of its icon, so that all rows start at the same edge as in the other tabs.
+		core.View{TestID: "notebook-lead", Style: core.Style{Width: core.Pt(16), Height: core.Pt(18), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, FlexShrink: core.NoShrink}, Children: []core.Node{
 			core.Show{When: func() bool { return now().parent }, Then: func(*core.Scope) core.Node {
-				return ui.IconButton{Size: 18, IconSize: 14, TestID: "fold", Icon: func() *core.SVG {
+				return ui.IconButton{Size: 18, IconSize: 16, Tint: tint(s.in(notebookPrefix + id)), Style: core.Style{FlexShrink: core.NoShrink}, TestID: "fold", Icon: func() *core.SVG {
 					if now().folded {
 						return lucide.ChevronRight()
 					}
@@ -305,9 +315,11 @@ func (s *state) notebookItem(id string, tree func() []branch) ui.SidebarItem {
 					}
 					return "Fold"
 				}, OnPress: func() { s.fold(id, !s.folded.GetUntracked()[id]) }}
+			}, Else: func(*core.Scope) core.Node {
+				color := tint(s.in(notebookPrefix + id))
+				return core.Icon{SVG: lucide.Notebook(), Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), FlexShrink: core.NoShrink}, StyleFunc: func() core.Style { return core.Style{Color: color()} }}
 			}},
 		}},
-		core.Icon{SVG: lucide.Notebook(), Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), FlexShrink: core.NoShrink, Color: core.ColorAccent}},
 		core.Text{ContentFunc: name, MaxLines: 1, Style: core.Style{FontSize: 13, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: core.ColorText}},
 		s.number(func(c counts) int { return c.notebooks[id] }),
 	}}
@@ -431,7 +443,7 @@ func (s *state) strip(cx *core.Scope) core.Node {
 		return func() bool { return strings.HasPrefix(s.section.Get(), prefix) }
 	}
 	button := func(section, label, id string, icon func() *core.SVG) core.Node {
-		return ui.IconButton{Icon: icon, Label: label, Size: size, IconSize: 17, TestID: id, Selected: func() bool { return s.section.Get() == section }, OnPress: func() { s.choose(section) }}
+		return ui.IconButton{Icon: icon, Label: label, Size: size, IconSize: 17, TestID: id, Selected: s.in(section), Tint: tint(s.in(section)), OnPress: func() { s.choose(section) }}
 	}
 	group := core.Style{AlignItems: core.AlignCenter, Gap: 4, FlexShrink: core.NoShrink}
 	return core.View{Style: fill.Merge(core.Style{AlignItems: core.AlignCenter, Gap: 6, Padding: core.Edges{Top: 6, Bottom: 6}}), Children: []core.Node{
@@ -443,8 +455,8 @@ func (s *state) strip(cx *core.Scope) core.Node {
 				}
 				s.keepStrip(false)
 			}},
-			ui.IconButton{Icon: lucide.Notebook, Label: "Notebooks", Size: size, IconSize: 17, TestID: "strip-notebooks", Selected: shown(notebookPrefix), OnPress: open(tabNotebooks)},
-			ui.IconButton{Icon: lucide.Hash, Label: "Tags", Size: size, IconSize: 17, TestID: "strip-tags", Selected: shown(tagPrefix), OnPress: open(tabTags)},
+			ui.IconButton{Icon: lucide.Notebook, Label: "Notebooks", Size: size, IconSize: 17, TestID: "strip-notebooks", Selected: shown(notebookPrefix), Tint: tint(shown(notebookPrefix)), OnPress: open(tabNotebooks)},
+			ui.IconButton{Icon: lucide.Hash, Label: "Tags", Size: size, IconSize: 17, TestID: "strip-tags", Selected: shown(tagPrefix), Tint: tint(shown(tagPrefix)), OnPress: open(tabTags)},
 			rule(),
 		}},
 		core.Scroll{Style: fill.Merge(core.Style{Width: core.Pt(stripWidth - 1)}), Children: []core.Node{core.View{Style: group, Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node {
@@ -458,7 +470,7 @@ func (s *state) strip(cx *core.Scope) core.Node {
 					continue
 				}
 				section := colorPrefix + color
-				out = append(out, core.View{Role: core.RoleButton, Label: colorName(color), TestID: "go-" + section, Selected: func() bool { return s.section.Get() == section }, OnPress: func(core.PressEvent) { s.choose(section) },
+				out = append(out, core.View{Role: core.RoleButton, Label: colorName(color), TestID: "go-" + section, Selected: s.in(section), OnPress: func(core.PressEvent) { s.choose(section) },
 					Style: core.Style{Width: core.Pt(size), Height: core.Pt(size), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, CornerRadius: ui.RadiusControl,
 						Hover: &core.Style{Background: ui.Alpha(core.ColorText, 0.08)}, Selected: &core.Style{Background: ui.Alpha(core.ColorText, 0.12)}, FocusVisible: ui.FocusRing(-2)},
 					Children: []core.Node{dot(func() string { return color }, 12)}})
