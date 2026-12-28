@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 	uirich "github.com/nsgo-dev/nsgo/ui/richeditor"
 
+	"sealnote.local/desktop/internal/notedoc"
 	"sealnote.local/desktop/internal/vault"
 )
 
@@ -203,14 +204,14 @@ func (s *state) historyPanel(cx *core.Scope) core.Node {
 	}
 	preview := core.Dynamic(func(cx *core.Scope) core.Node {
 		ver := h.versions[chosen.Get()]
-		session, err := richeditor.NewSession(richeditor.SessionConfig{Extensions: extensions(cx), JSON: ver.Doc, ReadOnly: true})
+		session, err := richeditor.NewSession(richeditor.SessionConfig{Extensions: notedoc.Extensions(notedoc.Options{OpenLink: func(href string) { openLink(cx, href) }}), JSON: ver.Doc, ReadOnly: true})
 		if err != nil {
 			return core.Text{Content: "This version cannot be shown.", Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})}
 		}
 		title := heading(vault.Note{Title: ver.Title, Text: ver.Text})
 		return core.View{Style: fill, Children: []core.Node{
 			core.Text{Content: title, TestID: "version-title", MaxLines: 2, Style: ui.TypeHeading.Merge(core.Style{Padding: core.Edges{Left: 16, Right: 16, Top: 12}})},
-			uirich.View{Editor: session, TestID: "version-text", Label: "Version", NodeViews: s.nodeViews(), Style: fill},
+			uirich.View{Editor: session, TestID: "version-text", Label: "Version", NodeViews: s.nodeViews(), Styles: richeditor.Styles{Marks: noteMarks, Nodes: noteNodes}, Style: fill},
 		}}
 	})
 	return ui.Dialog{Open: func() bool { return true }, Title: "Version history", Description: "Versions are kept on this device only, up to 50 for each note.", TestID: "dialog",

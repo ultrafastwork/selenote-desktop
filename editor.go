@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 	uirich "github.com/nsgo-dev/nsgo/ui/richeditor"
 
+	"sealnote.local/desktop/internal/notedoc"
 	"sealnote.local/desktop/internal/vault"
 )
 
@@ -40,15 +41,10 @@ func remoteImage(cx *core.Scope, p richeditor.NodeProps) core.Node {
 	}}
 }
 
-func extensions(cx *core.Scope) []richeditor.Extension {
-	return append(richeditor.StarterKit(richeditor.StarterOptions{Link: richeditor.LinkOptions{Open: func(href string) { openLink(cx, href) }}}),
-		richeditor.TableKit(richeditor.TableOptions{}))
-}
-
 func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 	colors := ui.ColorsOf(cx)
 	trashed := !d.note.Trashed.IsZero()
-	session, err := richeditor.NewSession(richeditor.SessionConfig{Extensions: extensions(cx), JSON: d.note.Doc, ReadOnly: trashed})
+	session, err := richeditor.NewSession(richeditor.SessionConfig{Extensions: notedoc.Extensions(notedoc.Options{OpenLink: func(href string) { openLink(cx, href) }, EditLink: func() { s.editLink(d.session) }}), JSON: d.note.Doc, ReadOnly: trashed})
 	if err != nil {
 		// Showing an empty editor would invite writing over the note.
 		return core.View{Style: core.Style{Padding: core.All(24)}, Children: []core.Node{
@@ -68,7 +64,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 			return core.Style{BorderColor: colors.Line()}
 		}, Children: children}
 	}
-	top := bar(core.Edges{Bottom: 1}, s.formatting(session, rev), core.View{Style: core.Style{FlexGrow: 1}}, s.actions(d))
+	top := bar(core.Edges{Bottom: 1}, s.formatting(cx, session, rev), s.actions(d))
 	if trashed {
 		top = bar(core.Edges{Bottom: 1},
 			core.Text{Content: "This note is in the trash.", Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, Padding: core.Symmetric(0, 6), Color: core.ColorTextMuted})},
@@ -102,7 +98,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 		core.View{Style: fill, OnFileDrop: s.dropFiles, Children: []core.Node{uirich.View{Editor: session, TestID: "editor", Label: "Note", Placeholder: "Start writing…",
 			NodeViews: s.nodeViews(),
 			OnChange:  func(int) { s.changed() },
-			Styles:    richeditor.Styles{Content: core.Style{FontSize: 15, LineHeight: 25, Gap: 10, Width: core.Pct(100), MaxWidth: core.Pt(pageWidth), AlignSelf: core.AlignCenter, Padding: core.Edges{Top: 10, Bottom: 48, Left: pageInset, Right: pageInset}}},
+			Styles:    richeditor.Styles{Marks: noteMarks, Nodes: noteNodes, Content: core.Style{FontSize: 15, LineHeight: 25, Gap: 10, Width: core.Pct(100), MaxWidth: core.Pt(pageWidth), AlignSelf: core.AlignCenter, Padding: core.Edges{Top: 10, Bottom: 48, Left: pageInset, Right: pageInset}}},
 			Style:     fill}}},
 		core.Show{When: func() bool { return s.notice.Get() != "" }, Then: func(*core.Scope) core.Node {
 			return bar(core.Edges{Top: 1}, core.Text{TestID: "notice", ContentFunc: s.notice.Get, Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1), Color: core.ColorDanger})})
@@ -137,36 +133,6 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 	}}
 }
 
-func (s *state) formatting(session *richeditor.Session, rev *core.Signal[int]) core.Node {
-	button := func(icon func() *core.SVG, label, command string, args richeditor.Attrs, mark string) core.Node {
-		b := ui.IconButton{Icon: icon, Label: label, Size: 28, TestID: "cmd-" + command,
-			Disabled: func() bool { rev.Get(); return !session.CanNamed(command, args) },
-			OnPress: func() {
-				session.RunNamed(command, args)
-				session.Focus()
-			}}
-		if mark != "" {
-			b.Selected = func() bool { rev.Get(); return session.IsActive(mark, args) }
-		}
-		return b
-	}
-	return ui.Toolbar{Label: "Formatting", Style: core.Style{Background: core.Transparent, Padding: core.All(core.Zero), FlexShrink: core.Shrink(1), Wrap: core.Wrap}, Children: []core.Node{
-		button(lucide.Undo2, "Undo", "undo", nil, ""),
-		button(lucide.Redo2, "Redo", "redo", nil, ""),
-		button(lucide.Heading1, "Heading 1", "toggleHeading", richeditor.Attrs{"level": 1}, "heading"),
-		button(lucide.Heading2, "Heading 2", "toggleHeading", richeditor.Attrs{"level": 2}, "heading"),
-		button(lucide.Bold, "Bold", "toggleBold", nil, "bold"),
-		button(lucide.Italic, "Italic", "toggleItalic", nil, "italic"),
-		button(lucide.Strikethrough, "Strikethrough", "toggleStrike", nil, "strike"),
-		button(lucide.Code, "Code", "toggleCode", nil, "code"),
-		button(lucide.List, "Bulleted list", "toggleBulletList", nil, "bulletList"),
-		button(lucide.ListOrdered, "Numbered list", "toggleOrderedList", nil, "orderedList"),
-		button(lucide.ListChecks, "Checklist", "toggleTaskList", nil, "taskList"),
-		button(lucide.TextQuote, "Quote", "toggleBlockquote", nil, "blockquote"),
-		button(lucide.Table, "Table", "insertTable", richeditor.Attrs{"rows": 3, "cols": 3, "withHeaderRow": true}, ""),
-	}}
-}
-
 // notebooksOf names the notebooks a note is in.
 func (s *state) notebooksOf(d *draft) string {
 	s.marks.Get()
@@ -194,7 +160,6 @@ func (s *state) actions(d *draft) core.Node {
 		}
 	}
 	return core.View{Style: core.Style{Direction: core.Row, Gap: 2, FlexShrink: core.NoShrink}, Children: []core.Node{
-		ui.IconButton{Icon: lucide.Paperclip, Label: "Attach files", TestID: "attach", Disabled: s.attaching.Get, OnPress: s.chooseFiles},
 		ui.IconButton{Icon: lucide.Pin, LabelFunc: label(pinned, "Unpin", "Pin"), Selected: pinned, TestID: "pin", OnPress: func() { s.mark(d.note.ID, togglePin) }},
 		ui.IconButton{Icon: lucide.Star, LabelFunc: label(starred, "Remove from favorites", "Add to favorites"), Selected: starred, TestID: "star", OnPress: func() { s.mark(d.note.ID, toggleStar) }},
 		ui.Menu{TestID: "note-menu", Align: core.AlignEnd, Trigger: ui.Button{Icon: lucide.Ellipsis, Label: "Notebooks, color and history", Variant: ui.ButtonGhost, Side: 28},

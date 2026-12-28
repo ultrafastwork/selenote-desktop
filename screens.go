@@ -207,6 +207,8 @@ func (s *state) panels(cx *core.Scope) core.Node {
 			return s.historyPanel(cx)
 		case panelImport:
 			return s.importPanel(cx)
+		case panelLink:
+			return s.linkPanel(cx)
 		}
 		return core.View{}
 	})

@@ -396,7 +396,8 @@ func TestAttachments(t *testing.T) {
 	}
 	app.PickFiles = func(nsgotest.FilePick) []core.File { return files }
 	app.Press("text:Receipts")
-	app.WaitFor("id:attach", patience)
+	app.WaitFor("id:insert-menu", patience)
+	app.Press("id:insert-menu")
 	app.Press("id:attach")
 	app.WaitFor("id:file", patience)
 	app.WaitFor("id:picture", patience)

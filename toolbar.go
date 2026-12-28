@@ -1,0 +1,295 @@
+package main
+
+import (
+	"github.com/nsgo-dev/nsgo/base/richeditor"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
+	"github.com/nsgo-dev/nsgo/ui"
+	uirich "github.com/nsgo-dev/nsgo/ui/richeditor"
+
+	"sealnote.local/desktop/internal/notedoc"
+)
+
+// blockLook is how the toolbar shows a kind of block.
+type blockLook struct {
+	name, shortcut string
+	icon           func() *core.SVG
+}
+
+var blockLooks = map[notedoc.Block]blockLook{
+	notedoc.Paragraph:   {"Paragraph", "mod+alt+0", lucide.Pilcrow},
+	notedoc.Heading1:    {"Heading 1", "mod+alt+1", lucide.Heading1},
+	notedoc.Heading2:    {"Heading 2", "mod+alt+2", lucide.Heading2},
+	notedoc.Heading3:    {"Heading 3", "mod+alt+3", lucide.Heading3},
+	notedoc.Heading4:    {"Heading 4", "mod+alt+4", lucide.Heading4},
+	notedoc.Heading5:    {"Heading 5", "mod+alt+5", lucide.Heading5},
+	notedoc.Heading6:    {"Heading 6", "mod+alt+6", lucide.Heading6},
+	notedoc.BulletList:  {"Bulleted list", "mod+shift+8", lucide.List},
+	notedoc.OrderedList: {"Numbered list", "mod+shift+7", lucide.ListOrdered},
+	notedoc.TaskList:    {"Checklist", "mod+shift+9", lucide.ListChecks},
+	notedoc.Quote:       {"Quote", "mod+shift+b", lucide.TextQuote},
+	notedoc.CodeBlock:   {"Code block", "mod+alt+c", lucide.SquareCode},
+	notedoc.Attachment:  {name: "Attachment"},
+	notedoc.Divider:     {name: "Divider"},
+	notedoc.Summary:     {name: "Section title"},
+}
+
+// blockGroups are the kinds to turn a block into. The two smallest headings are only typed.
+var blockGroups = [][]notedoc.Block{
+	{notedoc.Paragraph, notedoc.Heading1, notedoc.Heading2, notedoc.Heading3, notedoc.Heading4},
+	{notedoc.BulletList, notedoc.OrderedList, notedoc.TaskList},
+	{notedoc.Quote, notedoc.CodeBlock},
+}
+
+// tool is a command that has a button while there is room for one, and is in the menu of more formatting otherwise.
+type tool struct {
+	label, shortcut, id string
+	icon                func() *core.SVG
+	run                 richeditor.Command
+	mark                string
+	active              func(*richeditor.Session) bool
+	// keep says how long the button stays as the window narrows: 0 is the first to go.
+	keep int
+}
+
+const (
+	alwaysKept = 9
+	toolSide   = 28
+	toolGap    = 2
+	blockWidth = 128
+	// toolbarRest is what the toolbar needs beside the tools: the block menu, the menus to insert and for more, and two lines between groups.
+	toolbarRest = blockWidth + 2*toolSide + 2*9 + 6*toolGap
+)
+
+// formatting is the toolbar over a note, on one line at any width.
+func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *core.Signal[int]) core.Node {
+	named := func(command string, args richeditor.Attrs) richeditor.Command {
+		return func(st *richeditor.State, dispatch func(*richeditor.Transaction)) bool {
+			c := session.Command(command, args)
+			return c != nil && c(st, dispatch)
+		}
+	}
+	mark := func(label, name, command, shortcut string, icon func() *core.SVG, keep int) tool {
+		return tool{label: label, shortcut: shortcut, id: "cmd-" + command, icon: icon, run: named(command, nil), mark: name, keep: keep}
+	}
+	history := []tool{
+		{label: "Undo", shortcut: "mod+z", id: "cmd-undo", icon: lucide.Undo2, run: richeditor.Undo},
+		{label: "Redo", shortcut: "mod+y", id: "cmd-redo", icon: lucide.Redo2, run: richeditor.Redo},
+	}
+	marks := []tool{
+		mark("Bold", "bold", "toggleBold", "mod+b", lucide.Bold, alwaysKept),
+		mark("Italic", "italic", "toggleItalic", "mod+i", lucide.Italic, alwaysKept),
+		mark("Underline", "underline", "toggleUnderline", "mod+u", lucide.Underline, 2),
+		mark("Strikethrough", "strike", "toggleStrike", "mod+shift+s", lucide.Strikethrough, 1),
+		mark("Inline code", "code", "toggleCode", "mod+e", lucide.Code, 4),
+		mark("Highlight", "highlight", "toggleHighlight", "mod+shift+h", lucide.Highlighter, 3),
+		{label: "Link", shortcut: "mod+k", id: "cmd-link", icon: lucide.Link, keep: 5, mark: "link", run: func(st *richeditor.State, dispatch func(*richeditor.Transaction)) bool {
+			if !notedoc.CanLink(st) {
+				return false
+			}
+			if dispatch != nil {
+				s.editLink(session)
+			}
+			return true
+		}},
+	}
+	all := append(append([]tool{}, history...), marks...)
+	inTable := core.NewMemo(cx, func() bool { rev.Get(); return session.IsActive("table", nil) })
+	// from is the first keep that has a button.
+	from := core.NewMemo(cx, func() int {
+		room := s.toolRoom.Get() - toolbarRest
+		if inTable.Get() {
+			room -= toolSide + toolGap
+		}
+		for keep := range alwaysKept {
+			need := core.Points(0)
+			for _, t := range all {
+				if t.keep >= keep {
+					need += toolSide + toolGap
+				}
+			}
+			if keep == 0 {
+				need += 9 + toolGap // the line after undo and redo
+			}
+			if need <= room {
+				return keep
+			}
+		}
+		return alwaysKept
+	})
+	shown := func(keep int) func() bool { return func() bool { return keep >= from.Get() } }
+	button := func(t tool) core.Node {
+		return core.Show{When: shown(t.keep), Then: func(*core.Scope) core.Node {
+			return uirich.ToolbarButton{Run: t.run, Active: t.mark, Icon: t.icon, Label: t.label, Shortcut: t.shortcut, TestID: t.id, Style: core.Style{Width: core.Pt(toolSide), Height: core.Pt(toolSide)}}
+		}}
+	}
+	buttons := func(tools []tool) (out []core.Node) {
+		for _, t := range tools {
+			out = append(out, button(t))
+		}
+		return out
+	}
+	// run leaves the keyboard with the note, once the menu that asked is gone.
+	run := func(c richeditor.Command) {
+		session.Run(c)
+		s.app.Post(session.Focus)
+	}
+	item := func(t tool) ui.MenuItem {
+		it := ui.MenuItem{Text: t.label, Icon: t.icon, Shortcut: t.shortcut, TestID: t.id,
+			Disabled: func() bool { rev.Get(); return !session.Can(t.run) }, OnSelect: func() { run(t.run) }}
+		if t.mark != "" {
+			it.Checked = func() bool { rev.Get(); return session.IsActive(t.mark, nil) }
+		}
+		if t.active != nil {
+			it.Checked = func() bool { rev.Get(); return t.active(session) }
+		}
+		return it
+	}
+	collapsed := func(tools []tool) (out []core.Node) {
+		for _, t := range tools {
+			if t.keep < alwaysKept {
+				out = append(out, core.Show{When: func() bool { return !shown(t.keep)() }, Then: func(*core.Scope) core.Node { return item(t) }})
+			}
+		}
+		return out
+	}
+	menu := func(id, label string, icon func() *core.SVG, items ...core.Node) core.Node {
+		return ui.Menu{TestID: id, Trigger: ui.Button{Icon: icon, Label: label, Variant: ui.ButtonGhost, Side: toolSide, IconSize: 16}, Children: items}
+	}
+
+	insert := menu("insert-menu", "Insert", lucide.Plus,
+		ui.MenuItem{Text: "Attachment…", Icon: lucide.Paperclip, TestID: "attach", Disabled: s.attaching.Get, OnSelect: s.chooseFiles},
+		ui.MenuSeparator{},
+		item(tool{label: "Table", id: "cmd-table", icon: lucide.Table, run: notedoc.InsertTable}),
+		item(tool{label: "Divider", id: "cmd-divider", icon: lucide.Minus, run: notedoc.InsertDivider}),
+		item(tool{label: "Collapsible section", id: "cmd-details", icon: lucide.ListCollapse, run: notedoc.InsertDetails}),
+	)
+	align := func(label, to, shortcut string, icon func() *core.SVG) core.Node {
+		return item(tool{label: label, id: "cmd-align-" + to, icon: icon, shortcut: shortcut, run: named("setTextAlign", richeditor.Attrs{"alignment": to}), active: func(session *richeditor.Session) bool {
+			at := session.State().Selection.FromPos().Parent().AttrStr("textAlign")
+			return at == to || at == "" && to == "left"
+		}})
+	}
+	more := append(collapsed(history),
+		core.Show{When: func() bool { return from.Get() > 0 }, Then: func(*core.Scope) core.Node { return ui.MenuSeparator{} }})
+	more = append(more, collapsed(marks)...)
+	more = append(more,
+		core.Show{When: func() bool { return from.Get() > 1 }, Then: func(*core.Scope) core.Node { return ui.MenuSeparator{} }},
+		align("Align left", "left", "mod+shift+l", lucide.TextAlignStart),
+		align("Center", "center", "mod+shift+e", lucide.TextAlignCenter),
+		align("Align right", "right", "mod+shift+r", lucide.TextAlignEnd),
+		ui.MenuSeparator{},
+		item(mark("Superscript", "superscript", "toggleSuperscript", "mod+.", lucide.Superscript, 0)),
+		item(mark("Subscript", "subscript", "toggleSubscript", "mod+,", lucide.Subscript, 0)),
+		ui.MenuSeparator{},
+		item(tool{label: "Clear formatting", id: "cmd-clear", icon: lucide.RemoveFormatting, shortcut: `mod+\`, run: notedoc.ClearFormatting}),
+		core.Show{When: func() bool { rev.Get(); return notedoc.InDetails(session.State()) }, Then: func(*core.Scope) core.Node {
+			return item(tool{label: "Remove section, keep its text", id: "cmd-remove-details", icon: lucide.ListCollapse, run: notedoc.RemoveDetails})
+		}},
+	)
+	cells := func(label, command string, icon func() *core.SVG) core.Node {
+		return item(tool{label: label, id: "cmd-" + command, icon: icon, run: named(command, nil)})
+	}
+	table := func(*core.Scope) core.Node {
+		remove := item(tool{label: "Delete table", id: "cmd-deleteTable", icon: lucide.Trash, run: named("deleteTable", nil)})
+		remove.Variant = ui.MenuItemDanger
+		return menu("table-menu", "Table", lucide.TableProperties,
+			cells("Insert row above", "addRowBefore", lucide.BetweenHorizontalStart),
+			cells("Insert row below", "addRowAfter", lucide.BetweenHorizontalEnd),
+			cells("Delete row", "deleteRow", lucide.Rows3),
+			ui.MenuSeparator{},
+			cells("Insert column before", "addColumnBefore", lucide.BetweenVerticalStart),
+			cells("Insert column after", "addColumnAfter", lucide.BetweenVerticalEnd),
+			cells("Delete column", "deleteColumn", lucide.Columns3),
+			ui.MenuSeparator{},
+			cells("Header row", "toggleHeaderRow", lucide.PanelTop),
+			cells("Header column", "toggleHeaderColumn", lucide.PanelLeft),
+			cells("Merge cells", "mergeCells", lucide.TableCellsMerge),
+			cells("Split cell", "splitCell", lucide.TableCellsSplit),
+			ui.MenuSeparator{},
+			remove)
+	}
+
+	tools := []core.Node{
+		core.Show{When: shown(0), Then: func(*core.Scope) core.Node { return ui.ToolbarGroup{Label: "History", Children: buttons(history)} }},
+		core.Show{When: shown(0), Then: func(*core.Scope) core.Node { return ui.ToolbarSeparator{} }},
+		s.blockMenu(cx, session, rev, run),
+		ui.ToolbarSeparator{},
+		ui.ToolbarGroup{Label: "Text", Children: buttons(marks)},
+		ui.ToolbarSeparator{},
+		ui.ToolbarGroup{Label: "Insert and more", Children: []core.Node{insert, core.Show{When: inTable.Get, Then: table}, menu("more-menu", "More formatting", lucide.ALargeSmall, more...)}},
+	}
+	// The room does not depend on what is in it, so what is shown never changes the room.
+	return core.View{Style: core.Style{Direction: core.Row, FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(0), MinWidth: core.Pt(0)}, OnLayout: func(b core.Bounds) { s.toolRoom.Set(b.Size.Width) }, Children: []core.Node{
+		uirich.Toolbar{Editor: session, Label: "Formatting", TestID: "toolbar", Style: core.Style{Background: core.Transparent, Padding: core.All(core.Zero), FlexShrink: core.NoShrink}, Children: tools},
+	}}
+}
+
+// blockMenu says what the block the caret is in is, and turns it into something else.
+func (s *state) blockMenu(cx *core.Scope, session *richeditor.Session, rev *core.Signal[int], run func(richeditor.Command)) core.Node {
+	current := core.NewMemo(cx, func() notedoc.Block { rev.Get(); return notedoc.Current(session.State()) })
+	name := func() string { return blockLooks[current.Get()].name }
+	var items []core.Node
+	for i, group := range blockGroups {
+		if i > 0 {
+			items = append(items, ui.MenuSeparator{})
+		}
+		for _, b := range group {
+			look := blockLooks[b]
+			turn := notedoc.Turn(b)
+			items = append(items, ui.MenuItem{Text: look.name, Icon: look.icon, Shortcut: look.shortcut, TestID: "turn-" + string(b),
+				Checked:  func() bool { return current.Get() == b },
+				Disabled: func() bool { rev.Get(); return current.Get() != b && !session.Can(turn) },
+				OnSelect: func() { run(turn) }})
+		}
+	}
+	return ui.Menu{TestID: "block-menu", LabelFunc: func() string { return "Block type: " + name() }, Children: items,
+		Trigger: ui.Button{Variant: ui.ButtonGhost, Style: core.Style{Width: core.Pt(blockWidth), Height: core.Pt(toolSide)}},
+		Face: core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, Width: core.Pct(100), Height: core.Pct(100), Padding: core.Symmetric(0, 8)}, Children: []core.Node{
+			core.Text{ContentFunc: name, TestID: "block-type", MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
+			core.Icon{SVG: lucide.ChevronDown(), Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), FlexShrink: core.NoShrink, Color: core.ColorTextMuted}},
+		}}}
+}
+
+// linking is the link its dialog is about.
+type linking struct {
+	session *richeditor.Session
+	link    notedoc.Linked
+}
+
+func (s *state) editLink(session *richeditor.Session) {
+	s.linking = linking{session, notedoc.LinkAt(session.State())}
+	s.openPanel(panelLink)
+}
+
+func (s *state) linkPanel(cx *core.Scope) core.Node {
+	about := s.linking
+	text, address := core.NewSignal(cx, about.link.Text), core.NewSignal(cx, about.link.Href)
+	change := func(c richeditor.Command) {
+		// A sync may have put a newer version of the note in the editor.
+		if s.draft == nil || s.draft.session != about.session || !about.session.Run(c) {
+			s.problem.Set("The note changed meanwhile. Close this and try again.")
+			return
+		}
+		s.openPanel(panelNone)
+		s.app.Post(about.session.Focus)
+	}
+	save := func() {
+		if notedoc.Address(address.GetUntracked()) == "" {
+			s.problem.Set("Enter a web or email address, such as example.com.")
+			return
+		}
+		change(notedoc.SetLink(about.link, text.GetUntracked(), address.GetUntracked()))
+	}
+	title, footer := "Add link", []core.Node{s.cancel(), s.submit("Save", "save-link", save)}
+	if about.link.Href != "" {
+		title = "Edit link"
+		remove := ui.Button{Text: "Remove link", TestID: "remove-link", Variant: ui.ButtonDanger, OnPress: func() { change(notedoc.RemoveLink(about.link)) }}
+		footer = append([]core.Node{remove}, footer...)
+	}
+	return s.dialog(title, "", footer,
+		s.field("Address", "link-address", address, false, true, save),
+		s.field("Text", "link-text", text, false, false, save),
+		s.issue(cx),
+	)
+}

@@ -55,6 +55,7 @@ const (
 	panelNotebook
 	panelHistory
 	panelImport
+	panelLink
 )
 
 // draft is the note in the editor.
@@ -92,11 +93,13 @@ type state struct {
 	draft    *draft
 
 	notebooks *core.Signal[[]vault.Notebook]
-	naming    naming                // what the notebook dialog is about
-	removing  *core.Signal[string]  // the notebook a dialog asks about deleting
-	history   *core.Signal[history] // of the note its dialog is about
-	report    *core.Signal[string]  // of the last import
-	files     *core.Signal[int]     // counts the times attachments arrived
+	naming    naming                    // what the notebook dialog is about
+	linking   linking                   // what the link dialog is about
+	toolRoom  *core.Signal[core.Points] // the width the toolbar has
+	removing  *core.Signal[string]      // the notebook a dialog asks about deleting
+	history   *core.Signal[history]     // of the note its dialog is about
+	report    *core.Signal[string]      // of the last import
+	files     *core.Signal[int]         // counts the times attachments arrived
 	attaching *core.Signal[bool]
 	notice    *core.Signal[string] // what went wrong with an attachment
 
@@ -134,6 +137,7 @@ func start(app *core.Scope, path string) *state {
 		files:     core.NewSignal(app, 0),
 		attaching: core.NewSignal(app, false),
 		notice:    core.NewSignal(app, ""),
+		toolRoom:  core.NewSignal(app, core.Points(600)),
 		marks:     core.NewSignal(app, 0),
 		unsaved:   core.NewSignal(app, false),
 		query:     core.NewSignal(app, ""),

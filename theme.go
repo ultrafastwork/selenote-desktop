@@ -25,7 +25,30 @@ func theme() *core.Theme {
 	t.Dark.SetColor("accentFill", core.RGB(0x34b56a))
 	t.Dark.SetColor("info", core.RGB(0x34b56a))
 	t.Dark.SetColor("inset", core.RGB(0x2c2c2c))
+	for name, colors := range pageColors {
+		t.Light.SetColor(name, colors.light)
+		t.Dark.SetColor(name, colors.dark)
+	}
 	return t
+}
+
+// pageColors are the colors only a note's text has. Those of code are named after notedoc.CodeColors.
+var pageColors = map[string]struct{ light, dark core.Color }{
+	"highlight":    {core.RGB(0xffe98a), core.RGB(0x5c4d12)},
+	"code-comment": {core.RGB(0x5f6368), core.RGB(0x9a9a9a)},
+	"code-keyword": {core.RGB(0x8a2da5), core.RGB(0xd49bea)},
+	"code-string":  {core.RGB(0x1c6b2f), core.RGB(0x8fce93)},
+	"code-number":  {core.RGB(0x9a4600), core.RGB(0xf0b27a)},
+	"code-name":    {core.RGB(0x1a56b0), core.RGB(0x8ab8f5)},
+	"code-type":    {core.RGB(0x00636e), core.RGB(0x74cbd4)},
+	"code-removed": {core.RGB(0xb3261e), core.RGB(0xf2938c)},
+}
+
+// noteMarks set highlighted text apart from selected text, which is green, and move raised and lowered text off the line.
+var noteMarks = map[string]core.Style{
+	"highlight":   {Background: core.ThemeColor("highlight")},
+	"superscript": {VerticalAlign: core.VerticalAlignSuper},
+	"subscript":   {VerticalAlign: core.VerticalAlignSub},
 }
 
 // swatches are the note colors, by their names in vault.Colors.

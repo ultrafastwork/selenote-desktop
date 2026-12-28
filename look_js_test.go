@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
+	"sealnote.local/desktop/internal/notedoc"
 	"sealnote.local/desktop/internal/vault"
 )
 
@@ -23,6 +24,16 @@ const sampleDoc = `{"type":"doc","content":[
 {"type":"taskItem","attrs":{"checked":false},"content":[{"type":"paragraph","content":[{"type":"text","text":"Import old notes"}]}]}]},
 {"type":"blockquote","content":[{"type":"paragraph","content":[{"type":"text","text":"The server stores what it cannot read."}]}]},
 {"type":"paragraph","content":[{"type":"text","text":"Start it with "},{"type":"text","marks":[{"type":"code"}],"text":"sealnote-server"},{"type":"text","text":" behind a proxy."}]}]}`
+
+// formatsDoc has what the editor can write, first what the toolbar shows.
+const formatsDoc = `{"type":"doc","content":[
+{"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"Backups"}]},
+{"type":"paragraph","content":[{"type":"text","text":"Copy the database "},{"type":"text","marks":[{"type":"highlight"}],"text":"every night"},{"type":"text","text":", never while the "},{"type":"text","marks":[{"type":"underline"}],"text":"server"},{"type":"text","text":" writes. Run "},{"type":"text","marks":[{"type":"code"}],"text":"backup.go"},{"type":"text","text":" or read "},{"type":"text","marks":[{"type":"link","attrs":{"href":"https://example.com"}}],"text":"the guide"},{"type":"text","text":" (10"},{"type":"text","marks":[{"type":"superscript"}],"text":"6"},{"type":"text","text":" rows, H"},{"type":"text","marks":[{"type":"subscript"}],"text":"2"},{"type":"text","text":"O, "},{"type":"text","marks":[{"type":"strike"}],"text":"slow"},{"type":"text","text":")."}]},
+{"type":"codeBlock","attrs":{"language":"go"},"content":[{"type":"text","text":"// Backup copies the vault.\nfunc Backup(ctx context.Context, to string) error {\n  if to == \"\" || retries > 12 {\n    return errors.New(\"no place to copy to\")\n  }\n  return db.CopyTo(ctx, to)\n}"}]},
+{"type":"table","content":[{"type":"tableRow","content":[{"type":"tableHeader","content":[{"type":"paragraph","content":[{"type":"text","text":"Copy"}]}]},{"type":"tableHeader","content":[{"type":"paragraph","content":[{"type":"text","text":"Kept"}]}]}]},{"type":"tableRow","content":[{"type":"tableCell","content":[{"type":"paragraph","content":[{"type":"text","text":"Nightly"}]}]},{"type":"tableCell","content":[{"type":"paragraph","content":[{"type":"text","text":"14 days"}]}]}]}]},
+{"type":"details","attrs":{"open":true},"content":[{"type":"detailsSummary","content":[{"type":"text","text":"Restoring"}]},{"type":"detailsContent","content":[{"type":"paragraph","content":[{"type":"text","text":"Stop the server first."}]}]}]},
+{"type":"horizontalRule"},
+{"type":"paragraph","attrs":{"textAlign":"center"},"content":[{"type":"text","text":"Checked in December"}]}]}`
 
 // These draw the main screens in a headless browser, with sample notes: nsgo test -target web -run TestLook .
 func TestLookDark(t *testing.T)  { drawLook(t, "dark", core.AppearanceDark, 1240) }
@@ -77,9 +88,12 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 	clients.Parent = work.ID
 	plan.Notebooks, recipe.Notebooks = []string{clients.ID, home.ID}, []string{home.ID}
 	plan.ID = vault.NewID()
+	formats := note("Backups", "Copy the database every night", 4)
+	formats.Doc = formatsDoc
 	notes := []vault.Note{plan, recipe, old,
 		note("Meeting notes", "Agree on the sync protocol. Decide who runs the backups and how often.", 0, "projects"),
 		note("Books to read", "The Code Book. A Philosophy of Software Design.", 4),
+		formats,
 		note("Router settings", "Channel 36, WPA3, guest network off.", 5, "home"),
 		note("Trip to Lombok", "Ferry in the morning, Senggigi before sunset. Bring the small tent.", 40, "travel")}
 
@@ -120,6 +134,36 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 	app.Press("text:Release plan")
 	app.WaitFor("id:editor", patience)
 	app.Screenshot(name + "/note")
+	app.Press("id:block-menu")
+	app.Advance(time.Second)
+	app.Screenshot(name + "/block-menu")
+	app.Key("escape")
+	app.Press("text:Backups")
+	app.WaitFor("id:copy-code", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/formats")
+	for _, menu := range []string{"insert-menu", "more-menu", "code-language"} {
+		app.Press("id:" + menu)
+		app.Advance(time.Second)
+		app.Screenshot(name + "/" + menu)
+		app.Key("escape")
+		app.Advance(time.Second)
+	}
+	app.Press("text:Nightly")
+	app.Press("id:table-menu")
+	app.Advance(time.Second)
+	app.Screenshot(name + "/table-menu")
+	app.Key("escape")
+	app.Advance(time.Second)
+	app.Post(func() {
+		s.linking = linking{s.draft.session, notedoc.Linked{Text: "the guide", Href: "https://example.com"}}
+		s.openPanel(panelLink)
+	})
+	app.WaitFor("id:link-address", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/link")
+	app.Post(func() { s.openPanel(panelNone) })
+	app.WaitForGone("id:link-address", patience)
 	app.RightClick("text:Rendang")
 	app.Advance(time.Second)
 	app.Screenshot(name + "/menu")
