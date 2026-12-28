@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -104,6 +105,9 @@ func TestContentTravels(t *testing.T) {
 	n.Title, n.Doc, n.Color, n.Notebooks = "With a picture", withFile(id), "red", []string{inner.ID}
 	n, err = a.Save(n)
 	must(t, err)
+	must(t, a.PinNotebook(inner.ID, true))
+	must(t, a.PinTag("home", true))
+	must(t, a.PinTag("home", true))
 	syncNow(t, a)
 
 	b, err := SignIn(ctx, filepath.Join(t.TempDir(), "b.db"), base, email, password)
@@ -114,11 +118,30 @@ func TestContentTravels(t *testing.T) {
 	if !ok || got.Color != "red" || len(got.Notebooks) != 1 || len(b.Notes("")) != 1 {
 		t.Fatalf("the other device has %+v", got)
 	}
-	if nbs := b.Notebooks(); len(nbs) != 2 || nbs[0].Name != "Projects" || nbs[0].Parent != work.ID {
+	if nbs := b.Notebooks(); len(nbs) != 2 || nbs[0].Name != "Projects" || nbs[0].Parent != work.ID || !nbs[0].Pinned || nbs[1].Pinned {
 		t.Fatalf("the other device's notebooks are %+v", nbs)
 	}
 	if data, err := b.File(id); err != nil || !bytes.Equal(data, picture) {
 		t.Fatalf("the picture did not arrive: %v", err)
+	}
+
+	// Shortcuts travel too, are no notes, and one made on two devices at once goes in one step.
+	if tags := b.PinnedTags(); !slices.Equal(tags, []string{"home"}) {
+		t.Fatalf("the other device's shortcuts are %q", tags)
+	}
+	must(t, a.PinTag("work", true))
+	must(t, b.PinTag("work", true))
+	syncNow(t, a)
+	syncNow(t, b)
+	if tags := b.PinnedTags(); !slices.Equal(tags, []string{"home", "work"}) {
+		t.Fatalf("after two pins the shortcuts are %q", tags)
+	}
+	must(t, b.PinTag("work", false))
+	must(t, b.PinNotebook(inner.ID, false))
+	syncNow(t, b)
+	syncNow(t, a)
+	if tags := a.PinnedTags(); !slices.Equal(tags, []string{"home"}) || a.Notebooks()[0].Pinned {
+		t.Fatalf("after unpinning the shortcuts are %q and %+v", tags, a.Notebooks())
 	}
 
 	// Of two names given at once one stays, without a copy.
