@@ -29,7 +29,16 @@ const (
 
 func startApp(t *testing.T, path string) *nsgotest.App {
 	t.Helper()
-	return nsgotest.StartApp(t, func(app *core.Scope) { start(app, path) }, nsgotest.Size(1240, 780),
+	return nsgotest.StartApp(t, func(app *core.Scope) {
+		s := start(app, path)
+		// A test that stops halfway, or is skipped in a real window, leaves the vault open.
+		app.Cleanup(func() {
+			if s.vault != nil {
+				s.end()
+				s.vault.Close()
+			}
+		})
+	}, nsgotest.Size(1240, 780),
 		nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "en-US"}))
 }
 
@@ -402,6 +411,9 @@ func TestAttachments(t *testing.T) {
 	app.WaitFor("id:file", patience)
 	app.WaitFor("id:picture", patience)
 	app.Advance(time.Second)
+	if !app.Find(textbox).Focused {
+		t.Error("the keyboard is not back in the note after choosing files")
+	}
 	app.Screenshot("attachments")
 
 	out := filepath.Join(dir, "copy.pdf")
@@ -497,5 +509,21 @@ func TestImportScreen(t *testing.T) {
 	if !hasText(app, "Flour and water") {
 		t.Fatalf("the imported note shows %q", app.Texts())
 	}
+	lockApp(app)
+}
+
+// TestSidebarCounts adds notes one after another: the numbers in the sidebar follow, from none on.
+func TestSidebarCounts(t *testing.T) {
+	app, _ := openVault(t, func(v *vault.Vault) {})
+	shows := func(section, want string) func() bool {
+		return func() bool { return app.Exists("id:go-" + section + " >> text:" + want) }
+	}
+	for _, want := range []string{"1", "2", "3"} {
+		app.Press("id:new")
+		app.Type("id:title", "Note")
+		app.WaitUntil(patience, shows(sectionNotes, want))
+	}
+	app.Press("id:star")
+	app.WaitUntil(patience, shows(sectionStarred, "1"))
 	lockApp(app)
 }

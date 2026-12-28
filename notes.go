@@ -51,28 +51,31 @@ func (s *state) notesScreen(cx *core.Scope) core.Node {
 // navigation is the column of the vault's sections and tags.
 func (s *state) navigation(cx *core.Scope) core.Node {
 	colors := ui.ColorsOf(cx)
-	number := func(n int) core.Node {
-		if n == 0 {
-			return nil
-		}
-		return core.Text{Content: strconv.Itoa(n), Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}
+	// number follows a count by itself: the sidebar keeps a row, and with it what the row was first given to end with.
+	number := func(of func(counts) int) core.Node {
+		return core.Text{ContentFunc: func() string {
+			if n := of(s.counts.Get()); n > 0 {
+				return strconv.Itoa(n)
+			}
+			return ""
+		}, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}
 	}
-	item := func(id string, icon func() *core.SVG, n int) ui.SidebarItem {
-		return ui.SidebarItem{ID: id, Text: strings.TrimPrefix(sectionTitle(id, nil), "#"), Icon: icon, Trailing: number(n), TestID: "go-" + id}
+	item := func(id string, icon func() *core.SVG, of func(counts) int) ui.SidebarItem {
+		return ui.SidebarItem{ID: id, Text: strings.TrimPrefix(sectionTitle(id, nil), "#"), Icon: icon, Trailing: number(of), TestID: "go-" + id}
 	}
 	return core.View{Style: fill, Children: []core.Node{
 		core.View{Style: fill.Merge(core.Style{Padding: core.Edges{Top: 8}}), Children: []core.Node{
 			ui.Sidebar{TestID: "navigation", Selected: s.section.Get, OnSelect: s.goTo, SectionsFunc: func() []ui.SidebarSection {
 				c := s.counts.Get()
 				out := []ui.SidebarSection{{Items: []ui.SidebarItem{
-					item(sectionNotes, lucide.StickyNote, c.notes),
-					item(sectionStarred, lucide.Star, c.starred),
-					item(sectionTrash, lucide.Trash, c.trash),
+					item(sectionNotes, lucide.StickyNote, func(c counts) int { return c.notes }),
+					item(sectionStarred, lucide.Star, func(c counts) int { return c.starred }),
+					item(sectionTrash, lucide.Trash, func(c counts) int { return c.trash }),
 				}}}
 				var colored []ui.SidebarItem
 				for _, color := range vault.Colors {
-					if n := c.colors[color]; n > 0 {
-						it := item(colorPrefix+color, nil, n)
+					if c.colors[color] > 0 {
+						it := item(colorPrefix+color, nil, func(c counts) int { return c.colors[color] })
 						it.Leading, it.LeadingWidth = dot(func() string { return color }, 12), 16
 						colored = append(colored, it)
 					}
@@ -80,11 +83,11 @@ func (s *state) navigation(cx *core.Scope) core.Node {
 				if len(colored) > 0 {
 					out = append(out, ui.SidebarSection{Title: "Colors", Collapsible: true, Items: colored})
 				}
-				out = append(out, s.notebookSection(colors, c, number))
+				out = append(out, s.notebookSection(colors, number))
 				if len(c.tags) > 0 {
 					tags := ui.SidebarSection{Title: "Tags", Collapsible: true}
 					for _, t := range c.tags {
-						tags.Items = append(tags.Items, item(tagPrefix+t.name, lucide.Hash, t.count))
+						tags.Items = append(tags.Items, item(tagPrefix+t.name, lucide.Hash, func(c counts) int { return c.tagged(t.name) }))
 					}
 					out = append(out, tags)
 				}
@@ -119,7 +122,7 @@ func (s *state) navigation(cx *core.Scope) core.Node {
 					ui.MenuItem{Text: "Import from Notesnook…", Icon: lucide.FileInput, TestID: "import", OnSelect: s.openImport},
 					ui.MenuItem{Text: "Change password…", Icon: lucide.KeyRound, TestID: "change-password", OnSelect: func() { s.openPanel(panelPassword) }},
 				}},
-				ui.IconButton{Icon: lucide.Lock, Label: "Lock", Shortcut: "mod+l", TestID: "lock", OnPress: s.lock},
+				ui.IconButton{Icon: lucide.Lock, Label: "Lock", Shortcut: keyLock, TestID: "lock", OnPress: s.lock},
 			}},
 		}},
 	}}
@@ -148,7 +151,7 @@ func (s *state) list(cx *core.Scope) core.Node {
 					s.erasing.Set(ids)
 				}}
 			}},
-			ui.IconButton{Icon: lucide.Plus, Label: "New note", Shortcut: "mod+n", TestID: "new", Variant: ui.IconButtonFilled, Size: 28, Fill: colors.AccentFill, Tint: colors.OnAccent, OnPress: s.newNote},
+			ui.IconButton{Icon: lucide.Plus, Label: "New note", Shortcut: keyNew, TestID: "new", Variant: ui.IconButtonFilled, Size: 28, Fill: colors.AccentFill, Tint: colors.OnAccent, OnPress: s.newNote},
 		}},
 		core.View{Style: core.Style{Padding: core.Edges{Left: 12, Right: 12, Bottom: 8}}, Children: []core.Node{
 			ui.Input{Label: "Search notes", Placeholder: "Search", TestID: "search", Value: s.query.Get, OnChange: s.search},

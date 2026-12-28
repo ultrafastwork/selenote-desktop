@@ -25,12 +25,12 @@ type history struct {
 }
 
 // notebookSection is the part of the navigation that lists the notebooks.
-func (s *state) notebookSection(colors ui.Colors, c counts, number func(int) core.Node) ui.SidebarSection {
+func (s *state) notebookSection(colors ui.Colors, number func(func(counts) int) core.Node) ui.SidebarSection {
 	out := ui.SidebarSection{Title: "Notebooks", Collapsible: true,
 		Actions: ui.IconButton{Icon: lucide.Plus, Label: "New notebook", Size: 22, IconSize: 14, TestID: "new-notebook", OnPress: func() { s.nameNotebook(naming{}) }}}
 	for _, b := range shelve(s.notebooks.Get()) {
 		indent := core.Points(14 * min(b.depth, 5))
-		out.Items = append(out.Items, ui.SidebarItem{ID: notebookPrefix + b.ID, Text: b.Name, TestID: "notebook", Trailing: number(c.notebooks[b.ID]),
+		out.Items = append(out.Items, ui.SidebarItem{ID: notebookPrefix + b.ID, Text: b.Name, TestID: "notebook", Trailing: number(func(c counts) int { return c.notebooks[b.ID] }),
 			Leading: core.View{Style: core.Style{Padding: core.Edges{Left: indent}}, Children: []core.Node{
 				core.Icon{SVG: lucide.Notebook(), Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), Color: core.ColorAccent}},
 			}}, LeadingWidth: 16 + indent,

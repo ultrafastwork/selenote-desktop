@@ -173,6 +173,15 @@ type counts struct {
 	colors, notebooks     map[string]int
 }
 
+func (c counts) tagged(name string) int {
+	for _, t := range c.tags {
+		if t.name == name {
+			return t.count
+		}
+	}
+	return 0
+}
+
 func count(notes []vault.Note) counts {
 	c := counts{colors: map[string]int{}, notebooks: map[string]int{}}
 	tags := map[string]int{}
