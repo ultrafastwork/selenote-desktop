@@ -7,7 +7,7 @@ Updated 2026-12-29. Covers this repository and `../sealnote-server`. Keep it cur
 - Both apps work and are committed. Neither repository has a remote, nothing is deployed, and nobody uses Sealnote for real notes yet.
 - Done: vault and encryption, sync between devices, a Notesnook-like interface in light and dark, a sidebar with tabs, shortcuts and a narrow form, tags, notebooks with descriptions and a header, colors, favorites, pins, trash, attachments, version history, import of a Notesnook export, an export that can be imported again, replacing the recovery key, and an editor with a grouped toolbar, code blocks in color, tables, foldable sections, links, pasted pictures and Markdown while typing. NSGo is at 0.8.0.
 - All tests passed on 2026-12-29, windowless and in real windows, with the export and the new recovery key. `TestAttachments` and `TestPaste` skip parts in real windows. Most of the interface was also tried by hand that day, before the sidebar was rebuilt. What is left: [pending-checks.md](pending-checks.md).
-- `dist/` was built on 2026-12-29 from `572dfc9`. Nobody has run it or its installer yet.
+- `dist/` was built on 2026-12-29 from `55f20ce`. Nobody has run it or its installer yet.
 
 ## Next, in this order
 
