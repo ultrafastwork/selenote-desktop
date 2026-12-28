@@ -223,7 +223,7 @@ func TestNotebookHeader(t *testing.T) {
 	text("notebook-count", "0 notes")
 	app.Press("id:new")
 	app.Type("id:title", "Invoice")
-	app.WaitUntil(patience, func() bool { return app.Find("id:notebook-count").Text == "1 note" })
+	text("notebook-count", "1 note")
 
 	app.Press("id:edit-notebook")
 	app.WaitFor("id:notebook-name", patience)
