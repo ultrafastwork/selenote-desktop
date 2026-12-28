@@ -10,8 +10,8 @@ nsgo build -target windows_x64 -installers=false -name 'Sealnote Trial' -id loca
 
 ## Not seen in a real window yet
 
-- The rebuilt sidebar: tabs, folding, filters, the menus, and the strip while the window is resized. `TestSidebar` and `TestSidebarStrip` have run headless only.
-- The toolbar at the smallest window width, now 800, by hand. `TestToolbarOnOneLine` passed in real windows down to 940.
+- The sidebar by hand: dragging the window's edge past the width where it becomes a strip, and the Theme submenu. `TestSidebar` and `TestSidebarStrip` pass in real windows.
+- The toolbar at the smallest window width, now 800, by hand. `TestToolbarOnOneLine` passes in real windows.
 - Win+Shift+S and "Copy image" in a real browser. Pictures were pasted from a clipboard filled by a script.
 - Files dropped from Explorer, and WebP pictures. Pasted files and JPEG work.
 - The dialog that chooses an export. It opens the same way as "Attach files", which works.
