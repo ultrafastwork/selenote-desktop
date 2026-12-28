@@ -30,6 +30,7 @@ NSGo is young and its API changes between releases. Read the version in use rath
 | `internal/notesnook/` | Reads a Notesnook export into a vault |
 | `internal/remote/` | HTTP client of the server |
 | `internal/servertest/` | Runs the real server for tests |
+| `.agents/docs/status.md` | **Read first:** current state, next task, to-dos |
 | `.agents/docs/encryption.md` | The key design |
 | `.agents/docs/sync.md` | How conflicts are settled |
 | `.agents/docs/development.md` | NSGo findings, known gaps |

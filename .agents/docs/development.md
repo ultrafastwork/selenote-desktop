@@ -52,7 +52,7 @@ $env:SEALNOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 - A notebook cannot be moved into another one.
 - An attachment can be saved as a copy, not opened directly: that would leave it unencrypted in a temporary folder.
 - Tabs are forgotten when the vault locks.
-- Pictures cannot be pasted: NSGo 0.7.0 declares `OnPasteFiles` on the editor and never calls it. Attaching and dropping work.
+- Pictures cannot be pasted: NSGo 0.7.0 declares `OnPasteFiles` on the editor and never calls it (0.8.0 does). Attaching and dropping work.
 - Interface text is English only and not yet in NSGo's catalogs.
 - Builds are not signed, and there is no updater.
 - Only Windows has been tested.
