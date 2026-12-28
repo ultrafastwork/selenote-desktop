@@ -22,7 +22,7 @@ const (
 
 func startApp(t *testing.T, path string) *nsgotest.App {
 	t.Helper()
-	return nsgotest.StartApp(t, func(app *core.Scope) { start(app, path) }, nsgotest.Size(1080, 720),
+	return nsgotest.StartApp(t, func(app *core.Scope) { start(app, path) }, nsgotest.Size(1240, 780),
 		nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "en-US"}))
 }
 
@@ -127,13 +127,26 @@ func TestSearchOpenDelete(t *testing.T) {
 	}
 	app.Screenshot("open-note")
 	app.Press("id:delete")
+	app.Clear("id:search")
+	if hasText(app, "Apples") || !hasText(app, "Pears") {
+		t.Fatalf("after moving a note to the trash, the list shows %q", app.Texts())
+	}
+
+	app.Press("id:go-trash")
+	app.Press("text:Apples")
+	app.Press("id:restore")
+	if hasText(app, "This note is in the trash.") {
+		t.Fatal("a restored note is still shown as trashed")
+	}
+	app.Press("id:delete")
+	app.Press("text:Apples")
+	app.Press("id:delete-forever")
 	app.Advance(time.Second) // the dialog moves as it opens, and a press then can miss
 	app.Screenshot("confirm-delete")
 	app.Press("id:confirm-delete")
 	app.WaitForGone("id:confirm-delete", patience)
-	app.Clear("id:search")
-	if hasText(app, "Apples") || !hasText(app, "Pears") {
-		t.Fatalf("after deleting, the list shows %q", app.Texts())
+	if hasText(app, "Apples") {
+		t.Fatalf("after deleting for good, the trash shows %q", app.Texts())
 	}
 	lockApp(app)
 }
@@ -189,4 +202,57 @@ func TestTwoWindowsSync(t *testing.T) {
 		t.Fatalf("the second device shows %q", second.Texts())
 	}
 	lockApp(second)
+}
+
+// TestTabsAndMarks opens notes in tabs, tags and stars one, and finds it by both.
+func TestTabsAndMarks(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "vault.db")
+	v, _, err := vault.Create(path, testPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{"Apples", "Pears"} {
+		n := v.NewNote()
+		n.Title = title
+		if _, err := v.Save(n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	v.Close()
+
+	app := startApp(t, path)
+	app.Type("id:password", testPassword)
+	app.Press("id:unlock")
+	app.WaitFor("id:search", patience)
+	tabs := func(want int) {
+		t.Helper()
+		if got := len(app.Query("id:tab")); got != want {
+			t.Fatalf("%d tabs are open, want %d", got, want)
+		}
+	}
+	app.Press("text:Apples")
+	app.Press("text:Pears")
+	tabs(1) // a press shows the note in the current tab
+	app.Press("id:new")
+	tabs(2)
+	app.Type("id:title", "Plums")
+	app.Type("id:tags >> role:textbox", "Fruit")
+	app.Submit("id:tags >> role:textbox")
+	app.Press("id:star")
+	app.Advance(time.Second)
+
+	app.Press("id:go-tag:fruit")
+	if !hasText(app, "#fruit") || hasText(app, "Apples") {
+		t.Fatalf("the tag shows %q", app.Texts())
+	}
+	app.Press("id:go-starred")
+	if app.Find("id:section").Text != "Favorites" || !app.Exists("id:notes >> text:Plums") {
+		t.Fatalf("the favorites show %q", app.Texts())
+	}
+	app.Press("id:close-tab >> nth=1")
+	tabs(1)
+	if got := app.Find("id:title").Text; got != "Pears" {
+		t.Fatalf("closing a tab shows %q", got)
+	}
+	lockApp(app)
 }

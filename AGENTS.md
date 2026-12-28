@@ -18,7 +18,10 @@ NSGo is young and its API changes between releases. Read the version in use rath
 | `main.go` | Starts the app with its vault path |
 | `state.go` | The app's state: unlocking, saving, sync timing, error texts |
 | `screens.go` | Forms and dialogs |
-| `notes.go` | List and editor |
+| `notes.go` | Navigation, note list and tabs |
+| `editor.go` | The open note |
+| `list.go` | Which notes a section shows, in what order and groups |
+| `theme.go` | Colors, and the light and dark choice |
 | `internal/crypt/` | All cryptography |
 | `internal/vault/` | Local storage (`vault.go`), sync and account (`sync.go`) |
 | `internal/remote/` | HTTP client of the server |
@@ -36,6 +39,7 @@ gofmt -l .
 go vet ./...
 go test ./...                 # headless; sync tests need ../sealnote-server
 nsgo test -target windows .   # the same UI tests in real windows, with screenshots in .nsgo/test
+nsgo test -target web -run TestLook .   # screenshots from a headless browser, in .nsgo/test
 nsgo build -target windows_x64
 ```
 
@@ -49,4 +53,5 @@ nsgo build -target windows_x64
 - Do not load remote images or open links other than web and mail: either can reveal that a note was read, or do worse.
 - Wire types in `internal/remote` follow `../sealnote-server/.agents/docs/protocol.md`.
 - `nsgo test -target windows` opens real windows and takes the keyboard focus. Ask before running it: someone may be using the computer. `go test` opens none.
+- After a change to the look, run `TestLook` and view its pictures. It opens no window.
 - Put development notes in `.agents/docs/`.

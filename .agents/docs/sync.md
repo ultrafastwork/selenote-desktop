@@ -15,6 +15,8 @@ Each local note has `base`, the last revision seen on the server, and `edits`, t
 | Edited while a push runs | Push accepted | The rest is sealed again for the next revision |
 | Any | Revision lower than `base`, or a blob that does not open | Sync stops with `ErrTampered` |
 
+Tags, the pin, the star and the trash count as content: pinning a note here while its text changes elsewhere also makes a conflict copy.
+
 `Note.gen` covers the editor: it goes up when a sync replaces a note, so saving text that was typed over the older version makes a conflict copy instead of overwriting.
 
 The app syncs after unlocking, 3 seconds after a save, and every minute.

@@ -20,6 +20,8 @@ The vault is `vault.db` in the app's folder under `%APPDATA%`.
 - `ui` has no `Reason`: it is `base.Reason`.
 - In real-window tests, a press while a dialog is still opening can miss its button. Advance the clock first.
 - In tests, press `id:rich-editor-content` and type into `id:editor >> role:textbox`: the editor's inner parts ignore the view's test id.
+- `-target web` runs in a headless browser, which SQLite cannot be built for. `internal/vault/preview_js.go` stands in for it, only there. The browser draws text and scroll bars a little differently from Windows.
+- `ui.List` highlights whole rows. The group names are part of rows, so `noteRow` draws the selection itself.
 - Pictures in a pasted page would load from the web by themselves. `notes.go` replaces their view.
 
 ## Speed
@@ -29,8 +31,9 @@ The vault is `vault.db` in the app's folder under `%APPDATA%`.
 ## Known gaps
 
 - The recovery key cannot be shown again or replaced. Closing the app on that screen loses it.
-- A deleted note cannot be restored, and there is no history of versions.
-- No import from Notesnook, export, attachments, tags or notebooks.
+- There is no history of versions. The trash is never emptied by itself.
+- No import from Notesnook, export, attachments, notebooks or note colors. Tags are part of each note; notebooks would need encrypted items of their own.
+- Tabs are forgotten when the vault locks.
 - Local pictures cannot be added.
 - Interface text is English only and not yet in NSGo's catalogs.
 - Builds are not signed, and there is no updater.

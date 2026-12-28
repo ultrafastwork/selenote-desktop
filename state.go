@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/nsgo-dev/nsgo"
@@ -75,11 +77,17 @@ type state struct {
 	session context.Context // ends as the vault locks
 	end     context.CancelFunc
 
-	notes    *core.Signal[[]vault.Note]
+	rows     *core.Signal[[]row] // what the list shows
+	counts   *core.Signal[counts]
+	section  *core.Signal[string]
 	query    *core.Signal[string]
+	tabs     *core.Signal[[]string] // the notes open, by ID
+	erasing  *core.Signal[[]string] // the notes a dialog asks about deleting for good
 	selected *ui.Selection
 	draft    *draft
 	opened   *core.Signal[int] // counts the notes put in the editor, which is built again for each
+	marks    *core.Signal[int] // counts the changes of tags, pins and the like
+	unsaved  *core.Signal[bool]
 	saveErr  *core.Signal[string]
 	stopSave func() bool
 
@@ -91,7 +99,7 @@ type state struct {
 	stopSync      func() bool
 }
 
-func start(app *core.Scope, path string) {
+func start(app *core.Scope, path string) *state {
 	s := &state{
 		app: app, path: path,
 		screen:    core.NewSignal(app, screenWelcome),
@@ -99,7 +107,13 @@ func start(app *core.Scope, path string) {
 		busy:      core.NewSignal(app, false),
 		problem:   core.NewSignal(app, ""),
 		recovery:  core.NewSignal(app, ""),
-		notes:     core.NewSignalFunc(app, []vault.Note(nil), nil),
+		rows:      core.NewSignalFunc(app, []row(nil), nil),
+		counts:    core.NewSignalFunc(app, counts{}, nil),
+		section:   core.NewSignal(app, sectionNotes),
+		tabs:      core.NewSignalFunc(app, []string(nil), slices.Equal[[]string]),
+		erasing:   core.NewSignalFunc(app, []string(nil), nil),
+		marks:     core.NewSignal(app, 0),
+		unsaved:   core.NewSignal(app, false),
 		query:     core.NewSignal(app, ""),
 		selected:  ui.NewSelection(app, false),
 		opened:    core.NewSignal(app, 0),
@@ -113,6 +127,8 @@ func start(app *core.Scope, path string) {
 	if vault.Exists(path) {
 		s.screen.Set(screenUnlock)
 	}
+	app.SetTheme(theme())
+	app.SetAppearance(looks[look(app)].mode)
 	app.Effect(func() { desktop.SetApplicationMenu(app, s.menu()) })
 	desktop.WatchIdle(app, lockAfter, func(idle bool) {
 		if idle {
@@ -128,6 +144,7 @@ func start(app *core.Scope, path string) {
 		}
 	})
 	nsgo.SetMainView(app, s.root)
+	return s
 }
 
 func (s *state) menu() []desktop.MenuItem {
@@ -188,6 +205,7 @@ func (s *state) enter(v *vault.Vault, next screen) {
 	s.vault = v
 	s.session, s.end = context.WithCancel(context.Background())
 	s.query.Set("")
+	s.section.Set(sectionNotes)
 	s.refreshAccount()
 	s.refresh()
 	s.show(next)
@@ -212,8 +230,12 @@ func (s *state) lock() {
 		}
 	}
 	s.stopSave, s.stopSync = nil, nil
-	s.closeNote()
-	s.notes.Set(nil)
+	s.clearEditor()
+	s.tabs.Set(nil)
+	s.erasing.Set(nil)
+	s.rows.Set(nil)
+	s.counts.Set(counts{})
+	s.query.Set("")
 	s.panel.Set(panelNone)
 	s.show(screenUnlock)
 	// Close waits for a sync to stop, and the vault can be unlocked again only after it.
@@ -231,9 +253,21 @@ func (s *state) after(d time.Duration, f func()) (stop func() bool) {
 }
 
 func (s *state) refresh() {
-	if s.vault != nil {
-		s.notes.Set(s.vault.Notes(s.query.GetUntracked()))
+	if s.vault == nil {
+		return
 	}
+	all := s.vault.Notes("")
+	c := count(all)
+	section := s.section.GetUntracked()
+	if tag, ok := strings.CutPrefix(section, tagPrefix); ok && !slices.ContainsFunc(c.tags, func(t tagCount) bool { return t.name == tag }) {
+		section = sectionNotes // the last note with the tag lost it
+		s.section.Set(section)
+	}
+	if q := s.query.GetUntracked(); q != "" {
+		all = s.vault.Notes(q)
+	}
+	s.counts.Set(c)
+	s.rows.Set(rows(all, section, time.Now()))
 }
 
 func (s *state) refreshAccount() {
@@ -251,19 +285,97 @@ func (s *state) search(q string) {
 	s.refresh()
 }
 
-// edit puts n in the editor.
-func (s *state) edit(n vault.Note, kept bool) {
+// goTo shows a section of the vault in the list.
+func (s *state) goTo(section string) {
+	s.section.Set(section)
+	s.refresh()
+}
+
+// edit puts n in the editor, in its own tab if it has one, else in the current one or, if fresh, a new one.
+func (s *state) edit(n vault.Note, kept, fresh bool) {
+	at := -1
+	if s.draft != nil {
+		at = slices.Index(s.tabs.GetUntracked(), s.draft.note.ID)
+	}
 	s.draft = &draft{note: n, kept: kept}
+	s.unsaved.Set(false)
+	tabs := slices.Clone(s.tabs.GetUntracked())
+	switch {
+	case slices.Contains(tabs, n.ID):
+	case at >= 0 && !fresh:
+		tabs[at] = n.ID
+	default:
+		tabs = append(tabs, n.ID)
+	}
+	s.setTabs(tabs)
 	s.selected.Set(n.ID)
 	s.opened.Update(func(i int) int { return i + 1 })
 }
 
-func (s *state) closeNote() {
+// setTabs keeps the tabs whose notes still exist.
+func (s *state) setTabs(tabs []string) {
+	s.tabs.Set(slices.DeleteFunc(slices.Clone(tabs), func(id string) bool {
+		if s.draft != nil && s.draft.note.ID == id {
+			return false
+		}
+		_, ok := s.vault.Get(id)
+		return !ok
+	}))
+}
+
+// clearEditor empties the editor, whose draft must be saved or unwanted.
+func (s *state) clearEditor() {
 	s.draft = nil
+	s.unsaved.Set(false)
 	s.selected.Clear()
 	s.opened.Update(func(i int) int { return i + 1 })
 }
 
+func (s *state) closeTab(id string) {
+	current := s.draft != nil && s.draft.note.ID == id
+	if current {
+		if s.flush(); s.saveErr.GetUntracked() != "" {
+			return
+		}
+		id = s.draft.note.ID // a conflict copy has another
+	}
+	s.dropTab(id)
+}
+
+// dropTab closes a tab without saving, and shows the one beside it if it was the current.
+func (s *state) dropTab(id string) {
+	tabs := slices.Clone(s.tabs.GetUntracked())
+	at := slices.Index(tabs, id)
+	if at >= 0 {
+		tabs = slices.Delete(tabs, at, at+1)
+	}
+	if s.draft == nil || s.draft.note.ID != id {
+		s.setTabs(tabs)
+		return
+	}
+	s.clearEditor()
+	s.setTabs(tabs)
+	if tabs = s.tabs.GetUntracked(); len(tabs) > 0 {
+		s.openNote(tabs[min(max(at, 0), len(tabs)-1)], false)
+	}
+}
+
+// tabTitle follows the note a tab shows.
+func (s *state) tabTitle(id string) string {
+	s.opened.Get()
+	s.rows.Get()
+	if s.draft != nil && s.draft.note.ID == id {
+		return heading(s.draft.note)
+	}
+	if s.vault != nil {
+		if n, ok := s.vault.Get(id); ok {
+			return heading(n)
+		}
+	}
+	return ""
+}
+
+// newNote starts a note that belongs in the section shown.
 func (s *state) newNote() {
 	if s.vault == nil || s.screen.GetUntracked() != screenNotes {
 		return
@@ -271,10 +383,19 @@ func (s *state) newNote() {
 	if s.flush(); s.saveErr.GetUntracked() != "" {
 		return
 	}
-	s.edit(s.vault.NewNote(), false)
+	n := s.vault.NewNote()
+	switch section := s.section.GetUntracked(); {
+	case section == sectionTrash:
+		s.goTo(sectionNotes)
+	case section == sectionStarred:
+		n.Starred = true
+	case strings.HasPrefix(section, tagPrefix):
+		n.Tags = []string{strings.TrimPrefix(section, tagPrefix)}
+	}
+	s.edit(n, false, true)
 }
 
-func (s *state) openNote(id string) {
+func (s *state) openNote(id string, fresh bool) {
 	if s.vault == nil || s.draft != nil && s.draft.note.ID == id {
 		return
 	}
@@ -283,20 +404,75 @@ func (s *state) openNote(id string) {
 		return
 	}
 	if n, ok := s.vault.Get(id); ok {
-		s.edit(n, true)
+		s.edit(n, true, fresh)
 	}
 }
 
-func (s *state) deleteNote() {
-	if s.draft == nil {
+// mark changes a note in what is not its text: its tags, pin, star or place in the trash.
+func (s *state) mark(id string, change func(*vault.Note)) {
+	if s.vault == nil {
 		return
 	}
-	if err := s.vault.Delete(s.draft.note.ID); err != nil {
+	d := s.draft
+	if d != nil && d.note.ID == id {
+		if s.flush(); s.saveErr.GetUntracked() != "" {
+			return
+		}
+		if !d.kept { // nothing written yet, so nothing to save
+			change(&d.note)
+			s.marks.Update(func(i int) int { return i + 1 })
+			return
+		}
+		id = s.draft.note.ID
+	}
+	n, ok := s.vault.Get(id)
+	if !ok {
+		return
+	}
+	change(&n)
+	saved, err := s.vault.Save(n)
+	if err != nil {
 		s.saveErr.Set(explain(err))
 		return
 	}
 	s.saveErr.Set("")
-	s.closeNote()
+	if d = s.draft; d != nil && d.note.ID == id {
+		d.note = saved
+	}
+	s.marks.Update(func(i int) int { return i + 1 })
+	s.refresh()
+	s.syncIn(syncDelay)
+}
+
+func (s *state) trash(id string) {
+	if d := s.draft; d != nil && d.note.ID == id {
+		if s.flush(); s.saveErr.GetUntracked() != "" {
+			return
+		}
+		id = s.draft.note.ID
+	}
+	s.mark(id, func(n *vault.Note) { n.Trashed = time.Now().UTC() })
+	if s.saveErr.GetUntracked() == "" {
+		s.dropTab(id)
+	}
+}
+
+func (s *state) restore(id string) {
+	s.mark(id, func(n *vault.Note) { n.Trashed = time.Time{} })
+	if d := s.draft; d != nil && d.note.ID == id {
+		s.edit(d.note, true, false) // it can be written in again
+	}
+}
+
+// deleteForever removes notes on every device.
+func (s *state) deleteForever(ids ...string) {
+	for _, id := range ids {
+		if err := s.vault.Delete(id); err != nil {
+			s.saveErr.Set(explain(err))
+			break
+		}
+		s.dropTab(id)
+	}
 	s.refresh()
 	s.syncIn(syncDelay)
 }
@@ -307,6 +483,7 @@ func (s *state) changed() {
 		return
 	}
 	s.draft.dirty = true
+	s.unsaved.Set(true)
 	if s.stopSave != nil {
 		s.stopSave()
 	}
@@ -330,8 +507,9 @@ func (s *state) flush() {
 	}
 	s.saveErr.Set("")
 	d.dirty, d.kept, d.note = false, true, saved
+	s.unsaved.Set(false)
 	if saved.ID != n.ID {
-		s.edit(saved, true) // a conflict copy
+		s.edit(saved, true, false) // a conflict copy
 	}
 	s.refresh()
 	s.selected.Set(saved.ID)
@@ -379,6 +557,7 @@ func (s *state) synced(v *vault.Vault, changed bool, err error) {
 		s.flush()
 		s.refresh()
 		s.reopen()
+		s.setTabs(s.tabs.GetUntracked())
 	}
 	next := syncEvery
 	switch {
@@ -410,11 +589,12 @@ func (s *state) reopen() {
 	n, ok := s.vault.Get(d.note.ID)
 	switch {
 	case !ok:
-		s.closeNote()
-	case n.Doc != d.note.Doc || n.Title != d.note.Title:
-		s.edit(n, true)
+		s.dropTab(d.note.ID)
+	case n.Doc != d.note.Doc || n.Title != d.note.Title || n.Trashed.IsZero() != d.note.Trashed.IsZero():
+		s.edit(n, true, false)
 	default:
 		d.note = n
+		s.marks.Update(func(i int) int { return i + 1 })
 	}
 }
 

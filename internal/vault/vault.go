@@ -18,8 +18,6 @@ import (
 	"sync"
 	"time"
 
-	_ "modernc.org/sqlite"
-
 	"sealnote.local/desktop/internal/crypt"
 	"sealnote.local/desktop/internal/remote"
 )
@@ -73,15 +71,24 @@ type Note struct {
 	Text    string    `json:"text,omitempty"`
 	Created time.Time `json:"created"`
 	Updated time.Time `json:"updated"`
-	Deleted bool      `json:"deleted,omitempty"`
+	Tags    []string  `json:"tags,omitempty"`
+	Pinned  bool      `json:"pinned,omitempty"`
+	Starred bool      `json:"starred,omitempty"`
+	// Trashed is when the note went to the trash, zero for one that is not there.
+	Trashed time.Time `json:"trashed,omitzero"`
+	// Deleted marks a note that is gone for good.
+	Deleted bool `json:"deleted,omitempty"`
 
 	// gen tells an editor's copy from before a sync replaced the note.
 	gen int
 }
 
 func (n Note) sameContent(o Note) bool {
-	return n.Title == o.Title && n.Doc == o.Doc && n.Deleted == o.Deleted
+	return n.sameWords(o) && n.Deleted == o.Deleted && n.Pinned == o.Pinned && n.Starred == o.Starred &&
+		n.Trashed.Equal(o.Trashed) && slices.Equal(n.Tags, o.Tags)
 }
+
+func (n Note) sameWords(o Note) bool { return n.Title == o.Title && n.Doc == o.Doc }
 
 type account struct {
 	Server string `json:"server"`
@@ -481,7 +488,9 @@ func (v *Vault) Save(n Note) (Note, error) {
 			return c, nil
 		}
 	}
-	n.Updated = v.now().UTC()
+	if old == nil || !n.sameWords(old.note) {
+		n.Updated = v.now().UTC() // a tag or a pin leaves the note its place in the list
+	}
 	e := &entry{edits: 1}
 	if old != nil {
 		e.base, e.edits = old.base, old.edits+1
@@ -526,7 +535,7 @@ func (v *Vault) Get(id string) (Note, bool) {
 	return e.note, true
 }
 
-// Notes returns the notes that hold every word of query, the last changed first.
+// Notes returns the notes that hold every word of query, the last changed first. Those in the trash are among them.
 func (v *Vault) Notes(query string) []Note {
 	words := strings.Fields(strings.ToLower(query))
 	v.mu.Lock()

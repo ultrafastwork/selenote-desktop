@@ -342,3 +342,29 @@ func BenchmarkVault(b *testing.B) {
 		}
 	})
 }
+
+// TestMarks keeps tags, pins, stars and the trash through a save and an unlock, without making the note look edited.
+func TestMarks(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "vault.db")
+	v, _, err := Create(path, password)
+	must(t, err)
+	n := v.NewNote()
+	n.Title = "Marked"
+	n, err = v.Save(n)
+	must(t, err)
+	edited := n.Updated
+	n.Tags, n.Pinned, n.Starred, n.Trashed = []string{"home", "work"}, true, true, edited.Add(1)
+	n, err = v.Save(n)
+	must(t, err)
+	if !n.Updated.Equal(edited) {
+		t.Error("a mark counts as an edit")
+	}
+	must(t, v.Close())
+	v, err = Unlock(path, password)
+	must(t, err)
+	defer v.Close()
+	got, ok := v.Get(n.ID)
+	if !ok || !got.sameContent(n) {
+		t.Fatalf("got %+v, want %+v", got, n)
+	}
+}
