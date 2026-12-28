@@ -76,15 +76,23 @@ $env:SEALNOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 - Importing again skips the notes that are unchanged.
 - Languages of code blocks, alignment and highlights are kept, though NSGo's HTML reader drops the first two: `page.go` marks the blocks and puts them back.
 
+## Export
+
+`internal/archive` writes a zip with a page for each note, an index, the attachments, and `data.json`, which alone is read back. Notes in the trash go to `Trash`. A note in several notebooks has one page, in the first one's folder.
+
+- The pages have no scripts and load nothing from the web. Pictures there become links.
+- The zip is written in the chosen folder as `*.part` and gets its name once it is whole. A crash can leave the `.part`, which is not encrypted.
+- Old versions are left out. An attachment that has not arrived on this device is reported.
+- Never remove or rename a field of `data.json`. For a change that older versions cannot read, raise `version`.
+
 ## Speed
 
 `go test ./internal/vault -run '^$' -bench .` measures a vault of 5,000 notes of about 2 KB. On a Ryzen 7 8845HS in December 2026: unlock 167 ms including Argon2, search 1.6 ms, save 0.06 ms.
 
 ## Known gaps
 
-- The recovery key cannot be shown again or replaced. Closing the app on that screen loses it.
+- The recovery key cannot be shown again, only replaced.
 - The trash is never emptied by itself.
-- There is no export.
 - A notebook cannot be moved into another one.
 - An attachment can be saved as a copy, not opened directly: that would leave it unencrypted in a temporary folder.
 - Tabs are forgotten when the vault locks.

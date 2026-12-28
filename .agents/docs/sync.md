@@ -21,6 +21,12 @@ A notebook is an item too, with `kind` `notebook`. Of two changes to one the ser
 
 A shortcut to a notebook is the notebook's pin. A tag exists only in notes, so a shortcut to one is an item with `kind` `tag` and the tag as its title. Two devices can each make one for the same tag: they show as one, and removing the shortcut deletes both.
 
+## The recovery key
+
+A device opens its own copy of the vault key with the recovery key, so all of them must learn of a new one. `ReplaceRecovery` pulls, tells the server, then saves an item with `kind` `recovery` whose `doc` is the newly wrapped vault key. Each device that pulls it puts it in place of its own copy. The server's answer is not used for this, because it is not sealed: a hostile server could break recovery with it.
+
+Until a device has synced, the old key still opens its copy, but the server refuses the old key. If two devices replace the key within seconds, the server and the item can disagree. Replacing it once more mends that.
+
 ## Attachments
 
 Every device keeps every attachment. When notes or attachments have changed, a sync lists the server's files, sends those its notes name and the server lacks, pushes the notes, then fetches what is missing here. This mends itself: whichever device has a needed file sends it again.

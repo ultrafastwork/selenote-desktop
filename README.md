@@ -13,7 +13,7 @@ Build the Windows app into `dist/`:
 nsgo build -target windows_x64
 ```
 
-It has notebooks, tags, colors, favorites, attachments, version history and an import for Notesnook exports.
+It has notebooks, tags, colors, favorites, attachments, version history, an import for Notesnook exports, and an export.
 
 - [How the encryption works](.agents/docs/encryption.md)
 - [How sync settles conflicts](.agents/docs/sync.md)

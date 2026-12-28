@@ -14,10 +14,11 @@ nsgo build -target windows_x64 -installers=false -name 'Sealnote Trial' -id loca
 - The toolbar at the smallest window width, now 800, by hand. `TestToolbarOnOneLine` passes in real windows.
 - Win+Shift+S and "Copy image" in a real browser. Pictures were pasted from a clipboard filled by a script.
 - Files dropped from Explorer, and WebP pictures. Pasted files and JPEG work.
-- The dialog that chooses an export. It opens the same way as "Attach files", which works.
+- Exporting, with the system's folder dialog, and `Show in folder`. `TestExportScreen` and `TestNewRecoveryKey` have run headless only.
+- The dialog that chooses an export to import. It opens the same way as "Attach files", which works.
 - An import of a real Notesnook export.
 - Ctrl+Alt shortcuts on keyboard layouts with AltGr.
 
 ## Built app and installer
 
-The files in `dist/` are older than the current interface. Build again first. The setup program has never been started. Check first run, quitting and uninstalling.
+Built on 2026-12-29 with the current interface. Neither the app there nor the setup program has been started. The setup program is not signed, so Windows may warn. Check first run, quitting and uninstalling.

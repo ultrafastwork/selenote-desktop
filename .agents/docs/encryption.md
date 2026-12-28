@@ -16,7 +16,7 @@ vault key (256 random bits) ──HKDF──> notes key, files key, local key
 
 - Argon2id: 3 passes, 64 MiB, 4 lanes, a random 16-byte salt per password. The app refuses weaker settings from a server, which could otherwise make the login key easy to attack.
 - HKDF-SHA256 with a fixed context string for each key.
-- The vault key is stored twice, encrypted under each wrap key. Changing the password replaces one copy and leaves the notes alone.
+- The vault key is stored twice, encrypted under each wrap key. Changing the password or the recovery key replaces one copy and leaves the notes alone.
 - Passwords are normalized to Unicode NFC.
 
 ## Notes
@@ -25,13 +25,13 @@ Each note is JSON, padded to a multiple of 256 bytes and sealed with XChaCha20-P
 
 A blob is `nonce || ciphertext || tag`.
 
-A notebook and a shortcut to a tag are sealed as a note is, so the server cannot tell them apart.
+A notebook, a shortcut to a tag and a replaced recovery key's copy of the vault key are sealed as a note is, so the server cannot tell them apart.
 
 ## Attachments
 
 Each is padded and sealed whole under the files key, with `sealnote/v1/file/<id>` as the associated data. The id is random, so equal files cannot be recognized. A file never changes. The server learns that something is an attachment, its size and when it came.
 
-A file is written unencrypted only when the user saves a copy.
+A file is written unencrypted only when the user saves a copy or exports the notes.
 
 ## On this device
 
@@ -45,4 +45,5 @@ While unlocked, all notes are decrypted in memory, which is also what the search
 - **A weak password.** Whoever has the vault file or the server's database can guess offline. Argon2id slows this down and cannot prevent it.
 - **A server that withholds changes.** It cannot forge or relabel notes, but it can stop sending new ones, or show a new device an old state.
 - **Metadata.** See "What the server can see" in the server's `protocol.md`.
-- **A stolen vault key.** A new password does not replace the vault key.
+- **A stolen vault key.** Neither a new password nor a new recovery key replaces the vault key. An old one still opens an old copy of `vault.db` or of the server's database.
+- **An export.** The zip is not encrypted.
