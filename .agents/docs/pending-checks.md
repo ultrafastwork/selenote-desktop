@@ -14,7 +14,7 @@ nsgo build -target windows_x64 -installers=false -name 'Sealnote Trial' -id loca
 - The toolbar at the smallest window width, now 800, by hand. `TestToolbarOnOneLine` passes in real windows.
 - Win+Shift+S and "Copy image" in a real browser. Pictures were pasted from a clipboard filled by a script.
 - Files dropped from Explorer, and WebP pictures. Pasted files and JPEG work.
-- Exporting, with the system's folder dialog, and `Show in folder`. `TestExportScreen` and `TestNewRecoveryKey` have run headless only.
+- Exporting, with the system's folder dialog, and `Show in folder`. `TestExportScreen` passes in a real window, but answers the folder dialog itself.
 - The dialog that chooses an export to import. It opens the same way as "Attach files", which works.
 - An import of a real Notesnook export.
 - Ctrl+Alt shortcuts on keyboard layouts with AltGr.

@@ -589,7 +589,9 @@ func TestExportScreen(t *testing.T) {
 		app.Press("id:export")
 		app.WaitFor("id:choose-folder", patience)
 		app.Advance(time.Second)
-		app.Screenshot("export")
+		if files == 1 {
+			app.Screenshot("export")
+		}
 		app.Type("id:password", "wrong password")
 		app.Press("id:choose-folder")
 		app.WaitFor("id:problem", patience)
