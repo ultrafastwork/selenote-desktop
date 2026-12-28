@@ -27,8 +27,16 @@ var decoding = make(chan struct{}, 2)
 // decodeImage is the system's decoder. Browsers have none here, so the pictures of the interface use another.
 var decodeImage = core.DecodeImage
 
+// toNote gives the keyboard to the open note, once what had it is gone.
+func (s *state) toNote() {
+	if d := s.draft; d != nil && d.session != nil {
+		s.app.Post(d.session.Focus)
+	}
+}
+
 func (s *state) chooseFiles() {
-	s.app.PickFiles(core.PickFilesOptions{Multiple: true, Title: "Attach files", Button: "Attach"}, func(files []core.File, err error) {
+	s.window.PickFiles(core.PickFilesOptions{Multiple: true, Title: "Attach files", Button: "Attach"}, func(files []core.File, err error) {
+		s.toNote()
 		if err != nil {
 			s.notice.Set(explain(err))
 			return
@@ -145,7 +153,8 @@ func (s *state) saveCopy(id, name string) {
 				s.notice.Set(explain(err))
 				return
 			}
-			s.app.SaveFile(core.SaveOptions{Name: fileName(name), Data: data}, func(_ bool, _ string, err error) {
+			s.window.SaveFile(core.SaveOptions{Name: fileName(name), Data: data}, func(_ bool, _ string, err error) {
+				s.toNote()
 				if err != nil {
 					s.notice.Set("The copy was not saved: " + err.Error())
 				}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/base/richeditor"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
@@ -153,8 +154,14 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 		}
 		return out
 	}
+	// closed gives the keyboard back to the note when Escape closes a menu. On Windows it would be nowhere.
+	closed := func(open bool, why base.Reason) {
+		if !open && why == base.ReasonCancel {
+			s.app.Post(session.Focus)
+		}
+	}
 	menu := func(id, label string, icon func() *core.SVG, items ...core.Node) core.Node {
-		return ui.Menu{TestID: id, Trigger: ui.Button{Icon: icon, Label: label, Variant: ui.ButtonGhost, Side: toolSide, IconSize: 16}, Children: items}
+		return ui.Menu{TestID: id, OnOpenChange: closed, Trigger: ui.Button{Icon: icon, Label: label, Variant: ui.ButtonGhost, Side: toolSide, IconSize: 16}, Children: items}
 	}
 
 	insert := menu("insert-menu", "Insert", lucide.Plus,
@@ -213,7 +220,7 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 	tools := []core.Node{
 		core.Show{When: shown(0), Then: func(*core.Scope) core.Node { return ui.ToolbarGroup{Label: "History", Children: buttons(history)} }},
 		core.Show{When: shown(0), Then: func(*core.Scope) core.Node { return ui.ToolbarSeparator{} }},
-		s.blockMenu(cx, session, rev, run),
+		s.blockMenu(cx, session, rev, run, closed),
 		ui.ToolbarSeparator{},
 		ui.ToolbarGroup{Label: "Text", Children: buttons(marks)},
 		ui.ToolbarSeparator{},
@@ -226,7 +233,7 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 }
 
 // blockMenu says what the block the caret is in is, and turns it into something else.
-func (s *state) blockMenu(cx *core.Scope, session *richeditor.Session, rev *core.Signal[int], run func(richeditor.Command)) core.Node {
+func (s *state) blockMenu(cx *core.Scope, session *richeditor.Session, rev *core.Signal[int], run func(richeditor.Command), closed func(bool, base.Reason)) core.Node {
 	current := core.NewMemo(cx, func() notedoc.Block { rev.Get(); return notedoc.Current(session.State()) })
 	name := func() string { return blockLooks[current.Get()].name }
 	var items []core.Node
@@ -243,7 +250,7 @@ func (s *state) blockMenu(cx *core.Scope, session *richeditor.Session, rev *core
 				OnSelect: func() { run(turn) }})
 		}
 	}
-	return ui.Menu{TestID: "block-menu", LabelFunc: func() string { return "Block type: " + name() }, Children: items,
+	return ui.Menu{TestID: "block-menu", OnOpenChange: closed, LabelFunc: func() string { return "Block type: " + name() }, Children: items,
 		Trigger: ui.Button{Variant: ui.ButtonGhost, Style: core.Style{Width: core.Pt(blockWidth), Height: core.Pt(toolSide)}},
 		Face: core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, Width: core.Pct(100), Height: core.Pct(100), Padding: core.Symmetric(0, 8)}, Children: []core.Node{
 			core.Text{ContentFunc: name, TestID: "block-type", MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},

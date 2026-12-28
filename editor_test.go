@@ -320,3 +320,42 @@ func TestEverythingTravels(t *testing.T) {
 		t.Error("the restored version differs")
 	}
 }
+
+// TestKeyboardStays follows the keyboard focus where only a real window showed that it went astray.
+func TestKeyboardStays(t *testing.T) {
+	app, _ := openVault(t, func(v *vault.Vault) {})
+	focused := func(when, selector string) {
+		t.Helper()
+		app.WaitUntil(patience, func() bool { return app.Find(selector).Focused })
+		app.Advance(time.Second)
+		if !app.Find(selector).Focused {
+			t.Fatalf("%s: the keyboard left %s", when, selector)
+		}
+	}
+	app.Press("id:new")
+	focused("the first new note", "id:title")
+	app.Type("id:title", "One")
+	app.Press("id:rich-editor-content")
+	app.Type(textbox, "```go ")
+	app.Type(textbox, "x")
+
+	app.Press("id:block-menu")
+	app.WaitFor("id:turn-heading2", patience)
+	app.Key("escape")
+	focused("a menu closed by Escape", textbox)
+
+	app.Key("ctrl+n")
+	focused("a new note by its key from the text", "id:title")
+	if got := app.Find("id:title").Text; got != "" {
+		t.Fatalf("Ctrl+N in the text left the note %q open", got)
+	}
+	app.Press("id:rich-editor-content")
+	app.Type(textbox, "two")
+	app.Press("id:new")
+	focused("a new note by its button", "id:title")
+
+	app.Press("id:rich-editor-content")
+	app.Type(textbox, "three")
+	app.Key("ctrl+l")
+	app.WaitFor("id:password", patience)
+}

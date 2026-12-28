@@ -69,8 +69,10 @@ type draft struct {
 
 // state is the app's. Everything in it belongs to the engine's goroutine; work that takes time runs on others and comes back through Post.
 type state struct {
-	app  *core.Scope
-	path string
+	app *core.Scope
+	// window is the visible window's scope. The app's own belongs to a hidden window: a system dialog opened from it leaves the keyboard there as it closes.
+	window *core.Scope
+	path   string
 
 	screen  *core.Signal[screen]
 	panel   *core.Signal[panel]
@@ -173,15 +175,22 @@ func start(app *core.Scope, path string) *state {
 	return s
 }
 
+// The shortcuts of the menu, which the editor binds too.
+const (
+	keyNew  = "mod+n"
+	keySync = "mod+r"
+	keyLock = "mod+l"
+)
+
 func (s *state) menu() []desktop.MenuItem {
 	locked := s.screen.Get() != screenNotes
 	return []desktop.MenuItem{
 		{Label: "File", Items: []desktop.MenuItem{
-			{Label: "New Note", Shortcut: "mod+n", Disabled: locked, OnSelect: s.newNote},
+			{Label: "New Note", Shortcut: keyNew, Disabled: locked, OnSelect: s.newNote},
 			{Label: "Import from Notesnook…", Disabled: locked, OnSelect: s.openImport},
 			{Separator: true},
-			{Label: "Sync Now", Shortcut: "mod+r", Disabled: locked || s.server.Get() == "", OnSelect: s.sync},
-			{Label: "Lock", Shortcut: "mod+l", Disabled: locked, OnSelect: s.lock},
+			{Label: "Sync Now", Shortcut: keySync, Disabled: locked || s.server.Get() == "", OnSelect: s.sync},
+			{Label: "Lock", Shortcut: keyLock, Disabled: locked, OnSelect: s.lock},
 			{Separator: true},
 			{Role: desktop.MenuQuit},
 		}},

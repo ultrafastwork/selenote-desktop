@@ -46,7 +46,7 @@ func (s *state) importPanel(cx *core.Scope) core.Node {
 		})
 	}
 	choose := func() {
-		s.app.PickFiles(core.PickFilesOptions{Types: []string{".zip"}, TypesName: "Exported notes", Title: "Choose the exported notes"}, func(files []core.File, err error) {
+		s.window.PickFiles(core.PickFilesOptions{Types: []string{".zip"}, TypesName: "Exported notes", Title: "Choose the exported notes"}, func(files []core.File, err error) {
 			switch {
 			case err != nil:
 				s.problem.Set(explain(err))

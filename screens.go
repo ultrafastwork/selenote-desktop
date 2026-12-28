@@ -13,6 +13,7 @@ import (
 )
 
 func (s *state) root(cx *core.Scope) core.Node {
+	s.window = cx
 	colors := ui.ColorsOf(cx)
 	return core.View{Style: core.Style{FlexGrow: 1}, StyleFunc: func() core.Style {
 		return core.Style{Background: colors.Background(), Color: colors.Text()}

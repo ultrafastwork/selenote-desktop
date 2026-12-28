@@ -53,6 +53,15 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 	d.session = session
 	title := core.NewSignal(cx, d.note.Title)
 	rev := core.NewSignal(cx, 0)
+	name, text := new(core.Ref), new(core.Ref)
+	if !d.kept {
+		// Not the title's AutoFocus: the field may be the last note's, which is not mounted again.
+		s.app.Post(name.Focus)
+	}
+	// The editor takes every key with Ctrl while it has the focus, so the menu does not hear its own.
+	for key, do := range map[string]func(){keyNew: s.newNote, keySync: s.sync, keyLock: s.lock} {
+		cx.OnKeyWith(key, core.KeyOptions{When: core.KeyAlways, FocusWithin: text}, do)
+	}
 	cx.Cleanup(session.Subscribe(func(*richeditor.State, []*richeditor.Transaction) { rev.Update(func(n int) int { return n + 1 }) }))
 
 	// page centers what it holds over the text.
@@ -79,7 +88,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 			core.Show{When: func() bool { return s.notebooksOf(d) != "" }, Then: func(*core.Scope) core.Node {
 				return core.Text{TestID: "notebooks-of", MaxLines: 1, ContentFunc: func() string { return s.notebooksOf(d) }, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}
 			}},
-			ui.Input{Label: "Title", Placeholder: "Note title", TestID: "title", Value: title.Get, AutoFocus: !d.kept, Readonly: trashed,
+			ui.Input{Ref: name, Label: "Title", Placeholder: "Note title", TestID: "title", Value: title.Get, Readonly: trashed,
 				Style: plain.Merge(core.Style{Height: core.Pt(42), FontSize: 28, FontWeight: core.FontWeightSemibold}),
 				OnChange: func(t string) {
 					title.Set(t)
@@ -95,7 +104,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 					Style:       plain}
 			}},
 		),
-		core.View{Style: fill, OnFileDrop: s.dropFiles, Children: []core.Node{uirich.View{Editor: session, TestID: "editor", Label: "Note", Placeholder: "Start writing…",
+		core.View{Ref: text, Style: fill, OnFileDrop: s.dropFiles, Children: []core.Node{uirich.View{Editor: session, TestID: "editor", Label: "Note", Placeholder: "Start writing…",
 			NodeViews: s.nodeViews(),
 			OnChange:  func(int) { s.changed() }, OnPasteFiles: s.pasteFiles,
 			Styles: richeditor.Styles{Marks: noteMarks, Nodes: noteNodes, Content: core.Style{FontSize: 15, LineHeight: 25, Gap: 10, Width: core.Pct(100), MaxWidth: core.Pt(pageWidth), AlignSelf: core.AlignCenter, Padding: core.Edges{Top: 10, Bottom: 48, Left: pageInset, Right: pageInset}}},
