@@ -24,6 +24,6 @@ nsgo build -target windows_x64 -installers=false -name 'Sealnote Trial' -id loca
 
 ## Built app and installer
 
-Installing, the first screen and quitting passed on 2026-12-29. Still to check: uninstalling, installing over a copy that holds a vault (over one without a vault it works, and leaves the data folder alone), and a downloaded copy, which Windows may warn about because the setup program is not signed.
+Installing, the first screen, quitting and installing over a copy that holds a vault passed on 2026-12-29: `vault.db` stayed the same byte for byte. Still to check: uninstalling, and a downloaded copy, which Windows may warn about because the setup program is not signed.
 
 An agent inside the Claude desktop app must start the setup program from the user's Terminal panel. Started from the agent's own shell, it would install into a private copy of `AppData` and the registry.
