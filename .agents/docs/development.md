@@ -117,5 +117,5 @@ $env:SELENOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 - Which notebooks and sections are folded is forgotten when the app closes.
 - A tag cannot be made, renamed or deleted in the sidebar, only in its notes.
 - Interface text is English only and not yet in NSGo's catalogs.
-- Builds are not signed, and there is no updater.
+- The setup has no Windows code signature, so Windows warns at the first install. Updates carry a signature of our own: [releases.md](releases.md).
 - Only Windows has been tested.
