@@ -262,8 +262,16 @@ func UnwrapLooks(doc *richeditor.Node) *richeditor.Node {
 				}
 			}
 			if kind, attrs, ok := p.Node(); ok {
-				if kind == FormulaBlock { // amid text
+				switch kind { // blocks amid text
+				case FormulaBlock:
 					kind = Formula
+				case Embed:
+					title := attrs["title"]
+					if title == "" {
+						title = attrs["href"]
+					}
+					out = append(out, schema.Text(title, schema.Marks["link"].Create(richeditor.Attrs{"href": attrs["href"]}).AddToSet(marks)...))
+					continue
 				}
 				out = append(out, schema.Nodes[kind].Create(attrsOf(attrs), nil, marks))
 				continue

@@ -20,21 +20,23 @@ type blockLook struct {
 }
 
 var blockLooks = map[notedoc.Block]blockLook{
-	notedoc.Paragraph:   {"Paragraph", "mod+alt+0", lucide.Pilcrow},
-	notedoc.Heading1:    {"Heading 1", "mod+alt+1", lucide.Heading1},
-	notedoc.Heading2:    {"Heading 2", "mod+alt+2", lucide.Heading2},
-	notedoc.Heading3:    {"Heading 3", "mod+alt+3", lucide.Heading3},
-	notedoc.Heading4:    {"Heading 4", "mod+alt+4", lucide.Heading4},
-	notedoc.Heading5:    {"Heading 5", "mod+alt+5", lucide.Heading5},
-	notedoc.Heading6:    {"Heading 6", "mod+alt+6", lucide.Heading6},
-	notedoc.BulletList:  {"Bulleted list", "mod+shift+8", lucide.List},
-	notedoc.OrderedList: {"Numbered list", "mod+shift+7", lucide.ListOrdered},
-	notedoc.TaskList:    {"Checklist", "mod+shift+9", lucide.ListChecks},
-	notedoc.Quote:       {"Quote", "mod+shift+b", lucide.TextQuote},
-	notedoc.CodeBlock:   {"Code block", "mod+alt+c", lucide.SquareCode},
-	notedoc.Attachment:  {name: "Attachment"},
-	notedoc.Divider:     {name: "Divider"},
-	notedoc.Summary:     {name: "Section title"},
+	notedoc.Paragraph:    {"Paragraph", "mod+alt+0", lucide.Pilcrow},
+	notedoc.Heading1:     {"Heading 1", "mod+alt+1", lucide.Heading1},
+	notedoc.Heading2:     {"Heading 2", "mod+alt+2", lucide.Heading2},
+	notedoc.Heading3:     {"Heading 3", "mod+alt+3", lucide.Heading3},
+	notedoc.Heading4:     {"Heading 4", "mod+alt+4", lucide.Heading4},
+	notedoc.Heading5:     {"Heading 5", "mod+alt+5", lucide.Heading5},
+	notedoc.Heading6:     {"Heading 6", "mod+alt+6", lucide.Heading6},
+	notedoc.BulletList:   {"Bulleted list", "mod+shift+8", lucide.List},
+	notedoc.OrderedList:  {"Numbered list", "mod+shift+7", lucide.ListOrdered},
+	notedoc.TaskList:     {"Checklist", "mod+shift+9", lucide.ListChecks},
+	notedoc.Quote:        {"Quote", "mod+shift+b", lucide.TextQuote},
+	notedoc.CodeBlock:    {"Code block", "mod+alt+c", lucide.SquareCode},
+	notedoc.Attachment:   {name: "Attachment"},
+	notedoc.Divider:      {name: "Divider"},
+	notedoc.Summary:      {name: "Section title"},
+	notedoc.FormulaBlock: {name: "Formula"},
+	notedoc.Embed:        {name: "Web page"},
 }
 
 // blockGroups are the kinds to turn a block into. The two smallest headings are only typed.
@@ -186,6 +188,16 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 			}
 			if dispatch != nil {
 				s.editFormula(session, notedoc.FormulaAt(st))
+			}
+			return true
+		}}),
+		item(tool{label: "Web page or video…", id: "cmd-card", icon: lucide.Globe, run: func(st *richeditor.State, dispatch func(*richeditor.Transaction)) bool {
+			c := notedoc.CardAt(st)
+			if !notedoc.SetCard(notedoc.Card{}, "example.com", "")(st, nil) {
+				return false
+			}
+			if dispatch != nil {
+				s.editCard(session, c)
 			}
 			return true
 		}}),

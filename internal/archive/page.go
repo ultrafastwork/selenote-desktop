@@ -251,6 +251,9 @@ func dress(doc *richeditor.Node, body *html.Node) {
 
 // drawn is a node of Selenote's own as HTML. Browsers draw formulas themselves, from MathML.
 func drawn(kind string, attrs map[string]string) *html.Node {
+	if kind == notedoc.Embed {
+		return anchor(attrs["href"], cmp.Or(attrs["title"], attrs["href"]))
+	}
 	tex, block := attrs["tex"], kind == notedoc.FormulaBlock
 	if source, err := formula.MathML(tex, formula.TeX, block); err == nil {
 		if root, err := html.Parse(strings.NewReader(source)); err == nil {

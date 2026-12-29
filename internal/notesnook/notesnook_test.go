@@ -39,6 +39,7 @@ const page1 = `<!DOCTYPE html>
 <table><tbody><tr><th><p>Day</p></th><th><p>Place</p></th></tr><tr><td><p>1</p></td><td><p>Lombok</p></td></tr></tbody></table>
 <p>Area <span class="math-inline math-node"><span class="katex"><span class="katex-mathml"><math><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">x^2</annotation></semantics></math></span><span class="katex-html">xx</span></span></span>, see <a href="./Other.html">Other</a>.</p>
 <div class="math-block math-node"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math display="block"><semantics><mrow><mi>y</mi></mrow><annotation encoding="application/x-tex">\frac{a}{b} &lt; c</annotation></semantics></math></span><span class="katex-html">yy</span></span></span></div>
+<iframe src="https://www.youtube.com/embed/abc" title="How to tie knots" width="500" height="300"></iframe>
 <div class="math-block math-node"><span class="katex-error" title="error">\nonesuch{</span></div>
 <p><img src="./attachments/eeeeeeeeeeeeeeee-gone.png" alt="gone.png" /></p>
 </body></html>`
@@ -122,7 +123,7 @@ func TestImport(t *testing.T) {
 	if want := time.Date(2025, 2, 4, 23, 30, 0, 0, time.Local); !trip.Updated.Equal(want) {
 		t.Errorf("the trip is from %v, want %v", trip.Updated, want)
 	}
-	for _, want := range []string{`"checked":true`, `"checked":false`, vault.ImagePrefix, vault.FilePrefix, `beach photo.png`, `list.pdf`, `a := 1\nb := 2`, `"tableHeader"`, `{"attrs":{"tex":"x^2"},"type":"formula"}`, `{"attrs":{"tex":"\\frac{a}{b} \u003c c"},"type":"formulaBlock"}`, `{"attrs":{"tex":"\\nonesuch{"},"type":"formulaBlock"}`, `https://example.com/x`} {
+	for _, want := range []string{`"checked":true`, `"checked":false`, vault.ImagePrefix, vault.FilePrefix, `beach photo.png`, `list.pdf`, `a := 1\nb := 2`, `"tableHeader"`, `{"attrs":{"tex":"x^2"},"type":"formula"}`, `{"attrs":{"tex":"\\frac{a}{b} \u003c c"},"type":"formulaBlock"}`, `{"attrs":{"tex":"\\nonesuch{"},"type":"formulaBlock"}`, `{"attrs":{"href":"https://www.youtube.com/watch?v=abc","title":"How to tie knots"},"type":"embed"}`, `https://example.com/x`} {
 		if !strings.Contains(trip.Doc, want) {
 			t.Errorf("the trip lacks %s: %s", want, trip.Doc)
 		}

@@ -35,7 +35,7 @@ func remoteImage(cx *core.Scope, p richeditor.NodeProps) core.Node {
 func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 	colors := ui.ColorsOf(cx)
 	trashed, locked := !d.note.Trashed.IsZero(), locked(d.note)
-	session, err := richeditor.NewSession(richeditor.SessionConfig{Extensions: notedoc.Extensions(notedoc.Options{OpenLink: func(href string) { s.openLink(cx, href) }, EditLink: func() { s.editLink(d.session) }, LinkNote: func(l notedoc.Linked) { s.linkTyped(d.session, l) }, EditFormula: func(p notedoc.Placed) { s.editFormula(d.session, p) }, NoMarkdown: d.as.NoMarkdown}), JSON: d.note.Doc, ReadOnly: locked})
+	session, err := richeditor.NewSession(richeditor.SessionConfig{Extensions: notedoc.Extensions(notedoc.Options{OpenLink: func(href string) { s.openLink(cx, href) }, EditLink: func() { s.editLink(d.session) }, LinkNote: func(l notedoc.Linked) { s.linkTyped(d.session, l) }, EditFormula: func(p notedoc.Placed) { s.editFormula(d.session, p) }, EditCard: func(c notedoc.Card) { s.editCard(d.session, c) }, NoMarkdown: d.as.NoMarkdown}), JSON: d.note.Doc, ReadOnly: locked})
 	if err != nil {
 		// Showing an empty editor would invite writing over the note.
 		return core.View{Style: core.Style{Padding: core.All(24)}, Children: []core.Node{

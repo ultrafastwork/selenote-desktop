@@ -161,7 +161,9 @@ func (p *page) body(root *html.Node, title string) (*richeditor.Node, error) {
 			if hasClass(n, "math-block") { // one that could not be drawn has only its text
 				formula(n)
 			}
-		case "img", "audio", "video", "iframe":
+		case "iframe":
+			p.embed(n)
+		case "img", "audio", "video":
 			p.media(n, attr(n, "src"), attr(n, "alt"))
 		case "a":
 			p.link(n)
@@ -367,6 +369,24 @@ func (p *page) media(n *html.Node, src, label string) {
 	img := &html.Node{Type: html.ElementNode, Data: "img", Attr: []html.Attribute{{Key: "src", Val: src}, {Key: "alt", Val: name}}}
 	replace(n, img)
 	lift(img)
+}
+
+// embed makes a page or video shown in the note a card that leads there: showing it would load it from the web.
+func (p *page) embed(n *html.Node) {
+	src := attr(n, "src")
+	low := strings.ToLower(strings.TrimSpace(src))
+	href := ""
+	if strings.HasPrefix(low, "https://") || strings.HasPrefix(low, "http://") || strings.HasPrefix(low, "//") {
+		href = notedoc.WebAddress(src)
+	}
+	if href == "" {
+		p.media(n, src, cmp.Or(attr(n, "alt"), attr(n, "title")))
+		return
+	}
+	card := &html.Node{Type: html.ElementNode, Data: "p"}
+	card.AppendChild(&html.Node{Type: html.TextNode, Data: notedoc.WrapNode(notedoc.Embed, map[string]string{"href": href, "title": strings.TrimSpace(attr(n, "title"))})})
+	replace(n, card)
+	lift(card)
 }
 
 // link makes a link to an attachment the attachment, and one to another note a link to it in the vault. Any other becomes its text.

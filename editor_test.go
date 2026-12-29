@@ -38,6 +38,7 @@ const everything = `{"type":"doc","content":[
 {"type":"heading","attrs":{"level":1,"textAlign":"center"},"content":[{"type":"text","text":"Everything"}]},
 {"type":"paragraph","content":[{"type":"text","marks":[{"type":"bold"}],"text":"bold"},{"type":"text","marks":[{"type":"italic"}],"text":"italic"},{"type":"text","marks":[{"type":"underline"}],"text":"under"},{"type":"text","marks":[{"type":"strike"}],"text":"strike"},{"type":"text","marks":[{"type":"code"}],"text":"code"},{"type":"text","marks":[{"type":"highlight"}],"text":"bright"},{"type":"text","marks":[{"type":"superscript"}],"text":"up"},{"type":"text","marks":[{"type":"subscript"}],"text":"down"},{"type":"text","marks":[{"type":"size-large"},{"type":"font-serif"},{"type":"color-red"}],"text":"loud"},{"type":"text","marks":[{"type":"link","attrs":{"href":"https://example.com"}}],"text":"site"},{"type":"hardBreak"},{"type":"text","text":"second line "},{"type":"formula","attrs":{"tex":"x^2"}}]},
 {"type":"formulaBlock","attrs":{"tex":"\\frac{a}{b} < c"}},
+{"type":"embed","attrs":{"href":"https://example.com/film","title":"Film"}},
 {"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"dot"}]}]}]},
 {"type":"orderedList","attrs":{"start":4},"content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"four"}]}]}]},
 {"type":"taskList","content":[{"type":"taskItem","attrs":{"checked":true},"content":[{"type":"paragraph","content":[{"type":"text","text":"done"}]}]}]},

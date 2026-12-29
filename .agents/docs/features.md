@@ -4,15 +4,11 @@ Compared on 2026-12-29 from Notesnook's public source and this repository's code
 
 Only learn from Notesnook's behavior. Its code, texts and assets are never copied: see the rules in `AGENTS.md`.
 
-## First: once left out, now wanted
-
-The user asked for these on 2026-12-29. The group before them is built. [development.md](development.md) says why they were left out: solve those problems, do not ignore them.
-
-8. Web embeds. The user chose the design on 2026-12-29: a card with the title and address that opens in the browser. Selenote itself never contacts the site.
+What the user put first on 2026-12-29 is built.
 
 Older versions of Selenote do not know a new document type or attribute. What they do with one is in [development.md](development.md).
 
-## Later, no order
+## No order
 
 - **Organizing:** renaming and deleting a tag in the sidebar, custom colors, a list of all attachments.
 - **Reminders:** reminders with notifications, notes that expire.

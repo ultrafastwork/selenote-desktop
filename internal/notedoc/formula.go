@@ -17,7 +17,7 @@ const (
 )
 
 // own are the types of node that only Selenote has, all of them from after version 0.2.1.
-var own = []string{Formula, FormulaBlock}
+var own = []string{Formula, FormulaBlock, Embed}
 
 // formulas are the types for formulas. As text, a formula is its TeX between dollar signs.
 func formulas() richeditor.Extension {
@@ -120,7 +120,7 @@ func SetFormula(p Placed, tex string, block bool) command {
 			}
 			return true
 		case block:
-			return richeditorChain(clearPlace(p), insertFormula(attrs))(s, dispatch)
+			return richeditorChain(clearPlace(p), insertAlone(s.Schema.Nodes[FormulaBlock].Create(attrs, nil, nil)))(s, dispatch)
 		case p.Exists: // from a line of its own into the text
 			if dispatch != nil {
 				tr := s.Tr().ReplaceWith(p.From, p.To, s.Schema.Nodes["paragraph"].Create(nil, richeditor.FragmentFrom(inline()), nil))
@@ -156,10 +156,10 @@ func clearPlace(p Placed) command {
 	}
 }
 
-// insertFormula puts a formula on a line of its own where the caret is, and an empty line after it when nothing follows.
-func insertFormula(attrs richeditor.Attrs) command {
+// insertAlone puts a block that holds no text where the caret is, and an empty line after it when nothing follows.
+func insertAlone(n *richeditor.Node) command {
 	return func(s *state, dispatch func(*transaction)) bool {
-		nodes := []*richeditor.Node{s.Schema.Nodes[FormulaBlock].Create(attrs, nil, nil)}
+		nodes := []*richeditor.Node{n}
 		if r := s.Selection.ToPos(); r.Depth == 0 || r.IndexAfter(r.Depth-1) >= r.Node(r.Depth-1).ChildCount() {
 			nodes = append(nodes, s.Schema.Nodes["paragraph"].Create(nil, nil, nil))
 		}
@@ -214,7 +214,7 @@ func formulaRule(before string) command {
 				return false
 			}
 			start := at.Start(at.Depth)
-			return richeditorChain(clearPlace(Placed{From: start, To: at.Pos}), insertFormula(richeditor.Attrs{"tex": strings.TrimSpace(tex)}))(s, dispatch)
+			return richeditorChain(clearPlace(Placed{From: start, To: at.Pos}), insertAlone(s.Schema.Nodes[FormulaBlock].Create(richeditor.Attrs{"tex": strings.TrimSpace(tex)}, nil, nil)))(s, dispatch)
 		}
 	}
 	if !unicode.IsLetter(last) && !unicode.IsNumber(last) && !strings.ContainsRune(")]}|!'*", last) {

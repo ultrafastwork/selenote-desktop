@@ -72,6 +72,12 @@ Formulas (`formula.go`, also in `internal/notedoc`):
 - Unlike Notesnook, a dialog writes the formula, with a preview and the name of what was not understood.
 - `WrapNode` takes them through HTML as `Wrap` does for looks. An exported page has them as MathML, which browsers draw. The import reads the TeX that Notesnook's HTML export keeps beside its drawing. In a Markdown export they stay text.
 
+Cards for web pages and videos (`embed.go` in `internal/notedoc`, `card.go`):
+
+- The node type `embed` keeps `href` and `title`. A press opens the browser, by way of `openLink`. Selenote never contacts the site, so it fetches no title or picture: the user writes the title.
+- `WebAddress` takes only http and https, reads the code that sites give for embedding, and turns the player of a YouTube or Vimeo video into the page of the video, as players work only inside other pages. It is applied again on a press, since a note may come from elsewhere.
+- The import makes cards of Notesnook's embeds. An exported page has a link.
+
 Finding (`find.go`, and `find.go` in `internal/notedoc`):
 
 - NSGo's `Search` finds and marks. What is found is drawn, not in the document. It opens a folded section by itself.
@@ -110,10 +116,11 @@ The archive and read-only notes (`flags.go`; how they are stored: [sync.md](sync
 
 The default notebook gets the notes that are not started in a notebook, also those started in favorites, a tag or a color. It lives in the vault, not in the preferences, so all devices use the same one.
 
-Left out on purpose at first. The user now wants embeds: [features.md](features.md).
+Left out on purpose at first. What is still wanted: [features.md](features.md).
 
 - Highlight colors: one color, so an import keeps the highlight and not its color.
-- Embedded pages, callouts and mentions: each needs a document type of its own, and embeds load from the web.
+- Callouts and mentions: each needs a document type of its own.
+- Web pages and videos that play inside the note: they load from the web, which can show that a note was read. The user chose cards instead.
 - A bubble menu, a slash menu and dragging blocks: a second way to do what the toolbar and typing do.
 - Tables by typing `|a|b|`.
 

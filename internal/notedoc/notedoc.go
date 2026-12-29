@@ -19,6 +19,8 @@ type Options struct {
 	LinkNote func(l Linked)
 	// EditFormula lets the user write a formula: a new one, or the one there.
 	EditFormula func(p Placed)
+	// EditCard lets the user change the selected card.
+	EditCard func(c Card)
 	// NoMarkdown leaves typed Markdown as it is.
 	NoMarkdown bool
 }
@@ -41,6 +43,7 @@ func Extensions(o Options) []richeditor.Extension {
 		highlighting(),
 		finding(),
 		formulas(),
+		embeds(),
 	)
 	kit = append(kit, looks()...)
 	if !o.NoMarkdown {
@@ -96,6 +99,20 @@ func keys(o Options) richeditor.Extension {
 				}
 			}
 			out["Mod-Shift-m"], out["Enter"] = edit(false), edit(true)
+		}
+		if o.EditCard != nil {
+			next := out["Enter"]
+			out["Enter"] = func(s *state, dispatch func(*transaction)) bool {
+				if _, ok := s.Selection.(*richeditor.NodeSelection); ok {
+					if c := CardAt(s); c.Exists {
+						if dispatch != nil {
+							o.EditCard(c)
+						}
+						return true
+					}
+				}
+				return next != nil && next(s, dispatch)
+			}
 		}
 		return out
 	}}

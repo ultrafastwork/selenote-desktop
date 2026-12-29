@@ -45,6 +45,13 @@ const stylesDoc = `{"type":"doc","content":[
 {"type":"paragraph","content":[{"type":"text","marks":[{"type":"font-serif"}],"text":"The Code Book"},{"type":"text","text":" in a serif font, "},{"type":"text","marks":[{"type":"font-mono"}],"text":"monospace"},{"type":"text","text":" and "},{"type":"text","marks":[{"type":"link","attrs":{"href":"https://example.com"}},{"type":"color-purple"}],"text":"a purple link"},{"type":"text","text":"."}]},
 {"type":"blockquote","content":[{"type":"paragraph","content":[{"type":"text","text":"Quoted, "},{"type":"text","marks":[{"type":"color-orange"}],"text":"with a warning"}]}]}]}`
 
+// cards are one for a video, one without a title and one too long for its card.
+const cards = `{"type":"paragraph","content":[{"type":"text","text":"Watch this before Friday:"}]},
+{"type":"embed","attrs":{"href":"https://www.youtube.com/watch?v=abc","title":"How to tie a bowline"}},
+{"type":"embed","attrs":{"href":"https://example.com/ferries"}},
+{"type":"embed","attrs":{"href":"https://example.com/a/very/long/address/that/goes/on/and/on/until/it/no/longer/fits","title":"A title that is far too long for one line of a card and so is cut off at its end"}},
+`
+
 // mathDoc has formulas in and between text, one too wide for the page and one with a mistake.
 const mathDoc = `{"type":"doc","content":[
 {"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"How far "},{"type":"formula","attrs":{"tex":"d = vt"}},{"type":"text","text":" takes us"}]},
@@ -124,6 +131,7 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 	books := note("Books to read", "The Code Book. A Philosophy of Software Design.", 4)
 	books.Doc = stylesDoc
 	recipe.Doc = mathDoc
+	router.Doc = `{"type":"doc","content":[` + cards + `{"type":"paragraph"}]}`
 	router.ReadOnly, budget.Archived, budget.ReadOnly = true, true, true
 	notes := []vault.Note{plan, recipe, old, meeting, router, budget,
 		books,
@@ -282,6 +290,23 @@ func drawNotes(app *nsgotest.App, s *state, name string, _ time.Time, _, _ vault
 	app.Screenshot(name + "/formula")
 	app.Post(func() { s.openPanel(panelNone) })
 	app.WaitForGone("id:formula-tex", patience)
+	app.Press("text:Router settings")
+	app.WaitFor("id:card >> nth=0", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/cards-read-only")
+	app.Post(func() { s.protect(false, s.draft.note.ID) })
+	app.WaitFor("id:edit-card >> nth=0", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/cards")
+	app.Press("id:edit-card >> nth=0")
+	app.WaitFor("id:card-href", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/card")
+	app.Post(func() {
+		s.openPanel(panelNone)
+		s.protect(true, s.draft.note.ID)
+	})
+	app.WaitForGone("id:card-href", patience)
 	app.Press("text:Backups")
 	app.WaitFor("id:copy-code", patience)
 	app.Advance(time.Second)
