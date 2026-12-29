@@ -99,7 +99,7 @@ func TestPrefs(t *testing.T) {
 // TestSettingsDialog goes around the pages, searches, and comes back from another dialog.
 func TestSettingsDialog(t *testing.T) {
 	app, _ := openVault(t, func(*vault.Vault) {})
-	for _, page := range []string{pageSync, pageKeys, pageAppearance, pageBehaviour, pageEditor, pageDesktop, pagePrivacy, pageFiles} {
+	for _, page := range []string{pageSync, pageKeys, pageAppearance, pageBehaviour, pageEditor, pageDesktop, pagePrivacy, pageFiles, pageUpdates} {
 		openPage(app, page)
 		if len(app.Query("id:settings-title")) != 1 || strings.Contains(app.Find("id:settings-title").Text, "results") {
 			t.Fatalf("the page %s has no title", page)

@@ -22,6 +22,7 @@ const (
 	pagePrivacy    = "privacy"
 	pageBackup     = "backup"
 	pageFiles      = "files"
+	pageUpdates    = "updates"
 )
 
 const controlWidth = 170
@@ -160,6 +161,8 @@ func (s *state) settings(cx *core.Scope) []ui.SettingsCategory {
 			{ID: "import", Title: "Import notes", Description: "From Notesnook, or from a file that Selenote exported.", Control: button("Import…", "import", s.openImport)},
 			{ID: "export", Title: "Export notes", Description: "Saves all your notes and attachments in one file, which is not encrypted.", Control: button("Export…", "export", s.openExport)},
 		}}}},
+
+		{ID: pageUpdates, Section: "About", Title: "Updates", Icon: lucide.CloudDownload, Groups: []ui.SettingsGroup{{Title: "Updates", Items: s.updateItems()}}},
 	}
 }
 

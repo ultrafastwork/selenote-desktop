@@ -129,6 +129,7 @@ type state struct {
 	backingUp   *core.Signal[bool]
 	backupIssue *core.Signal[string] // why the last backup failed
 	stopBackup  func() bool
+	update      *core.Signal[update]
 	cutBackup   func() // ends the backup being made, nil when there is none
 
 	opened   *core.Signal[int] // counts the notes put in the editor, which is built again for each
@@ -190,6 +191,7 @@ func start(app *core.Scope, path string) *state {
 		backups:        core.NewSignal(app, checkedBackups(vault.Backups{})),
 		backingUp:      core.NewSignal(app, false),
 		backupIssue:    core.NewSignal(app, ""),
+		update:         core.NewSignalFunc(app, update{}, nil),
 	}
 	if vault.Exists(path) {
 		s.screen.Set(screenUnlock)

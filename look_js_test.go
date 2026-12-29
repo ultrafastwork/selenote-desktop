@@ -155,7 +155,7 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 	})
 	app.Press("id:open-settings")
 	app.WaitFor("id:page-sync", patience)
-	for _, page := range []string{pageSync, pageKeys, pageAppearance, pageBehaviour, pageEditor, pageDesktop, pagePrivacy, pageBackup, pageFiles} {
+	for _, page := range []string{pageSync, pageKeys, pageAppearance, pageBehaviour, pageEditor, pageDesktop, pagePrivacy, pageBackup, pageFiles, pageUpdates} {
 		app.Press("id:page-" + page)
 		app.Advance(time.Second)
 		app.Screenshot(name + "/settings-" + page)
