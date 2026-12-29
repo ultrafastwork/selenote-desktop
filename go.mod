@@ -4,7 +4,9 @@ go 1.27.5
 
 require (
 	github.com/alecthomas/chroma/v2 v2.27.0
+	github.com/caelyreth/untie v0.5.1
 	github.com/nsgo-dev/nsgo v0.8.0
+	github.com/nsgo-dev/nsgo-rich v0.0.0-20261229044852-93d2780e56f5
 	golang.org/x/crypto v0.62.0
 	golang.org/x/net v0.65.0
 	golang.org/x/text v0.45.0
@@ -22,6 +24,8 @@ require (
 	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/gdamore/encoding v1.0.1 // indirect
 	github.com/gdamore/tcell/v3 v3.6.0 // indirect
+	github.com/go-text/typesetting v0.3.5 // indirect
+	github.com/go-typeset/bidi v0.3.1 // indirect
 	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/google/licenseclassifier/v2 v2.0.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect

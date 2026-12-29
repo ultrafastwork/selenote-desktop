@@ -17,6 +17,8 @@ type Options struct {
 	EditLink func()
 	// LinkNote lets the user choose a note to link to in place of the [[ just typed, which l is.
 	LinkNote func(l Linked)
+	// EditFormula lets the user write a formula: a new one, or the one there.
+	EditFormula func(p Placed)
 	// NoMarkdown leaves typed Markdown as it is.
 	NoMarkdown bool
 }
@@ -38,10 +40,11 @@ func Extensions(o Options) []richeditor.Extension {
 		codeKeys(),
 		highlighting(),
 		finding(),
+		formulas(),
 	)
 	kit = append(kit, looks()...)
 	if !o.NoMarkdown {
-		kit = append(kit, markdown(o.LinkNote))
+		kit = append(kit, markdown(o))
 	}
 	return kit
 }
@@ -80,6 +83,19 @@ func keys(o Options) richeditor.Extension {
 				}
 				return true
 			}
+		}
+		if o.EditFormula != nil {
+			edit := func(only bool) command {
+				return func(s *state, dispatch func(*transaction)) bool {
+					if p := FormulaAt(s); !CanFormula(s) || only && !p.Exists {
+						return false
+					} else if dispatch != nil {
+						o.EditFormula(p)
+					}
+					return true
+				}
+			}
+			out["Mod-Shift-m"], out["Enter"] = edit(false), edit(true)
 		}
 		return out
 	}}

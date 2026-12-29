@@ -139,7 +139,7 @@ func ofStyle(mark string) (Family, string, bool) {
 func Later(doc *richeditor.Node) bool {
 	later := false
 	doc.Descendants(func(n *richeditor.Node, _ int, _ *richeditor.Node, _ int) bool {
-		later = later || slices.ContainsFunc(n.Marks, func(m *richeditor.Mark) bool { _, _, ok := ofStyle(m.Type.Name); return ok })
+		later = later || slices.Contains(own, n.Type.Name) || slices.ContainsFunc(n.Marks, func(m *richeditor.Mark) bool { _, _, ok := ofStyle(m.Type.Name); return ok })
 		return !later
 	})
 	return later
@@ -195,40 +195,65 @@ func Unwrap(text string) (out []Piece) {
 	}
 }
 
-// MapText is doc with other text in place of each piece of it.
-func MapText(doc *richeditor.Node, change func(*richeditor.Node) []*richeditor.Node) *richeditor.Node {
+// mapNodes is doc with others in place of the nodes that change answers for.
+func mapNodes(doc *richeditor.Node, change func(*richeditor.Node) ([]*richeditor.Node, bool)) *richeditor.Node {
 	var kids []*richeditor.Node
 	for _, c := range doc.Content.Content {
-		if c.IsText() {
-			kids = append(kids, change(c)...)
+		if others, ok := change(c); ok {
+			kids = append(kids, others...)
 		} else {
-			kids = append(kids, MapText(c, change))
+			kids = append(kids, mapNodes(c, change))
 		}
 	}
 	return doc.Copy(richeditor.FragmentFrom(kids...))
 }
 
-// WrapLooks writes the looks of a document's text into the text, for an HTML writer.
+// WrapLooks writes the looks of a document's text, and the nodes only Selenote has, into the text, for an HTML writer.
 func WrapLooks(doc *richeditor.Node) *richeditor.Node {
-	return MapText(doc, func(n *richeditor.Node) []*richeditor.Node {
+	schema := doc.Type.Schema
+	return mapNodes(doc, func(n *richeditor.Node) ([]*richeditor.Node, bool) {
+		if !n.IsText() && !slices.Contains(own, n.Type.Name) {
+			return nil, false
+		}
 		var looks []string
 		for _, m := range n.Marks {
 			if _, _, ok := ofStyle(m.Type.Name); ok {
 				looks = append(looks, m.Type.Name)
 			}
 		}
+		if !n.IsText() {
+			attrs := map[string]string{}
+			for name := range n.Attrs {
+				attrs[name] = n.AttrStr(name)
+			}
+			text := schema.Text(WrapNode(n.Type.Name, attrs, looks...), n.Marks...)
+			if n.IsBlock() {
+				text = schema.Nodes["paragraph"].Create(nil, richeditor.FragmentFrom(text), nil)
+			}
+			return []*richeditor.Node{text}, true
+		}
 		text := Wrap(n.Text, looks)
 		if text == "" {
-			return nil
+			return nil, true
 		}
-		return []*richeditor.Node{doc.Type.Schema.Text(text, n.Marks...)}
+		return []*richeditor.Node{schema.Text(text, n.Marks...)}, true
 	})
 }
 
-// UnwrapLooks makes marks of the looks that an HTML reader left in the text.
+// UnwrapLooks makes marks and nodes of what WrapLooks and WrapNode wrote and an HTML reader left in the text.
 func UnwrapLooks(doc *richeditor.Node) *richeditor.Node {
 	schema := doc.Type.Schema
-	return MapText(doc, func(n *richeditor.Node) (out []*richeditor.Node) {
+	return mapNodes(doc, func(n *richeditor.Node) (out []*richeditor.Node, ok bool) {
+		if n.Type.Name == "paragraph" && n.ChildCount() == 1 && n.Child(0).IsText() {
+			if pieces := Unwrap(n.Child(0).Text); len(pieces) == 1 {
+				if kind, attrs, ok := pieces[0].Node(); ok && schema.Nodes[kind].IsBlock() {
+					return []*richeditor.Node{schema.Nodes[kind].Create(attrsOf(attrs), nil, nil)}, true
+				}
+			}
+		}
+		if !n.IsText() {
+			return nil, false
+		}
 		for _, p := range Unwrap(n.Text) {
 			marks := n.Marks
 			for _, name := range p.Looks {
@@ -236,10 +261,25 @@ func UnwrapLooks(doc *richeditor.Node) *richeditor.Node {
 					marks = t.Create(nil).AddToSet(marks)
 				}
 			}
+			if kind, attrs, ok := p.Node(); ok {
+				if kind == FormulaBlock { // amid text
+					kind = Formula
+				}
+				out = append(out, schema.Nodes[kind].Create(attrsOf(attrs), nil, marks))
+				continue
+			}
 			out = append(out, schema.Text(p.Text, marks...))
 		}
-		return out
+		return out, true
 	})
+}
+
+func attrsOf(attrs map[string]string) richeditor.Attrs {
+	out := richeditor.Attrs{}
+	for k, v := range attrs {
+		out[k] = v
+	}
+	return out
 }
 
 // NearestInk is the name of the color closest to an RGB color, "" for one that is about black or white: such text is only the text of a light or dark page.

@@ -58,6 +58,7 @@ const (
 	panelHistory
 	panelImport
 	panelLink
+	panelFormula
 	panelExport
 	panelRecovery
 	panelSettings
@@ -120,6 +121,7 @@ type state struct {
 	peek                      *core.Signal[bool]        // whether the sidebar is open over the list
 	naming                    naming                    // what the notebook dialog is about
 	linking                   linking                   // what the link dialog is about
+	writing                   writing                   // what the formula dialog is about
 	tagging                   []string                  // the notes the tag dialog is about
 	inMenu                    *core.Signal[bool]        // a menu of notes is open, and Escape closes that alone
 	toolRoom                  *core.Signal[core.Points] // the width the toolbar has

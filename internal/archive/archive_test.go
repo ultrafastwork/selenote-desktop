@@ -50,7 +50,8 @@ func content(t *testing.T, r *zip.Reader, name string) string {
 
 const rich = `{"type":"doc","content":[
 {"type":"heading","attrs":{"level":2,"textAlign":"center"},"content":[{"type":"text","text":"Plan <b>"}]},
-{"type":"paragraph","content":[{"type":"text","marks":[{"type":"bold"}],"text":"one"},{"type":"text","text":" "},{"type":"text","marks":[{"type":"italic"}],"text":"two"},{"type":"text","marks":[{"type":"size-large"},{"type":"italic"},{"type":"color-red"}],"text":"three"}]},
+{"type":"paragraph","content":[{"type":"text","marks":[{"type":"bold"}],"text":"one"},{"type":"text","text":" "},{"type":"text","marks":[{"type":"italic"}],"text":"two"},{"type":"text","marks":[{"type":"size-large"},{"type":"italic"},{"type":"color-red"}],"text":"three"},{"type":"formula","attrs":{"tex":"x^2"}}]},
+{"type":"formulaBlock","attrs":{"tex":"a < b"}},
 {"type":"paragraph"},
 {"type":"codeBlock","attrs":{"language":"go"},"content":[{"type":"text","text":"a := 1\nb := 2"}]},
 {"type":"taskList","content":[{"type":"taskItem","attrs":{"checked":true},"content":[{"type":"paragraph","content":[{"type":"text","text":"done"}]}]}]},
@@ -109,7 +110,7 @@ func TestExportAndBack(t *testing.T) {
 		}
 	}
 	page := content(t, r, "Work-Life/Clients/Bill- -May-.html")
-	for _, want := range []string{"<h1>Bill: &lt;May&gt;</h1>", `text-align: center`, "Plan &lt;b&gt;", "<strong>one</strong> <em>two</em><em><span class=\"size-large color-red\">three</span></em>", `class="language-go"`, "a := 1\nb := 2", `data-checked="true"`,
+	for _, want := range []string{"<h1>Bill: &lt;May&gt;</h1>", `text-align: center`, "Plan &lt;b&gt;", "<strong>one</strong> <em>two</em><em><span class=\"size-large color-red\">three</span></em><math", "<msup>", `title="x^2"`, `display="block"`, `title="a &lt; b"`, `class="language-go"`, "a := 1\nb := 2", `data-checked="true"`,
 		`src="./../../attachments/beach%20photo.png"`, `href="./../../attachments/bill%20%231.pdf"`, "[Missing attachment: gone.zip]", `<a href="https://example.com/track.png">far</a>`, "Work/Life / Clients, attachments", "Tags: tax"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page lacks %s:\n%s", want, page)

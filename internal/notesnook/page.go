@@ -157,6 +157,10 @@ func (p *page) body(root *html.Node, title string) (*richeditor.Node, error) {
 			}
 		case "math":
 			formula(n)
+		case "div", "section":
+			if hasClass(n, "math-block") { // one that could not be drawn has only its text
+				formula(n)
+			}
 		case "img", "audio", "video", "iframe":
 			p.media(n, attr(n, "src"), attr(n, "alt"))
 		case "a":
@@ -445,9 +449,9 @@ func spaceOut(n *html.Node) {
 	}
 }
 
-// formula puts a formula's source where the export drew it.
+// formula puts a formula where the export drew it. The export has its source beside the drawing, or alone when it could not be drawn.
 func formula(n *html.Node) {
-	source := ""
+	source, kind := "", notedoc.Formula
 	for a := range n.Descendants() {
 		if a.Data == "annotation" && attr(a, "encoding") == "application/x-tex" {
 			source = strings.TrimSpace(text(a))
@@ -455,16 +459,32 @@ func formula(n *html.Node) {
 	}
 	drawn := n
 	for a := n.Parent; a != nil; a = a.Parent {
-		if hasClass(a, "katex") {
+		if hasClass(a, "katex") || hasClass(a, "math-node") {
 			drawn = a // the outermost
 		}
+	}
+	if source == "" && hasClass(drawn, "math-node") && find(drawn, "math") == nil {
+		for _, p := range notedoc.Unwrap(text(drawn)) {
+			source += p.Text
+		}
+		source = strings.TrimSpace(source)
 	}
 	if source == "" || drawn.Parent == nil {
 		return
 	}
-	code := &html.Node{Type: html.ElementNode, Data: "code"}
-	code.AppendChild(&html.Node{Type: html.TextNode, Data: source})
-	replace(drawn, code)
+	if hasClass(drawn, "math-block") {
+		kind = notedoc.FormulaBlock
+	}
+	put := &html.Node{Type: html.TextNode, Data: notedoc.WrapNode(kind, map[string]string{"tex": source})}
+	if kind == notedoc.FormulaBlock {
+		p := &html.Node{Type: html.ElementNode, Data: "p"}
+		p.AppendChild(put)
+		put = p
+	}
+	replace(drawn, put)
+	if put.Type == html.ElementNode {
+		lift(put)
+	}
 }
 
 func all(n *html.Node) func(func(*html.Node) bool) {

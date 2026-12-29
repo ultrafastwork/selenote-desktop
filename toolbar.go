@@ -180,6 +180,15 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 	insert := menu("insert-menu", "Insert", lucide.Plus,
 		ui.MenuItem{Text: "Attachment…", Icon: lucide.Paperclip, TestID: "attach", Disabled: s.attaching.Get, OnSelect: s.chooseFiles},
 		ui.MenuSeparator{},
+		item(tool{label: "Formula…", shortcut: keyFormula, id: "cmd-formula", icon: lucide.Sigma, run: func(st *richeditor.State, dispatch func(*richeditor.Transaction)) bool {
+			if !notedoc.CanFormula(st) {
+				return false
+			}
+			if dispatch != nil {
+				s.editFormula(session, notedoc.FormulaAt(st))
+			}
+			return true
+		}}),
 		item(tool{label: "Table", id: "cmd-table", icon: lucide.Table, run: notedoc.InsertTable}),
 		item(tool{label: "Divider", id: "cmd-divider", icon: lucide.Minus, run: notedoc.InsertDivider}),
 		item(tool{label: "Collapsible section", id: "cmd-details", icon: lucide.ListCollapse, run: notedoc.InsertDetails}),

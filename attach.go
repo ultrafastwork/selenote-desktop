@@ -178,7 +178,7 @@ func fileName(name string) string {
 }
 
 func (s *state) nodeViews() map[string]richeditor.NodeView {
-	return map[string]richeditor.NodeView{"image": s.imageNode, "inlineImage": s.imageNode, "codeBlock": s.codeNode}
+	return map[string]richeditor.NodeView{"image": s.imageNode, "inlineImage": s.imageNode, "codeBlock": s.codeNode, notedoc.Formula: s.formulaNode, notedoc.FormulaBlock: s.formulaNode}
 }
 
 // imageNode draws an attachment, which the document keeps as an image whose source names it.

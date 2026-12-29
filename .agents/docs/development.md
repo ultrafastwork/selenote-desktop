@@ -62,6 +62,16 @@ Text colors, fonts and sizes (`style.go` in `internal/notedoc`):
 - NSGo's HTML writer and reader know none of this. `Wrap` puts the names into the text for the way through, for the export and the import.
 - The import takes the nearest color and size. Black and white become no color: they were only the text of a light or dark page.
 
+Formulas (`formula.go`, also in `internal/notedoc`):
+
+- The node types `formula` (in the text) and `formulaBlock` (a line of its own) keep TeX in `tex`. As plain text they are `$tex$` and `$$tex$$`, which is what search finds.
+- `github.com/nsgo-dev/nsgo-rich/formula`, by NSGo's makers, draws them in the app itself with a font it brings. It loads nothing from the web. It has no tagged versions, so `go.mod` names a commit. It is under the Apache License; `nsgo build` puts its notices into the app.
+- The editor does not see the baseline of a canvas in a node view. So a formula in the text is drawn as an attachment of a `core.Text` of its own.
+- A press in a node view with an `OnPress` does not select the node first. Use the node's position, not the selection.
+- Typing `$x^2$` makes a formula, `$$x^2$$` alone in a paragraph one on its own line, and `$$` with Enter opens the dialog. Prices and shell variables such as `$5-$10` stay text.
+- Unlike Notesnook, a dialog writes the formula, with a preview and the name of what was not understood.
+- `WrapNode` takes them through HTML as `Wrap` does for looks. An exported page has them as MathML, which browsers draw. The import reads the TeX that Notesnook's HTML export keeps beside its drawing. In a Markdown export they stay text.
+
 Finding (`find.go`, and `find.go` in `internal/notedoc`):
 
 - NSGo's `Search` finds and marks. What is found is drawn, not in the document. It opens a folded section by itself.
@@ -100,10 +110,10 @@ The archive and read-only notes (`flags.go`; how they are stored: [sync.md](sync
 
 The default notebook gets the notes that are not started in a notebook, also those started in favorites, a tag or a color. It lives in the vault, not in the preferences, so all devices use the same one.
 
-Left out on purpose at first. The user now wants formulas and embeds: [features.md](features.md).
+Left out on purpose at first. The user now wants embeds: [features.md](features.md).
 
 - Highlight colors: one color, so an import keeps the highlight and not its color.
-- Formulas, embedded pages, callouts and mentions: each needs a document type of its own, and embeds load from the web.
+- Embedded pages, callouts and mentions: each needs a document type of its own, and embeds load from the web.
 - A bubble menu, a slash menu and dragging blocks: a second way to do what the toolbar and typing do.
 - Tables by typing `|a|b|`.
 

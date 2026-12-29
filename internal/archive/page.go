@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nsgo-dev/nsgo-rich/formula"
 	"github.com/nsgo-dev/nsgo/base/richeditor"
 	"golang.org/x/net/html"
 
@@ -27,6 +28,7 @@ img { max-width: 100%; height: auto }
 pre { overflow-x: auto; padding: .8rem 1rem; border-radius: 6px; background: rgba(128,128,128,.15) }
 code { font-family: Consolas, "Cascadia Mono", monospace; font-size: .92em }
 blockquote { margin-left: 0; padding-left: 1rem; border-left: 3px solid rgba(128,128,128,.5) }
+math[display="block"] { margin: 1rem 0; overflow-x: auto }
 table { border-collapse: collapse }
 td, th { border: 1px solid rgba(128,128,128,.5); padding: .3rem .6rem; vertical-align: top }
 td p, th p, li p { margin: 0 }
@@ -138,12 +140,13 @@ func render(schema *richeditor.Schema, n vault.Note, page string, file func(id, 
 		}
 		return b.String(), true, nil // it may be from a later version
 	}
-	root, err := html.Parse(strings.NewReader(richeditor.WriteHTML(notedoc.WrapLooks(doc))))
+	wrapped := notedoc.WrapLooks(doc) // with a text in place of what the writer does not know
+	root, err := html.Parse(strings.NewReader(richeditor.WriteHTML(wrapped)))
 	if err != nil {
 		return "", false, err
 	}
 	body := body(root)
-	dress(doc, body)
+	dress(wrapped, body)
 	for _, img := range slices.Collect(body.Descendants()) {
 		if id, ok := vault.LinkedNote(attr(img, "href")); ok && img.Data == "a" {
 			img.Attr = nil // a link to a note that is gone is only its text
@@ -188,7 +191,7 @@ func render(schema *richeditor.Schema, n vault.Note, page string, file func(id, 
 	return b.String(), notedoc.Later(doc), nil
 }
 
-// dress adds what the editor's writer leaves out: the looks of text, the languages of code blocks, and alignment.
+// dress adds what the editor's writer leaves out: formulas, the looks of text, the languages of code blocks, and alignment.
 func dress(doc *richeditor.Node, body *html.Node) {
 	var code, lines []*richeditor.Node
 	doc.Descendants(func(n *richeditor.Node, _ int, _ *richeditor.Node, _ int) bool {
@@ -205,6 +208,10 @@ func dress(doc *richeditor.Node, body *html.Node) {
 		if n.Type == html.TextNode {
 			for _, p := range notedoc.Unwrap(n.Data) {
 				piece := &html.Node{Type: html.TextNode, Data: p.Text}
+				if kind, attrs, ok := p.Node(); ok {
+					piece = drawn(kind, attrs)
+					p.Looks = slices.DeleteFunc(p.Looks, func(l string) bool { return l == kind })
+				}
 				if len(p.Looks) > 0 {
 					span := &html.Node{Type: html.ElementNode, Data: "span", Attr: []html.Attribute{{Key: "class", Val: strings.Join(p.Looks, " ")}}}
 					span.AppendChild(piece)
@@ -240,6 +247,35 @@ func dress(doc *richeditor.Node, body *html.Node) {
 			}
 		}
 	}
+}
+
+// drawn is a node of Selenote's own as HTML. Browsers draw formulas themselves, from MathML.
+func drawn(kind string, attrs map[string]string) *html.Node {
+	tex, block := attrs["tex"], kind == notedoc.FormulaBlock
+	if source, err := formula.MathML(tex, formula.TeX, block); err == nil {
+		if root, err := html.Parse(strings.NewReader(source)); err == nil {
+			for n := range root.Descendants() {
+				if n.Data != "math" || n.Type != html.ElementNode {
+					continue
+				}
+				clean := func(d *html.Node) { // a formula leads nowhere
+					d.Attr = slices.DeleteFunc(d.Attr, func(a html.Attribute) bool {
+						return a.Key == "href" || a.Key == "src" || strings.HasPrefix(a.Key, "data-")
+					})
+				}
+				clean(n)
+				for d := range n.Descendants() {
+					clean(d)
+				}
+				n.Attr = append(n.Attr, html.Attribute{Key: "title", Val: tex})
+				n.Parent.RemoveChild(n)
+				return n
+			}
+		}
+	}
+	code := &html.Node{Type: html.ElementNode, Data: "code"}
+	code.AppendChild(&html.Node{Type: html.TextNode, Data: tex})
+	return code
 }
 
 func anchor(href, label string) *html.Node {

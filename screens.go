@@ -216,6 +216,8 @@ func (s *state) panels(cx *core.Scope) core.Node {
 			return s.importPanel(cx)
 		case panelLink:
 			return s.linkPanel(cx)
+		case panelFormula:
+			return s.formulaPanel(cx)
 		case panelExport:
 			return s.exportPanel(cx)
 		case panelRecovery:

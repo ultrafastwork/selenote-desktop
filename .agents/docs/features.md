@@ -8,7 +8,6 @@ Only learn from Notesnook's behavior. Its code, texts and assets are never copie
 
 The user asked for these on 2026-12-29. The group before them is built. [development.md](development.md) says why they were left out: solve those problems, do not ignore them.
 
-7. Formulas.
 8. Web embeds. The user chose the design on 2026-12-29: a card with the title and address that opens in the browser. Selenote itself never contacts the site.
 
 Older versions of Selenote do not know a new document type or attribute. What they do with one is in [development.md](development.md).

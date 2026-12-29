@@ -45,6 +45,16 @@ const stylesDoc = `{"type":"doc","content":[
 {"type":"paragraph","content":[{"type":"text","marks":[{"type":"font-serif"}],"text":"The Code Book"},{"type":"text","text":" in a serif font, "},{"type":"text","marks":[{"type":"font-mono"}],"text":"monospace"},{"type":"text","text":" and "},{"type":"text","marks":[{"type":"link","attrs":{"href":"https://example.com"}},{"type":"color-purple"}],"text":"a purple link"},{"type":"text","text":"."}]},
 {"type":"blockquote","content":[{"type":"paragraph","content":[{"type":"text","text":"Quoted, "},{"type":"text","marks":[{"type":"color-orange"}],"text":"with a warning"}]}]}]}`
 
+// mathDoc has formulas in and between text, one too wide for the page and one with a mistake.
+const mathDoc = `{"type":"doc","content":[
+{"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"How far "},{"type":"formula","attrs":{"tex":"d = vt"}},{"type":"text","text":" takes us"}]},
+{"type":"paragraph","content":[{"type":"text","text":"The ferry needs "},{"type":"formula","attrs":{"tex":"t = \\frac{d}{v}"}},{"type":"text","text":" hours, so with "},{"type":"formula","attrs":{"tex":"v \\approx 20"}},{"type":"text","text":" we arrive before sunset. A line is this high without "},{"type":"formula","attrs":{"tex":"x_1^2"}},{"type":"text","text":" one, and "},{"type":"text","marks":[{"type":"color-red"}],"text":"red text has "},{"type":"formula","marks":[{"type":"color-red"}],"attrs":{"tex":"\\sqrt{2}"}},{"type":"text","text":"."}]},
+{"type":"formulaBlock","attrs":{"tex":"x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}"}},
+{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"In a list "},{"type":"formula","attrs":{"tex":"\\sum_{i=1}^{n} i"}}]},{"type":"formulaBlock","attrs":{"tex":"\\int_0^1 x^2\\,dx = \\frac{1}{3}"}}]}]},
+{"type":"formulaBlock","attrs":{"tex":"\\begin{pmatrix} a_{1} & a_{2} & a_{3} & a_{4} & a_{5} & a_{6} & a_{7} & a_{8} & a_{9} & a_{10} & a_{11} & a_{12} & a_{13} & a_{14} & a_{15} & a_{16} & a_{17} & a_{18} & a_{19} & a_{20} & a_{21} & a_{22} & a_{23} & a_{24} & a_{25} \\end{pmatrix}"}},
+{"type":"formulaBlock","attrs":{"tex":"y = \\nonesuch{x} + 1"}},
+{"type":"paragraph","content":[{"type":"text","text":"The end."}]}]}`
+
 // These draw the main screens in a headless browser, with sample notes: nsgo test -target web -run TestLook .
 func TestLookDark(t *testing.T)       { drawLook(t, "dark", core.AppearanceDark, 1240, nil) }
 func TestLookDarkNotes(t *testing.T)  { drawLook(t, "dark", core.AppearanceDark, 1240, drawNotes) }
@@ -113,6 +123,7 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 	router, budget := note("Router settings", "Channel 36, WPA3, guest network off.", 5, "home"), note("Budget 2025", "What was planned and what it came to.", 300, "home")
 	books := note("Books to read", "The Code Book. A Philosophy of Software Design.", 4)
 	books.Doc = stylesDoc
+	recipe.Doc = mathDoc
 	router.ReadOnly, budget.Archived, budget.ReadOnly = true, true, true
 	notes := []vault.Note{plan, recipe, old, meeting, router, budget,
 		books,
@@ -261,6 +272,16 @@ func drawNotes(app *nsgotest.App, s *state, name string, _ time.Time, _, _ vault
 			app.Advance(time.Second)
 		}
 	}
+	app.Post(func() { s.openNote(s.vault.Notes("galangal")[0].ID, false) })
+	app.WaitFor("id:formula >> nth=0", patience)
+	app.Advance(2 * time.Second)
+	app.Screenshot(name + "/formulas")
+	app.Press("id:formula >> nth=1")
+	app.WaitFor("id:formula-tex", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/formula")
+	app.Post(func() { s.openPanel(panelNone) })
+	app.WaitForGone("id:formula-tex", patience)
 	app.Press("text:Backups")
 	app.WaitFor("id:copy-code", patience)
 	app.Advance(time.Second)

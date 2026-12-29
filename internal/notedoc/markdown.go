@@ -19,7 +19,8 @@ const hidden = '\uFFFC'
 // markdown turns Markdown into what it means as it is typed.
 //
 // The typed text goes in first and the change is an undo step of its own, so undo brings back exactly what was typed. Backspace right after a change does the same.
-func markdown(linkNote func(Linked)) richeditor.Extension {
+func markdown(o Options) richeditor.Extension {
+	linkNote := o.LinkNote
 	// Before the others: Backspace must bring back the text before it deletes anything.
 	return richeditor.Extension{Name: markdownKey, Priority: 1000, Plugins: func(*richeditor.Schema) []*richeditor.Plugin {
 		return []*richeditor.Plugin{{Key: markdownKey,
@@ -69,7 +70,13 @@ func markdown(linkNote func(Linked)) richeditor.Extension {
 					if !ok || !sel.Empty() || sel.FromPos().Parent().Type.Name != "paragraph" || sel.FromPos().ParentOffset != sel.FromPos().Parent().Content.Size {
 						return false
 					}
-					change := enterRule(visible(sel.FromPos()))
+					line := visible(sel.FromPos())
+					if line == "$$" && o.EditFormula != nil {
+						at := sel.FromPos()
+						o.EditFormula(Placed{From: at.Start(at.Depth), To: at.Pos, Block: true, text: line})
+						return true
+					}
+					change := enterRule(line)
 					return change != nil && convert(v, change)
 				}
 				return false
@@ -302,6 +309,9 @@ func inlineRule(before string) command {
 	last, _ := utf8.DecodeLastRuneInString(before)
 	if last == ')' {
 		return linkRule(before)
+	}
+	if last == '$' {
+		return formulaRule(before)
 	}
 	if !strings.ContainsRune("*_~=`", last) {
 		return nil
