@@ -210,6 +210,8 @@ func (s *state) panels(cx *core.Scope) core.Node {
 			return s.notebookPanel(cx)
 		case panelTag:
 			return s.tagPanel(cx)
+		case panelTagName:
+			return s.tagNamePanel(cx)
 		case panelHistory:
 			return s.historyPanel(cx)
 		case panelImport:

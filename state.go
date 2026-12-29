@@ -65,6 +65,7 @@ const (
 	panelSettings
 	panelRestore
 	panelQuick
+	panelTagName
 )
 
 // draft is the note in the editor.
@@ -125,6 +126,8 @@ type state struct {
 	writing                   writing                   // what the formula dialog is about
 	carding                   carding                   // what the dialog for a web card is about
 	tagging                   []string                  // the notes the tag dialog is about
+	renaming                  string                    // the tag the dialog for its name is about
+	retagging                 *core.Signal[tagChange]   // what a dialog asks about a tag
 	inMenu                    *core.Signal[bool]        // a menu of notes is open, and Escape closes that alone
 	toolRoom                  *core.Signal[core.Points] // the width the toolbar has
 	removing                  *core.Signal[string]      // the notebook a dialog asks about deleting
@@ -180,6 +183,7 @@ func start(app *core.Scope, path string) *state {
 		findField:      new(core.Ref),
 		notebooks:      core.NewSignalFunc(app, []vault.Notebook(nil), slices.Equal[[]vault.Notebook]),
 		removing:       core.NewSignal(app, ""),
+		retagging:      core.NewSignal(app, tagChange{}),
 		tab:            core.NewSignal(app, tabHome),
 		folded:         core.NewSignalFunc(app, map[string]bool{}, nil),
 		notebookFilter: core.NewSignal(app, ""),
@@ -377,6 +381,8 @@ func (s *state) lock() {
 	s.naming = naming{}
 	s.linking = linking{}
 	s.tagging = nil
+	s.renaming = ""
+	s.retagging.Set(tagChange{})
 	s.query.Set("")
 	s.backTo = panelNone
 	s.shorten.Set(shorten{})

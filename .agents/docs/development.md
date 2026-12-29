@@ -129,6 +129,12 @@ Left out on purpose at first. What is still wanted: [features.md](features.md).
 - Under 1040 points of window width it is a strip of icons, and opens over the list. In a wider window the user chooses.
 - The sort order and that choice are in NSGo's storage, which is not encrypted. Shortcuts name notebooks and tags, so they are in the vault. The filters are cleared by a lock.
 
+Renaming and deleting a tag (`tags.go`, `internal/vault/tags.go`):
+
+- A tag is only a word in its notes, so both change every note that has it, also those in the archive and the trash, in one transaction. No text changes, so no note moves in the list or gets a version.
+- Renaming to a tag that exists asks first, as the two cannot be told apart afterwards. A tag that only notes in the trash have counts too.
+- A note edited on another device meanwhile becomes a conflict copy, as with any change of a tag.
+
 ## Selecting several notes
 
 - A press in a `ui.List` does not take the keyboard from where it was. `notes.go` does, or Delete with notes selected would change the open note's text. This happened in 0.2.0.
@@ -191,7 +197,7 @@ $env:SELENOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 - A pasted picture is kept as a PNG of up to 48 MB, NSGo's limit for the clipboard. A photo copied as a picture can be larger than its JPEG file.
 - Text pasted from a web page can lose a space that stands alone between two formatted words, because of NSGo's HTML reader. Copying inside Selenote loses nothing.
 - Which notebooks and sections are folded is forgotten when the app closes.
-- A tag cannot be made, renamed or deleted in the sidebar, only in its notes.
+- A tag cannot be made in the sidebar, only in a note.
 - Interface text is English only and not yet in NSGo's catalogs.
 - The setup has no Windows code signature, so Windows warns at the first install. Updates carry a signature of our own: [releases.md](releases.md).
 - Only Windows has been tested.

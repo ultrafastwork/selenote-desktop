@@ -208,6 +208,9 @@ func (s *state) home() core.Node {
 		for _, p := range s.shortcuts() {
 			it := ui.SidebarItem{ID: p.section, Text: p.name, Icon: p.icon, IconTint: tint(s.in(p.section)), Trailing: s.number(p.of), TestID: "shortcut",
 				Menu: []core.Node{ui.MenuItem{Text: "Remove from shortcuts", Icon: lucide.PinOff, TestID: "unpin", OnSelect: func() { s.pin(p.section, false) }}}}
+			if tag, ok := strings.CutPrefix(p.section, tagPrefix); ok {
+				it.Menu = s.tagMenu(tag, func() bool { return true })
+			}
 			pinned.Items = append(pinned.Items, it)
 		}
 		if len(pinned.Items) == 0 {
@@ -364,7 +367,7 @@ func (s *state) tagList() core.Node {
 		var out ui.SidebarSection
 		for _, t := range tagsBy(s.counts.Get().tags, s.tagFilter.Get(), s.sortOf(tabTags)) {
 			it := s.place(tagPrefix+t.name, lucide.Hash, func(c counts) int { return c.tagged(t.name) })
-			it.Menu = []core.Node{s.pinItem(it.ID, func() bool { return slices.Contains(s.pinnedTags.Get(), t.name) })}
+			it.Menu = s.tagMenu(t.name, func() bool { return slices.Contains(s.pinnedTags.Get(), t.name) })
 			out.Items = append(out.Items, it)
 		}
 		if len(out.Items) == 0 {

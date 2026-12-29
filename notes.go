@@ -50,6 +50,7 @@ func (s *state) notesScreen(cx *core.Scope) core.Node {
 		s.panels(cx),
 		s.eraseDialog(),
 		s.removeDialog(),
+		s.retagDialog(),
 		s.shortenDialog(),
 	}}
 }
