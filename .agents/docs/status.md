@@ -12,11 +12,12 @@ Updated 2026-12-29. Covers this repository and `../selenote-server`. Keep it cur
 
 ## Next
 
-The user decides the order. All three wait for the user.
+The user decides the order. The first three wait for the user.
 
 1. Try a real Notesnook export. The user has to make it: see [development.md](development.md).
 2. Deploy the server, once the user names a machine and a domain: `../selenote-server/.agents/docs/deployment.md`. It builds for Linux.
-3. Try the update from 0.1.0 to 0.1.1 with the user, who does the steps in the installed app. Then the first group of [features.md](features.md), which lists what Notesnook has and Selenote has not.
+3. Try the update from 0.1.0 to 0.1.1 with the user, who does the steps in the installed app.
+4. Build the first group of [features.md](features.md), then the second. The user chose both. This waits for nothing.
 
 ## Later
 

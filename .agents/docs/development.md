@@ -56,7 +56,7 @@ Finding (`find.go`, and `find.go` in `internal/notedoc`):
 - `Replace all` is one undo step, and keeps the note as it was in the version history.
 - The bar stays open from note to note. A lock forgets what was looked for.
 
-Left out on purpose:
+Left out on purpose at first. The user now wants text colors, fonts, sizes, formulas and embeds: [features.md](features.md).
 
 - Text colors, fonts and sizes: they fight with light and dark, and headings and highlight cover most of it.
 - Highlight colors: one color, so an import keeps the highlight and not its color.
