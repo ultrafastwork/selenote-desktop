@@ -20,8 +20,6 @@ These need the user:
 
 - A press on a web card opens the real browser: an agent's desktop tools may not press web links.
 - Formulas in a line at 150% display scaling.
-- A press on a web card opens the real browser: an agent's desktop tools may not press web links.
-- Formulas in a line at 150% display scaling.
 - "Copy image" in a real browser. Pictures were pasted from a clipboard filled by a script, and from the system's snipping tool.
 - Files dropped from Explorer. Pasted files work.
 - The right-click menu of the tray icon. Starting with Windows is registered as it should be, but nobody has signed in again to see it.

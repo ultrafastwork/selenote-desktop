@@ -19,7 +19,7 @@ The user decides the order. The first two wait for the user.
 
 1. Try a real Notesnook export. The user wants to do it later and has to make it: see [development.md](development.md).
 2. Deploy the server, once the user names a machine and a domain: `../selenote-server/.agents/docs/deployment.md`. It builds for Linux.
-3. The user wants the installed app updated only this way: do not run a setup over it.
+3. Publish the next version when the user says yes. The installed app is updated only by its own updater: do not run a setup over it.
 
 ## Later
 
