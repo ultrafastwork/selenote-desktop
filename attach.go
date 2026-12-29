@@ -29,7 +29,7 @@ var decodeImage = core.DecodeImage
 
 // toNote gives the keyboard to the open note, once what had it is gone.
 func (s *state) toNote() {
-	if d := s.draft; d != nil && d.session != nil {
+	if d := s.draft; d != nil && d.session != nil && s.panel.GetUntracked() == panelNone {
 		s.app.Post(d.session.Focus)
 	}
 }
@@ -149,14 +149,18 @@ func (s *state) saveCopy(id, name string) {
 			if s.vault != v {
 				return
 			}
+			tell := s.notice.Set
+			if s.panel.GetUntracked() != panelNone { // it would cover the notice
+				tell = s.problem.Set
+			}
 			if err != nil {
-				s.notice.Set(explain(err))
+				tell(explain(err))
 				return
 			}
 			s.window.SaveFile(core.SaveOptions{Name: fileName(name), Data: data}, func(_ bool, _ string, err error) {
 				s.toNote()
 				if err != nil {
-					s.notice.Set("The copy was not saved: " + err.Error())
+					tell("The copy was not saved: " + err.Error())
 				}
 			})
 		})

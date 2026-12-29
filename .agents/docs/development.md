@@ -144,6 +144,14 @@ The user's own colors (`colors.go`, `internal/vault/colors.go`; how they are sto
 
 `question` in `screens.go` asks before something is deleted or combined. Its words are found as it opens: read from signals, they would change while it closes.
 
+## The list of attachments
+
+`attached.go` shows what `vault.Attachments` finds in the notes: nothing about it is stored.
+
+- An attachment has no name of its own. The last changed note that has it gives the name.
+- It counts notes in the archive and the trash, as they keep their attachments too. What only an earlier version has is left out, so the vault can be larger than the total.
+- While a dialog is open, `saveCopy` reports a problem in it, as the notice would be behind it.
+
 ## Selecting several notes
 
 - A press in a `ui.List` does not take the keyboard from where it was. `notes.go` does, or Delete with notes selected would change the open note's text. This happened in 0.2.0.
@@ -152,7 +160,7 @@ The user's own colors (`colors.go`, `internal/vault/colors.go`; how they are sto
 - `markAll` saves the notes one by one and stops at the first that fails. It only changes marks, never text, so the notes keep their place and get no version.
 - A copy of a note shares its attachments, which stay as long as any note or version names them.
 - A menu keeps the notes it was opened for (`held`).
-- `tools/check.ps1` draws the pictures in six parts, as fewer took over a minute.
+- `tools/check.ps1` draws the pictures in eight parts and runs the app's tests in two, as fewer took over a minute.
 
 ## Settings
 

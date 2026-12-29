@@ -72,7 +72,30 @@ func (s fileStmt) Query(args []driver.Value) (driver.Rows, error) {
 			return &oneRow{value: blob}, nil
 		}
 	}
+	if strings.HasPrefix(s.query, "SELECT id, length(blob)") {
+		out := &fileSizes{}
+		for id, blob := range previewFiles {
+			out.left = append(out.left, [2]driver.Value{id, int64(len(blob))})
+		}
+		return out, nil
+	}
 	return noDB{}, nil
+}
+
+type fileSizes struct {
+	noDB
+	left [][2]driver.Value
+}
+
+func (*fileSizes) Columns() []string { return []string{"id", "size"} }
+
+func (r *fileSizes) Next(dest []driver.Value) error {
+	if len(r.left) == 0 {
+		return io.EOF
+	}
+	copy(dest, r.left[0][:])
+	r.left = r.left[1:]
+	return nil
 }
 
 type oneRow struct {

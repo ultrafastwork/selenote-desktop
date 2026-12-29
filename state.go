@@ -67,6 +67,7 @@ const (
 	panelQuick
 	panelTagName
 	panelColor
+	panelAttached
 )
 
 // draft is the note in the editor.
@@ -260,6 +261,7 @@ func (s *state) menu() []desktop.MenuItem {
 		{Label: "File", Items: []desktop.MenuItem{
 			{Label: "New Note", Shortcut: keyNew, Disabled: locked, OnSelect: s.newNote},
 			{Label: "Quick Search…", Shortcut: keyQuick, Disabled: locked, OnSelect: s.openQuick},
+			{Label: "Attachments…", Disabled: locked, OnSelect: s.openAttached},
 			{Label: "Import Notes…", Disabled: locked, OnSelect: s.openImport},
 			{Label: "Export Notes…", Disabled: locked, OnSelect: s.openExport},
 			{Separator: true},

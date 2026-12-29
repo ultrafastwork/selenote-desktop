@@ -87,6 +87,7 @@ func (s *state) quickActions() []quick {
 	default:
 		add("Sync now", lucide.RefreshCw, keySync, "refresh,server", s.sync)
 	}
+	add("Attachments", lucide.Paperclip, "", "files,pictures,images,size", s.openAttached)
 	add("Import notes", lucide.Download, "", "notesnook,file", s.openImport)
 	add("Export notes", lucide.Upload, "", "save,file", s.openExport)
 	add("Backups", lucide.DatabaseBackup, "", "copy,restore,safe", s.openBackups)

@@ -507,4 +507,35 @@ func drawSidebar(app *nsgotest.App, s *state, name string, _ time.Time, plan, re
 	app.WaitFor("id:new-color", patience)
 	app.Advance(time.Second)
 	app.Screenshot(name + "/own-colors")
+	for range 2 { // the submenu, then the menu
+		app.Key("Escape")
+		app.Advance(time.Second)
+	}
+	app.Post(func() {
+		image := func(src, name string) string {
+			return `{"type":"image","attrs":{"src":"` + src + `","alt":"` + name + `"}}`
+		}
+		scan, err := s.vault.AddFile(make([]byte, 3_400_000))
+		if err != nil {
+			panic(err)
+		}
+		for title, content := range map[string]string{
+			"Budget 2025": image(vault.FilePrefix+scan, "A very long name of a scanned agreement with the landlord, signed by both sides.pdf"),
+			"Old draft":   image(vault.FilePrefix+scan, "agreement.pdf") + "," + image(vault.ImagePrefix+vault.NewID(), "whiteboard.jpg"),
+		} {
+			n := s.vault.Notes(title)[0]
+			n.Doc = `{"type":"doc","content":[` + content + `]}`
+			if _, err := s.vault.Save(n); err != nil {
+				panic(err)
+			}
+		}
+		s.openAttached()
+	})
+	app.WaitFor("id:attachment >> nth=0", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/attachment-list")
+	app.Press("id:attachment-notes")
+	app.WaitFor("id:attachment-in >> nth=0", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/attachment-notes")
 }

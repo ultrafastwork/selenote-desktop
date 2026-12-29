@@ -35,6 +35,7 @@ NSGo is young and its API changes between releases. Read the version in use rath
 | `list.go` | Which notes a section shows, in what order and groups |
 | `organize.go` | Notebooks and their header, and version history |
 | `attach.go` | Attachments in the editor |
+| `attached.go` | The list of all attachments |
 | `paste.go` | Pasted pictures, files, and text that comes with a picture |
 | `updates.go` | The settings page about new versions |
 | `backup.go` | When backups are made, which are removed, and the restore forms |
