@@ -597,6 +597,24 @@ func (v *Vault) Delete(id string) error {
 	return err
 }
 
+// Duplicate keeps a copy of a note and returns it. It has the same tags, color, notebooks and attachments, but is no favorite, has no pin and starts a history of its own.
+func (v *Vault) Duplicate(id string) (Note, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	e := v.notes[id]
+	if e == nil || e.note.Deleted || e.note.Kind != "" {
+		return Note{}, errors.New("vault: the note is gone")
+	}
+	n := e.note
+	n.ID, n.gen, n.Created = NewID(), 0, v.now().UTC()
+	n.Pinned, n.Starred = false, false
+	n.Tags, n.Notebooks = slices.Clone(n.Tags), slices.Clone(n.Notebooks)
+	if n.Title != "" {
+		n.Title += " (copy)"
+	}
+	return v.save(n, false)
+}
+
 func (v *Vault) conflictCopy(n Note) Note {
 	n.ID, n.gen, n.Updated = NewID(), 0, v.now().UTC()
 	n.Title = strings.TrimSpace(n.Title + " (conflict copy)")

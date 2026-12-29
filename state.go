@@ -631,6 +631,40 @@ func (s *state) restore(ids ...string) {
 	}
 }
 
+// duplicate copies notes. The copy of a single one opens in a tab beside it.
+func (s *state) duplicate(ids ...string) {
+	if s.vault == nil {
+		return
+	}
+	at := -1
+	if s.draft != nil {
+		at = slices.Index(ids, s.draft.note.ID)
+	}
+	if s.flush(); s.saveErr.GetUntracked() != "" {
+		return
+	}
+	ids = slices.Clone(ids)
+	if at >= 0 {
+		if ids[at] = s.draft.note.ID; !s.draft.kept {
+			return // still empty
+		}
+	}
+	var last vault.Note
+	for _, id := range slices.Backward(ids) { // the last changed is the first in the list, so the copies stand as their notes do
+		n, err := s.vault.Duplicate(id)
+		if err != nil {
+			s.saveErr.Set(explain(err))
+			break
+		}
+		last = n
+	}
+	s.refresh()
+	s.syncIn(syncDelay)
+	if len(ids) == 1 && last.ID != "" {
+		s.openNote(last.ID, true)
+	}
+}
+
 // deleteForever removes notes on every device.
 func (s *state) deleteForever(ids ...string) {
 	for _, id := range s.currentLast(ids) {

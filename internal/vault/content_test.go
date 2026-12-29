@@ -247,3 +247,41 @@ func TestNotebookDescription(t *testing.T) {
 		t.Errorf("the search finds %+v", found)
 	}
 }
+
+// TestDuplicate copies a note with an attachment, and neither can harm the other after it.
+func TestDuplicate(t *testing.T) {
+	t.Parallel()
+	v, _, _ := newVault(t)
+	file, err := v.AddFile([]byte("scan"))
+	must(t, err)
+	n := v.NewNote()
+	n.Title, n.Text, n.Doc, n.Tags, n.Color, n.Notebooks, n.Pinned, n.Starred = "Scan", "words", withFile(file), []string{"home"}, "blue", []string{NewID()}, true, true
+	n, err = v.Save(n)
+	must(t, err)
+	c, err := v.Duplicate(n.ID)
+	must(t, err)
+	if c.ID == n.ID || c.Title != "Scan (copy)" || c.Doc != n.Doc || c.Text != n.Text || c.Color != "blue" || c.Pinned || c.Starred || !slices.Equal(c.Tags, n.Tags) || !slices.Equal(c.Notebooks, n.Notebooks) {
+		t.Errorf("the copy is %+v", c)
+	}
+	if now, _ := v.Get(n.ID); !now.sameContent(n) || !now.Updated.Equal(n.Updated) {
+		t.Errorf("the note became %+v", now)
+	}
+	c.Text, c.Tags[0] = "other words", "work"
+	c, err = v.Save(c)
+	must(t, err)
+	if now, _ := v.Get(n.ID); now.Text != "words" || now.Tags[0] != "home" {
+		t.Errorf("a change of the copy changed the note: %+v", now)
+	}
+	must(t, v.Delete(n.ID))
+	v.now = func() time.Time { return time.Now().Add(2 * keepUnused) }
+	must(t, v.Tidy())
+	if data, err := v.File(file); err != nil || string(data) != "scan" {
+		t.Errorf("the copy lost its attachment with the note: %v", err)
+	}
+	if _, err := v.Duplicate(n.ID); err == nil {
+		t.Error("a deleted note was copied")
+	}
+	if len(v.Notes("")) != 1 {
+		t.Errorf("there are %d notes", len(v.Notes("")))
+	}
+}

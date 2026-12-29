@@ -74,6 +74,7 @@ Left out on purpose:
 - One selected note is the open one. Several leave the open note as it is.
 - Only selected notes that the list shows count. A search or another section takes the others out of the selection (`prune`), so nothing happens to a note out of sight.
 - `markAll` saves the notes one by one and stops at the first that fails. It only changes marks, never text, so the notes keep their place and get no version.
+- A copy of a note shares its attachments, which stay as long as any note or version names them.
 - A menu keeps the notes it was opened for (`held`).
 - `tools/check.ps1` draws the pictures in four parts, as one took over a minute.
 

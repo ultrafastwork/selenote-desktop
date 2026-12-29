@@ -10,6 +10,7 @@ nsgo build -target windows_x64 -installers=false -name 'Selenote Trial' -id io.g
 
 ## Not seen in a real window yet
 
+- What is new in 0.1.1, all tested headless: the find bar (Ctrl+F and Ctrl+H from the text, the title and the list, the focus after Escape), selecting notes with Ctrl, Shift and Ctrl+A, and their menu.
 - The sidebar by hand: dragging the window's edge past the width where it becomes a strip. `TestSidebar` and `TestSidebarStrip` pass in real windows.
 - The toolbar at the smallest window width, now 800, by hand. `TestToolbarOnOneLine` passes in real windows.
 - Win+Shift+S and "Copy image" in a real browser. Pictures were pasted from a clipboard filled by a script.

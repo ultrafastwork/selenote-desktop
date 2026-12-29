@@ -4,19 +4,15 @@ Compared on 2026-12-29 from Notesnook's public source and this repository's code
 
 Only learn from Notesnook's behavior. Its code, texts and assets are never copied: see the rules in `AGENTS.md`.
 
-## First: everyday use
+## First
 
-Recommended to the user, who has not chosen yet. None needs a server.
+Recommended to the user, who has not chosen yet.
 
-3. Duplicating a note.
-
-## Then
-
-4. Links between notes, and which notes link here.
-5. Archive, and read-only notes. Archived notes of an import get the tag `archived` today.
-6. Moving a notebook into another one, and a default notebook.
-7. Table of contents of a note.
-8. Command palette: a quick search for notes and actions.
+1. Links between notes, and which notes link here.
+2. Archive, and read-only notes. Archived notes of an import get the tag `archived` today.
+3. Moving a notebook into another one, and a default notebook.
+4. Table of contents of a note.
+5. Command palette: a quick search for notes and actions.
 
 ## Later, no order
 

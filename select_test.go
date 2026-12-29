@@ -217,3 +217,39 @@ func TestMenuKeepsItsNotes(t *testing.T) {
 		}
 	}
 }
+
+func TestDuplicateNotes(t *testing.T) {
+	app, path := fruit(t)
+	app.Press(inList("Apples"))
+	app.WaitFor("id:editor", patience)
+	app.Type("id:title", "Green ") // not saved yet
+	title := app.Find("id:title").Text
+	app.Press("id:note-menu")
+	app.WaitFor("id:duplicate", patience)
+	app.Press("id:duplicate")
+	app.Advance(time.Second)
+	if got := app.Find("id:title").Text; got != title+" (copy)" || len(app.Query("id:tab")) != 2 {
+		t.Errorf("%q is open, in %d tabs", got, len(app.Query("id:tab")))
+	}
+	app.Press("id:rich-editor-content")
+	app.Type(textbox, "Changed. ")
+	app.Advance(time.Second)
+
+	app.Press(inList("Figs"))
+	app.PressWith(inList("Pears"), ctrl)
+	app.RightClick(inList("Pears"))
+	app.WaitFor("id:duplicate", patience)
+	app.Press("id:duplicate")
+	app.Advance(time.Second)
+	if got := app.Find("id:title").Text; got != "Figs" {
+		t.Errorf("copying several opened %q", got)
+	}
+	v := reopen(t, app, path)
+	got := map[string]string{}
+	for _, n := range v.Notes("") {
+		got[n.Title] = n.Text
+	}
+	if len(got) != 7 || got[title] != "About Apples" || got["Figs (copy)"] != "About Figs" || got["Pears (copy)"] != "About Pears" || len(got[title+" (copy)"]) != len("About ApplesChanged. ") {
+		t.Errorf("the vault has %q", got)
+	}
+}
