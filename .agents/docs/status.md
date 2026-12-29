@@ -12,7 +12,7 @@ Updated 2026-12-29. Covers this repository and `../selenote-server`. Keep it cur
 - Version 0.2.0 was published on 2026-12-29, from `04284a6`. Its files were downloaded without signing in and are the ones built. It was installed that day on the user's laptop, where no version and no vault was before. A vault made by 0.1.1's code opened whole in it. New in it: links between notes, an archive, read-only notes, moving notebooks, a default notebook, a table of contents, a quick search. Checked by hand in a trial copy afterwards.
 - Version 0.2.1 was published on 2026-12-29, from `96c1aeb`. It fixes what the checks by hand found, above all that Delete with several notes selected changed the open note's text. Its files were downloaded without signing in and are the ones built. The installed 0.2.0 updated itself to it, the first real use of the updater.
 - Version 0.3.0 was published on 2026-12-29, from `4162263`. Its files were downloaded without signing in and are the ones built. New in it: text colors, fonts and sizes; formulas; cards for web pages and videos. All tests passed in real windows and it was tried by hand in a trial copy. Its release notes say to update all synced devices, as older versions refuse notes with these. The installed 0.2.1 updated itself to it, and the settings flickered during the download: they were built anew at each step of it.
-- Version 0.3.1 is ready and not published. It fixes that flicker. The download of 0.3.1 itself still flickers, as 0.3.0 does it.
+- Version 0.3.1 was published on 2026-12-29, from `f61de21`. Its files were downloaded without signing in and are the ones built. It fixes that flicker, which was tested only without windows. The download of 0.3.1 itself still flickers, as 0.3.0 does it.
 
 ## Next
 
