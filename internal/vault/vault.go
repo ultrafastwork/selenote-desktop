@@ -525,6 +525,13 @@ func (v *Vault) Save(n Note) (Note, error) {
 	return v.save(n, false)
 }
 
+// SaveKeeping is Save that always keeps the text n replaces as a version, for a change of much at once.
+func (v *Vault) SaveKeeping(n Note) (Note, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.save(n, true)
+}
+
 // save is Save for a caller that holds mu. keep keeps the replaced text as a version however new it is.
 func (v *Vault) save(n Note, keep bool) (Note, error) {
 	old := v.notes[n.ID]

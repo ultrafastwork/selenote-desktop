@@ -32,6 +32,7 @@ func Extensions(o Options) []richeditor.Extension {
 		keys(o),
 		codeKeys(),
 		highlighting(),
+		finding(),
 	)
 	if !o.NoMarkdown {
 		kit = append(kit, markdown())
