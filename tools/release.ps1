@@ -33,12 +33,15 @@ try {
   # The same check the installed app makes, with the public key in nsgo.yaml.
   nsgo publish preflight updates -target windows_x64 -channel direct -installers -output $out
   if ($LASTEXITCODE) { throw 'The signed update does not pass its check.' }
-  $files = Get-ChildItem "$out\releases" -File -Exclude .version
+  $files = Get-ChildItem "$out\releases" -File | Where-Object Name -ne .version
+  foreach ($need in 'nsgo-update.yaml', "selenote-$version-windows-x64-setup.exe") { if ($files.Name -notcontains $need) { throw "$need is missing from the release." } }
   $files | ForEach-Object { "$($_.Name)  $([math]::Round($_.Length / 1MB, 1)) MB" }
   if ($NoPublish) { "Not published. The files are in $out\releases."; return }
 
   $about = $Notes ? @('--notes-file', $Notes) : @('--generate-notes')
   gh release create $tag @($files.FullName) --repo $repo --title "Selenote $version" --target (git rev-parse HEAD) @about
   if ($LASTEXITCODE) { throw 'The release was not published.' }
+  $there = gh release view $tag --repo $repo --json assets --jq '.assets[].name'
+  $files.Name | Where-Object { $_ -notin $there } | ForEach-Object { throw "$_ did not reach the release." }
 }
 finally { Pop-Location }
