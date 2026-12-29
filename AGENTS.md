@@ -30,11 +30,12 @@ NSGo is young and its API changes between releases. Read the version in use rath
 | `organize.go` | Notebooks and their header, colors and version history |
 | `attach.go` | Attachments in the editor |
 | `paste.go` | Pasted pictures, files, and text that comes with a picture |
+| `backup.go` | When backups are made, which are removed, and the restore forms |
 | `import.go`, `export.go` | The import and export dialogs |
 | `theme.go` | Colors, and the light and dark choice |
 | `internal/crypt/` | All cryptography |
 | `internal/notedoc/` | What a note can hold: document types, editor commands, Markdown while typing, code colors |
-| `internal/vault/` | Local storage (`vault.go`), sync and account (`sync.go`), the recovery key's replacement (`recovery.go`), notebooks, versions and attachments |
+| `internal/vault/` | Local storage (`vault.go`), sync and account (`sync.go`), the recovery key's replacement (`recovery.go`), backups and restoring (`backup.go`), notebooks, versions and attachments |
 | `internal/archive/` | Writes an export and reads one back |
 | `internal/notesnook/` | Reads a Notesnook export into a vault |
 | `internal/remote/` | HTTP client of the server |

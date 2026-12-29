@@ -39,11 +39,17 @@ A file is written unencrypted only when the user saves a copy or exports the not
 
 While unlocked, all notes are decrypted in memory, which is also what the search reads. There is no plaintext index on disk. The vault locks on request and after a time without input that the user chooses, from 1 minute to 1 hour, 10 minutes unless changed. A window hidden in the tray stays unlocked until then.
 
+## Backups
+
+A backup is a copy of `vault.db` made by SQLite, so it is encrypted exactly as the vault is and shows the same in the clear. It opens with the password or the recovery key the vault had when it was made. It also holds the account's session token, sealed; a vault made from a backup drops it and starts on this device alone.
+
+The backup folder, the schedule and the time of the last backup are sealed under the local key, with `backups` as their name. A backup's file name shows when it was made and six random characters that stand for the device.
+
 ## What this does not protect against
 
 - **Malware or someone at the unlocked computer.** They can read what you can. Go also cannot promise that keys and notes are wiped from memory after locking.
 - **A weak password.** Whoever has the vault file or the server's database can guess offline. Argon2id slows this down and cannot prevent it.
 - **A server that withholds changes.** It cannot forge or relabel notes, but it can stop sending new ones, or show a new device an old state.
 - **Metadata.** See "What the server can see" in the server's `protocol.md`.
-- **A stolen vault key.** Neither a new password nor a new recovery key replaces the vault key. An old one still opens an old copy of `vault.db` or of the server's database.
+- **A stolen vault key.** Neither a new password nor a new recovery key replaces the vault key. An old one still opens a backup, an old copy of `vault.db` or of the server's database.
 - **An export.** The zip is not encrypted.

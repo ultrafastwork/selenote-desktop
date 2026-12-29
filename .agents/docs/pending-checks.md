@@ -16,6 +16,7 @@ nsgo build -target windows_x64 -installers=false -name 'Sealnote Trial' -id loca
 - Files dropped from Explorer, and WebP pictures. Pasted files and JPEG work.
 - The settings: the right-click menu of the tray icon, starting with Windows, and locking while hidden in the tray. `settings_test.go` checks these against a pretended Windows.
 - Exporting, with the system's folder dialog, and `Show in folder`. `TestExportScreen` passes in a real window, but answers the folder dialog itself.
+- Backups, all of it: `TestBackupSettings` and `TestRestoreScreens` have run windowless only. By hand: both system dialogs, a folder on a drive that is then unplugged, and a folder in a synced drive.
 - The dialog that chooses an export to import. It opens the same way as "Attach files", which works.
 - An import of a real Notesnook export.
 - Ctrl+Alt shortcuts on keyboard layouts with AltGr.

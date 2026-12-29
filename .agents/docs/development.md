@@ -84,6 +84,14 @@ $env:SEALNOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 - Importing again skips the notes that are unchanged.
 - Languages of code blocks, alignment and highlights are kept, though NSGo's HTML reader drops the first two: `page.go` marks the blocks and puts them back.
 
+## Backups
+
+- A copy is made with `VACUUM INTO` on a read-only connection of its own. Copying the file would miss what is still in the `-wal` file.
+- It is written as `.part` and renamed, and old ones are removed only after that. Only files with this device's tag in their name are removed, so two devices can share a folder.
+- An automatic backup is left out when nothing changed (`vault.State`), or equal copies would push out the older ones that differ.
+- Backups are made only while the vault is unlocked: the folder and the schedule are sealed in it. One is due by the calendar day, checked at unlock and every hour.
+- Restoring into an open vault only adds: missing notes come back, and for a changed note the backup's text joins its versions. Notes in a backup are never matched to a server's revisions.
+
 ## Export
 
 `internal/archive` writes a zip with a page for each note, an index, the attachments, and `data.json`, which alone is read back. Notes in the trash go to `Trash`. A note in several notebooks has one page, in the first one's folder.
