@@ -71,13 +71,14 @@ func (s *state) restartToUpdate() {
 }
 
 // updateItems are the rows about updates in the settings.
-func (s *state) updateItems() []ui.SettingsItem {
+func (s *state) updateItems(cx *core.Scope) []ui.SettingsItem {
 	info := core.App()
 	name := "Selenote"
 	if info.Version != "" {
 		name += " " + info.Version
 	}
-	if updater.CapabilityOf(s.app).Managed == updater.ManagedDevelopment {
+	// Untracked: a download changes the updater's status many times a second, and each would build all the settings anew.
+	if core.Untracked(cx, func() updater.Capability { return updater.CapabilityOf(s.app) }).Managed == updater.ManagedDevelopment {
 		return []ui.SettingsItem{{ID: "version", Title: name, Description: "This is a development copy, which does not update itself."}}
 	}
 
@@ -104,8 +105,9 @@ func (s *state) updateItems() []ui.SettingsItem {
 	button := func(text, id string, variant ui.ButtonVariant, busy bool, do func()) core.Node {
 		return ui.Button{Text: text, TestID: id, Variant: variant, Disabled: func() bool { return busy }, OnPress: do}
 	}
+	step := core.NewMemo(cx, func() updater.Phase { return updater.Status(s.app).Phase })
 	control := core.Dynamic(func(*core.Scope) core.Node {
-		u, phase := s.update.Get(), updater.Status(s.app).Phase
+		u, phase := s.update.Get(), step.Get()
 		switch {
 		case phase == updater.PhaseReady:
 			return button("Restart now", "restart-update", ui.ButtonPrimary, false, s.restartToUpdate)
