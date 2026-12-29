@@ -8,7 +8,6 @@ Only learn from Notesnook's behavior. Its code, texts and assets are never copie
 
 Chosen by the user on 2026-12-29, in this order.
 
-1. Links between notes, and which notes link here.
 2. Archive, and read-only notes. Archived notes of an import get the tag `archived` today.
 3. Moving a notebook into another one, and a default notebook.
 4. Table of contents of a note.

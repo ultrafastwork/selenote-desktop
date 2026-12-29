@@ -56,6 +56,15 @@ Finding (`find.go`, and `find.go` in `internal/notedoc`):
 - `Replace all` is one undo step, and keeps the note as it was in the version history.
 - The bar stays open from note to note. A lock forgets what was looked for.
 
+Links between notes (`links.go`, and `links.go` in `internal/vault`):
+
+- A link to a note is an ordinary link whose address is `selenote-note:<id>`, so there is no new document type. Tried with the code of 0.1.1: it keeps such links as it edits, saves and copies, and a press on one does nothing.
+- One dialog (Ctrl+K, or typing `[[`) finds notes and takes addresses. Notesnook has two. `[[` after a letter or in code asks nothing.
+- A followed link opens in a tab of its own, as there is no way back in a tab.
+- A link keeps the text it was given when the other note is renamed. Resting the pointer on it shows the title of now.
+- Which notes link here is searched for in the documents (`LinksTo`), not stored.
+- An export and an import give notes other names and IDs, so both write the links anew. Notesnook's export is assumed to name a note by its path, which a real export has not shown yet.
+
 Left out on purpose at first. The user now wants text colors, fonts, sizes, formulas and embeds: [features.md](features.md).
 
 - Text colors, fonts and sizes: they fight with light and dark, and headings and highlight cover most of it.
@@ -76,7 +85,7 @@ Left out on purpose at first. The user now wants text colors, fonts, sizes, form
 - `markAll` saves the notes one by one and stops at the first that fails. It only changes marks, never text, so the notes keep their place and get no version.
 - A copy of a note shares its attachments, which stay as long as any note or version names them.
 - A menu keeps the notes it was opened for (`held`).
-- `tools/check.ps1` draws the pictures in four parts, as one took over a minute.
+- `tools/check.ps1` draws the pictures in six parts, as fewer took over a minute.
 
 ## Settings
 
@@ -96,7 +105,7 @@ $env:SELENOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 
 - Notebooks are folders. A note in two notebooks is written twice, and the import joins them.
 - Links to attachments look wrong for notes in folders, so they are found by the hash in their name.
-- Links between notes become plain text, a color with a name of its own becomes a tag, and archived notes get the tag `archived`.
+- A link to a note that is not in the export becomes plain text, a color with a name of its own becomes a tag, and archived notes get the tag `archived`.
 - Importing again skips the notes that are unchanged.
 - Languages of code blocks, alignment and highlights are kept, though NSGo's HTML reader drops the first two: `page.go` marks the blocks and puts them back.
 

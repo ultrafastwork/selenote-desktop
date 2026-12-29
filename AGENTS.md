@@ -24,7 +24,8 @@ NSGo is young and its API changes between releases. Read the version in use rath
 | `prefs.go` | What the user chose there: where it is kept and what follows it |
 | `notes.go` | Note list and tabs |
 | `editor.go` | The open note |
-| `toolbar.go` | The formatting toolbar and the link dialog |
+| `toolbar.go` | The formatting toolbar |
+| `links.go` | Links to notes and the web, their dialog, and which notes link to the open one |
 | `find.go` | The bar that finds and replaces in the open note |
 | `codeblock.go` | How a code block looks |
 | `select.go` | Selecting several notes, and the menu and bar that act on them |
@@ -38,7 +39,7 @@ NSGo is young and its API changes between releases. Read the version in use rath
 | `theme.go` | Colors, and the light and dark choice |
 | `internal/crypt/` | All cryptography |
 | `internal/notedoc/` | What a note can hold: document types, editor commands, Markdown while typing, code colors |
-| `internal/vault/` | Local storage (`vault.go`), sync and account (`sync.go`), the recovery key's replacement (`recovery.go`), backups and restoring (`backup.go`), notebooks, versions and attachments |
+| `internal/vault/` | Local storage (`vault.go`), sync and account (`sync.go`), the recovery key's replacement (`recovery.go`), backups and restoring (`backup.go`), links between notes (`links.go`), notebooks, versions and attachments |
 | `internal/archive/` | Writes an export and reads one back |
 | `internal/notesnook/` | Reads a Notesnook export into a vault |
 | `internal/remote/` | HTTP client of the server |
