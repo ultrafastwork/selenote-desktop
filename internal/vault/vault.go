@@ -95,13 +95,17 @@ type Note struct {
 	Color   string    `json:"color,omitempty"`
 	// Notebooks are the IDs of those the note is in. One that no longer exists counts for nothing.
 	Notebooks []string `json:"notebooks,omitempty"`
-	// Kind is empty for a note, kindNotebook for a notebook, whose name is Title and whose description is Text, kindTag for the shortcut of the tag in Title, and kindRecovery for the wrapped vault key in Doc.
+	// Kind is empty for a note, kindNotebook for a notebook, whose name is Title and whose description is Text, kindTag for the shortcut of the tag in Title, kindArchived or kindReadOnly for what is so of the note in Parent, and kindRecovery for the wrapped vault key in Doc.
 	Kind   string `json:"kind,omitempty"`
-	Parent string `json:"parent,omitempty"` // the notebook a notebook is in
+	Parent string `json:"parent,omitempty"` // the notebook a notebook is in, or the note an item is about
 	// Trashed is when the note went to the trash, zero for one that is not there.
 	Trashed time.Time `json:"trashed,omitzero"`
 	// Deleted marks a note that is gone for good.
 	Deleted bool `json:"deleted,omitempty"`
+
+	// Archived and ReadOnly are kept beside the note: Archive and Protect change them, and Save does not.
+	Archived bool `json:"-"`
+	ReadOnly bool `json:"-"`
 
 	// gen tells an editor's copy from before a sync replaced the note.
 	gen int
@@ -151,6 +155,7 @@ type Vault struct {
 	mu      sync.Mutex // guards what follows and the writes that go with it
 	key     []byte
 	notes   map[string]*entry
+	flags   map[flag][]string // the items about each note, nil until they are asked for
 	account *account
 	now     func() time.Time
 	last    map[string]time.Time // when each note's newest version was kept, since the vault opened
@@ -522,14 +527,16 @@ func (v *Vault) NewNote() Note {
 func (v *Vault) Save(n Note) (Note, error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	return v.save(n, false)
+	n, err := v.save(n, false)
+	return v.whole(n), err
 }
 
 // SaveKeeping is Save that always keeps the text n replaces as a version, for a change of much at once.
 func (v *Vault) SaveKeeping(n Note) (Note, error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	return v.save(n, true)
+	n, err := v.save(n, true)
+	return v.whole(n), err
 }
 
 // save is Save for a caller that holds mu. keep keeps the replaced text as a version however new it is.
@@ -546,7 +553,7 @@ func (v *Vault) save(n Note, keep bool) (Note, error) {
 			if err := v.put(v.db, e); err != nil {
 				return n, err
 			}
-			v.notes[c.ID] = e
+			v.hold(e)
 			return c, nil
 		}
 	}
@@ -578,26 +585,26 @@ func (v *Vault) save(n Note, keep bool) (Note, error) {
 	if len(e.files) > 0 && (old == nil || !slices.Equal(e.files, old.files)) {
 		v.stale = true
 	}
-	v.notes[n.ID] = e
+	v.hold(e)
 	return n, nil
 }
 
 // Delete removes the note, leaving an empty marker that tells the other devices.
 func (v *Vault) Delete(id string) error {
 	v.mu.Lock()
-	n, ok := Note{}, false
-	if e := v.notes[id]; e != nil {
-		n, ok = e.note, true
-	}
-	v.mu.Unlock()
-	if !ok {
+	defer v.mu.Unlock()
+	e := v.notes[id]
+	if e == nil {
 		return nil
 	}
-	_, err := v.Save(Note{ID: id, Kind: n.Kind, Created: n.Created, Deleted: true, gen: n.gen})
-	return err
+	n := e.note
+	if _, err := v.save(Note{ID: id, Kind: n.Kind, Created: n.Created, Deleted: true, gen: n.gen}, false); err != nil {
+		return err
+	}
+	return v.dropFlags(id)
 }
 
-// Duplicate keeps a copy of a note and returns it. It has the same tags, color, notebooks and attachments, but is no favorite, has no pin and starts a history of its own.
+// Duplicate keeps a copy of a note and returns it. It has the same tags, color, notebooks and attachments, but is no favorite, has no pin, is neither archived nor read-only, and starts a history of its own.
 func (v *Vault) Duplicate(id string) (Note, error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
@@ -612,7 +619,8 @@ func (v *Vault) Duplicate(id string) (Note, error) {
 	if n.Title != "" {
 		n.Title += " (copy)"
 	}
-	return v.save(n, false)
+	n, err := v.save(n, false)
+	return v.whole(n), err
 }
 
 func (v *Vault) conflictCopy(n Note) Note {
@@ -629,7 +637,7 @@ func (v *Vault) Get(id string) (Note, bool) {
 	if e == nil || e.note.Deleted || e.note.Kind != "" {
 		return Note{}, false
 	}
-	return e.note, true
+	return v.whole(e.note), true
 }
 
 // Notes returns the notes that hold every word of query, the last changed first. Those in the trash are among them.
@@ -648,7 +656,7 @@ next:
 				continue next
 			}
 		}
-		out = append(out, e.note)
+		out = append(out, v.whole(e.note))
 	}
 	slices.SortFunc(out, func(a, b Note) int { return cmp.Or(b.Updated.Compare(a.Updated), cmp.Compare(a.ID, b.ID)) })
 	return out

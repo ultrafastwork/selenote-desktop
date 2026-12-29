@@ -104,7 +104,8 @@ func (v *Vault) Restore(note string, ver Version) (Note, error) {
 	}
 	n := e.note
 	n.Title, n.Doc, n.Text = ver.Title, ver.Doc, ver.Text
-	return v.save(n, true)
+	n, err := v.save(n, true)
+	return v.whole(n), err
 }
 
 // Import adds notes and notebooks in one step, as they are: their times stay. It returns the titles of the notes that were too large to keep.
@@ -122,7 +123,8 @@ func (v *Vault) Import(notebooks []Notebook, notes []Note) (tooLarge []string, e
 	all = append(all, notes...)
 	next := make([]*entry, 0, len(all))
 	err = inTx(v.db, func(tx *sql.Tx) error {
-		for _, n := range all {
+		for i := 0; i < len(all); i++ { // it grows
+			n := all[i]
 			e := &entry{edits: 1}
 			e.set(n)
 			err := v.put(tx, e)
@@ -134,6 +136,7 @@ func (v *Vault) Import(notebooks []Notebook, notes []Note) (tooLarge []string, e
 				return err
 			}
 			next = append(next, e)
+			all = append(all, v.newFlags(n)...)
 		}
 		return nil
 	})
@@ -141,7 +144,7 @@ func (v *Vault) Import(notebooks []Notebook, notes []Note) (tooLarge []string, e
 		return nil, err
 	}
 	for _, e := range next {
-		v.notes[e.note.ID] = e
+		v.hold(e)
 	}
 	v.stale = true
 	return slices.Clip(tooLarge), nil

@@ -295,6 +295,9 @@ func (v *Vault) RestoreFrom(ctx context.Context, path, backup string, sec Secret
 			if note.Deleted || note.Kind == kindRecovery || note.Kind == kindTag && tags[note.Title] {
 				continue
 			}
+			if about := v.notes[note.Parent]; isFlag(note) && about != nil && !about.note.Deleted {
+				continue // a note that is here stays as it is
+			}
 			if cur != nil && !cur.note.Deleted {
 				if note.Kind != "" {
 					continue
@@ -350,8 +353,8 @@ func (v *Vault) RestoreFrom(ctx context.Context, path, backup string, sec Secret
 	if err != nil {
 		return r, err
 	}
-	for id, e := range next {
-		v.notes[id] = e
+	for _, e := range next {
+		v.hold(e)
 	}
 	v.stale = true
 	return n, nil

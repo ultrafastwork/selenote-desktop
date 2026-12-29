@@ -325,8 +325,8 @@ func (v *Vault) take(items []remote.Item, cursor int64) (changed bool, err error
 	if err != nil {
 		return false, err
 	}
-	for id, e := range next {
-		v.notes[id] = e
+	for _, e := range next {
+		v.hold(e)
 	}
 	return len(next) > 0, nil
 }
@@ -423,7 +423,7 @@ func (v *Vault) sent(p pending, rev int64) error {
 		err = v.put(v.db, e)
 	}
 	if err == nil {
-		v.notes[p.change.ID] = e
+		v.hold(e)
 	}
 	return err
 }
@@ -439,7 +439,7 @@ func (v *Vault) rebase(id string, base int64) error {
 	if err := v.put(v.db, e); err != nil {
 		return err
 	}
-	v.notes[id] = e
+	v.hold(e)
 	return nil
 }
 
@@ -481,6 +481,6 @@ func (v *Vault) detach() error {
 	if err != nil {
 		return err
 	}
-	v.account, v.notes, v.stale = nil, next, true
+	v.account, v.notes, v.flags, v.stale = nil, next, nil, true
 	return nil
 }

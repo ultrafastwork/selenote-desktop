@@ -72,7 +72,7 @@ func (v *Vault) ReplaceRecovery(ctx context.Context, password string) (string, e
 	if err != nil {
 		return "", err
 	}
-	v.notes[n.ID] = e
+	v.hold(e)
 	return recovery, nil
 }
 

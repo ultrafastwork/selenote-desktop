@@ -36,7 +36,7 @@ func (v *Vault) LinksTo(id string) []Note {
 	var out []Note
 	for from, e := range v.notes {
 		if from != id && e.note.Kind == "" && !e.note.Deleted && e.note.Trashed.IsZero() && strings.Contains(e.note.Doc, ref) {
-			out = append(out, e.note)
+			out = append(out, v.whole(e.note))
 		}
 	}
 	slices.SortFunc(out, func(a, b Note) int { return cmp.Or(b.Updated.Compare(a.Updated), cmp.Compare(a.ID, b.ID)) })

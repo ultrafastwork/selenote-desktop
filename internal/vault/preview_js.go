@@ -23,11 +23,13 @@ func NewPreview(notes ...Note) (*Vault, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, n := range notes {
+	for i := 0; i < len(notes); i++ { // it grows
+		n := notes[i]
 		n.ID = cmp.Or(n.ID, NewID())
 		e := &entry{edits: 1}
 		e.set(n)
-		v.notes[n.ID] = e
+		v.hold(e)
+		notes = append(notes, v.newFlags(n)...)
 	}
 	return v, nil
 }
