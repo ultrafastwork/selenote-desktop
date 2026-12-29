@@ -17,6 +17,10 @@ An installed copy asks `https://github.com/ultrafastwork/selenote-desktop/releas
 2. Try it: `.\tools\release.ps1 -NoPublish` builds, signs and checks into `dist\<version>`.
 3. Ask the user, then `.\tools\release.ps1 -Notes notes.md`. The notes are what the app shows.
 
+The user's own installed copy gets new versions from the updater, never from a setup run by hand.
+
+If publishing itself fails, look at what is on GitHub (`gh release list`) before trying again. It failed once for 0.2.0, leaving nothing there, and worked the second time.
+
 It refuses a tree with changes, a commit that is not on GitHub, and a version released before.
 
 ## Keep

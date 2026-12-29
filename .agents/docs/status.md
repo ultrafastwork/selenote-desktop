@@ -9,7 +9,7 @@ Updated 2026-12-29. Covers this repository and `../selenote-server`. Keep it cur
 - All tests passed on 2026-12-29, windowless and in real windows, with the export, the new recovery key, the notebook header and the settings. Four settings tests run windowless only; what they pretend was tried by hand in a trial copy: the tray icon, minimizing and closing to it and coming back, hiding from screenshots, and keeping the choices over a restart. `TestAttachments` and `TestPaste` skip parts in real windows. Most of the interface was also tried by hand that day, before the sidebar was rebuilt. The backups came after that: their tests passed in real windows, with the sidebar and settings tests, and backing up, a missing drive and both ways to restore were tried by hand in a trial copy. What is left: [pending-checks.md](pending-checks.md).
 - Renamed from Sealnote on 2026-12-29, with the labels inside the encryption: nobody had notes yet, and vaults made before do not open. The installed Sealnote and its empty vault were removed. Version 0.1.0 was published on 2026-12-29, from `d88ddd6`; its files were downloaded and checked without signing in. Whether the user has installed it is not known. The desktop repository is public, the server's is private.
 - Version 0.1.1 was published on 2026-12-29, from `d50d473`: finding and replacing, selecting several notes, duplicating. Its files were downloaded without signing in and are the ones built. It was tested headless, not yet in real windows. A vault made by 0.1.0's code opened whole in 0.1.1's. The update itself, from an installed 0.1.0, has not been tried.
-- Version 0.2.0 is prepared and not published: it waits for the user's yes. A vault made by 0.1.1's code opened whole in it. New in it: links between notes, an archive, read-only notes, moving notebooks, a default notebook, a table of contents, a quick search. Tested windowless only.
+- Version 0.2.0 was published on 2026-12-29, from `04284a6`. Its files were downloaded without signing in and are the ones built. It was installed that day on the user's laptop, where no version and no vault was before. A vault made by 0.1.1's code opened whole in it. New in it: links between notes, an archive, read-only notes, moving notebooks, a default notebook, a table of contents, a quick search. Tested windowless only.
 
 ## Next
 
@@ -17,7 +17,7 @@ The user decides the order. The first three wait for the user.
 
 1. Try a real Notesnook export. The user has to make it: see [development.md](development.md).
 2. Deploy the server, once the user names a machine and a domain: `../selenote-server/.agents/docs/deployment.md`. It builds for Linux.
-3. Try the update from 0.1.0 to 0.1.1 with the user, who does the steps in the installed app.
+3. After the next version is published, see with the user that the installed 0.2.0 updates itself. The updater has never been tried for real. The user wants the installed app updated only this way: do not run a setup over it.
 4. Build the first group of [features.md](features.md), which the user chose. For web embeds, ask about the design first.
 
 ## Later
