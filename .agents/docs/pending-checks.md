@@ -14,14 +14,14 @@ An agent's desktop tools cannot type into password fields, drag from Explorer, o
 
 What was new in 0.1.1 and 0.2.0 passed by hand on 2026-12-29, with importing by the system's dialog, a snip from Win+Shift+S, WebP files, and locking while hidden in the tray.
 
-New in 0.3.0, tried only without windows and in the headless browser's pictures:
-
-- Text colors, fonts and sizes: typing on after choosing one, and the menus in a narrow window.
-- Formulas: how they stand in a line at 100% and 150% display scaling, a press on one, and typing `$x^2$`. The dialog, with Enter and Shift+Enter.
-- A card for a web page: a press opens the browser once, and its edit button does not.
+What was new in 0.3.0 passed by hand that day too, in dark and light, at 100% display scaling. `TestCard` presses a card in a real window and sees one address opened, but answers for the browser itself.
 
 These need the user:
 
+- A press on a web card opens the real browser: an agent's desktop tools may not press web links.
+- Formulas in a line at 150% display scaling.
+- A press on a web card opens the real browser: an agent's desktop tools may not press web links.
+- Formulas in a line at 150% display scaling.
 - "Copy image" in a real browser. Pictures were pasted from a clipboard filled by a script, and from the system's snipping tool.
 - Files dropped from Explorer. Pasted files work.
 - The right-click menu of the tray icon. Starting with Windows is registered as it should be, but nobody has signed in again to see it.

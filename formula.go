@@ -99,7 +99,7 @@ func (s *state) formulaPanel(cx *core.Scope) core.Node {
 		remove := ui.Button{Text: "Remove formula", TestID: "remove-formula", Variant: ui.ButtonDanger, OnPress: func() { change(notedoc.RemoveFormula(about.formula)) }}
 		footer = append([]core.Node{remove}, footer...)
 	}
-	return s.dialog(title, `Write it in TeX, such as \frac{1}{2}, \sqrt{x} or x^2. Enter saves, Shift+Enter starts a new line.`, footer,
+	return s.dialog(title, `Write it in TeX, such as \frac{1}{2}, \sqrt{x} or x^2. Shift+Enter starts a new line, Enter saves.`, footer,
 		ui.Input{Label: "Formula", TestID: "formula-tex", Value: tex.Get, AutoFocus: true, Multiline: true, SubmitBehavior: core.SubmitBehaviorSubmit,
 			Placeholder: `x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}`, Style: core.Style{FontFamily: core.FontMonospace, MaxHeight: core.Pt(160)},
 			OnChange: func(t string) {

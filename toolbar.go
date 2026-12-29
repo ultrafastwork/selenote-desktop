@@ -105,7 +105,9 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 		session.Run(c)
 		s.app.Post(session.Focus)
 	}
-	marks = slices.Insert(marks, len(marks)-1, tool{label: "Text color", id: "text-color", icon: lucide.Baseline, keep: 3, choices: styleItems(session, rev, run, notedoc.Ink)})
+	color := tool{label: "Text color", id: "text-color", icon: lucide.Baseline, keep: 3, choices: styleItems(session, rev, run, notedoc.Ink)}
+	inMenu := slices.Clone(marks) // where the color is with the font and the size
+	marks = slices.Insert(marks, len(marks)-1, color)
 	all := append(append([]tool{}, history...), marks...)
 	inTable := core.NewMemo(cx, func() bool { rev.Get(); return session.IsActive("table", nil) })
 	// from is the first keep that has a button.
@@ -213,9 +215,10 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 	}
 	more := append(collapsed(history),
 		core.Show{When: func() bool { return from.Get() > 0 }, Then: func(*core.Scope) core.Node { return ui.MenuSeparator{} }})
-	more = append(more, collapsed(marks)...)
+	more = append(more, collapsed(inMenu)...)
+	more = append(more, core.Show{When: func() bool { return from.Get() > 1 }, Then: func(*core.Scope) core.Node { return ui.MenuSeparator{} }})
+	more = append(more, collapsed([]tool{color})...)
 	more = append(more,
-		core.Show{When: func() bool { return from.Get() > 1 }, Then: func(*core.Scope) core.Node { return ui.MenuSeparator{} }},
 		ui.Submenu{Text: "Font", Key: "font", Back: "Back", Icon: lucide.Type, TestID: "text-font", Children: styleItems(session, rev, run, notedoc.Font)},
 		ui.Submenu{Text: "Size", Key: "size", Back: "Back", Icon: lucide.AArrowUp, TestID: "text-size", Children: styleItems(session, rev, run, notedoc.Size)},
 		ui.MenuSeparator{},

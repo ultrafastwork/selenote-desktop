@@ -144,3 +144,33 @@ func TestFormulasTravel(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// TestFormulaKeepsLook types on in the same look before, in and after a formula.
+func TestFormulaKeepsLook(t *testing.T) {
+	for _, dialog := range []bool{false, true} {
+		s := open(t, `<p></p>`)
+		s.Run(SetStyle(Ink, "red"))
+		s.Run(SetStyle(Size, "large"))
+		if dialog {
+			s.Run(SetFormula(FormulaAt(s.State()), "x^2", false))
+		} else {
+			for _, r := range "a $x^2$" {
+				s.TypeText(string(r), nil)
+			}
+		}
+		s.TypeText(" more", nil)
+		formulas := 0
+		s.State().Doc.Descendants(func(n *richeditor.Node, _ int, _ *richeditor.Node, _ int) bool {
+			if isFormula(n) {
+				formulas++
+			}
+			if n.IsInline() && len(n.Marks) != 2 {
+				t.Errorf("dialog %v: %s has %d looks", dialog, n.Type.Name, len(n.Marks))
+			}
+			return true
+		})
+		if formulas != 1 {
+			t.Errorf("dialog %v: %d formulas", dialog, formulas)
+		}
+	}
+}

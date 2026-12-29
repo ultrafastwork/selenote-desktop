@@ -110,7 +110,7 @@ func SetFormula(p Placed, tex string, block bool) command {
 			return false
 		}
 		attrs := richeditor.Attrs{"tex": tex}
-		inline := func() *richeditor.Node { return s.Schema.Nodes[Formula].Create(attrs, nil, nil) }
+		inline := func() *richeditor.Node { return s.Schema.Nodes[Formula].Create(attrs, nil, lookAt(s, p)) }
 		switch {
 		case p.Exists && block == p.Block:
 			if dispatch != nil {
@@ -137,6 +137,17 @@ func SetFormula(p Placed, tex string, block bool) command {
 		}
 		return true
 	}
+}
+
+// lookAt is the look of the text that a formula at p is in. The formula gets it, and so does what is typed after it.
+func lookAt(s *state, p Placed) []*richeditor.Mark {
+	if n := s.Doc.NodeAt(p.From); p.To > p.From && n != nil {
+		return n.Marks
+	}
+	if s.StoredMarks != nil {
+		return s.StoredMarks
+	}
+	return s.Doc.Resolve(p.From).MarksHere()
 }
 
 // clearPlace takes away what p has in the text and leaves the caret at the end of what came before, with what followed in a block of its own.
@@ -227,7 +238,7 @@ func formulaRule(before string) command {
 		at := s.Selection.FromPos()
 		start := at.Start(at.Depth) + width(before[:open])
 		if dispatch != nil {
-			tr := s.Tr().ReplaceWith(start, at.Pos, s.Schema.Nodes[Formula].Create(richeditor.Attrs{"tex": tex}, nil, nil))
+			tr := s.Tr().ReplaceWith(start, at.Pos, s.Schema.Nodes[Formula].Create(richeditor.Attrs{"tex": tex}, nil, lookAt(s, Placed{From: start, To: at.Pos})))
 			if tr.Err != nil {
 				return false
 			}
