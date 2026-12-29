@@ -56,21 +56,28 @@ func (s *state) openLinked(id string) {
 	s.openNote(id, true)
 }
 
-// linkHint is what shows as the pointer rests on a link: the title of a note, or the address.
-func (s *state) linkHint(h base.LinkHint) core.Node {
-	id, ok := vault.LinkedNote(h.Head + h.Rest)
-	if !ok {
-		return ui.LinkHint(h)
+// linkHint draws what shows as the pointer rests on a link: the title of a note, or the address. Where the text can be edited, a press alone only moves the caret, so it says what opens the link.
+func (s *state) linkHint(editable bool) func(base.LinkHint) core.Node {
+	how := ""
+	if editable {
+		how = "Ctrl+click to open"
 	}
-	h = base.LinkHint{Rest: "This note is no longer in your vault"}
-	if s.vault != nil {
-		if n, ok := s.vault.Get(id); ok {
-			h.Rest = heading(n)
+	return func(h base.LinkHint) core.Node {
+		id, ok := vault.LinkedNote(h.Head + h.Rest)
+		if !ok {
+			if h.Title == "" {
+				h.Title = how
+			}
+			return ui.LinkHint(h)
 		}
+		if s.vault != nil {
+			if n, ok := s.vault.Get(id); ok {
+				return ui.LinkHint{Title: heading(n), Rest: how}
+			}
+		}
+		return ui.LinkHint{Rest: "This note is no longer in your vault"}
 	}
-	return ui.LinkHint(h)
 }
-
 func (s *state) editLink(session *richeditor.Session) {
 	s.linking = linking{session: session, link: notedoc.LinkAt(session.State())}
 	s.openPanel(panelLink)

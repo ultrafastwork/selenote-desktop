@@ -102,6 +102,7 @@ Left out on purpose at first. The user now wants text colors, fonts, sizes, form
 
 ## Selecting several notes
 
+- A press in a `ui.List` does not take the keyboard from where it was. `notes.go` does, or Delete with notes selected would change the open note's text. This happened in 0.2.0.
 - One selected note is the open one. Several leave the open note as it is.
 - Only selected notes that the list shows count. A search or another section takes the others out of the selection (`prune`), so nothing happens to a note out of sight.
 - `markAll` saves the notes one by one and stops at the first that fails. It only changes marks, never text, so the notes keep their place and get no version.

@@ -47,7 +47,7 @@ func TestOutline(t *testing.T) {
 	// top is how far under the editor's top a heading shows.
 	top := func(text string) core.Points {
 		app.Advance(2 * time.Second)
-		return app.Find("id:editor >> text:"+text).Bounds().Origin.Y - app.Find("id:editor").Bounds().Origin.Y
+		return app.Find("id:rich-editor-content >> text:"+text).Bounds().Origin.Y - app.Find("id:editor").Bounds().Origin.Y
 	}
 	app.Press("id:outline-heading >> nth=1")
 	if y := top("Second"); y < 0 || y > 40 {
@@ -79,11 +79,23 @@ func TestOutline(t *testing.T) {
 	if got := chosen(); !slices.Equal(got, []string{"Third"}) {
 		t.Errorf("at the end, %q stands out", got)
 	}
+	app.Press("id:open-find")
+	app.WaitFor("id:find-bar", patience)
+	app.Advance(time.Second)
+	if bar, o := app.Find("id:find-bar").Bounds(), app.Find("id:outline").Bounds(); bar.Origin.X+bar.Size.Width > o.Origin.X {
+		t.Errorf("the find bar at %v is over the contents at %v", bar, o)
+	}
+	app.Press("id:find-close")
 	app.Press("id:close-outline")
 	app.WaitForGone("id:outline", patience)
 
 	app.Resize(900, 780)
 	app.Advance(time.Second)
+	app.Press("id:outline-button")
+	app.WaitFor("id:outline", patience)
+	app.Press("id:open-find")
+	app.WaitForGone("id:outline", patience)
+	app.Press("id:find-close")
 	app.Press("id:outline-button")
 	app.WaitFor("id:outline", patience)
 	app.Advance(time.Second)

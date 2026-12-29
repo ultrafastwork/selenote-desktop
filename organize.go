@@ -311,7 +311,7 @@ func (s *state) historyPanel(cx *core.Scope) core.Node {
 		title := heading(vault.Note{Title: ver.Title, Text: ver.Text})
 		return core.View{Style: fill, Children: []core.Node{
 			core.Text{Content: title, TestID: "version-title", MaxLines: 2, Style: ui.TypeHeading.Merge(core.Style{Padding: core.Edges{Left: 16, Right: 16, Top: 12}})},
-			uirich.View{Editor: session, TestID: "version-text", Label: "Version", NodeViews: s.nodeViews(), LinkHint: s.linkHint, Styles: richeditor.Styles{Marks: noteMarks, Nodes: noteNodes}, Style: fill},
+			uirich.View{Editor: session, TestID: "version-text", Label: "Version", NodeViews: s.nodeViews(), LinkHint: s.linkHint(false), Styles: richeditor.Styles{Marks: noteMarks, Nodes: noteNodes}, Style: fill},
 		}}
 	})
 	about := "Versions are kept on this device only, up to 50 for each note."

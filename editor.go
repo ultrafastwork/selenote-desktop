@@ -87,9 +87,9 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 
 	return core.View{Style: fill, Children: []core.Node{
 		top,
-		s.findBar(cx, session, rev, text, toolSide+2*barInset+6),
 		core.View{Style: fill.Merge(core.Style{Direction: core.Row}), OnLayout: func(b core.Bounds) { toc.room.Set(b.Size.Width) }, Children: []core.Node{
 			core.View{Style: fill, Children: []core.Node{
+				s.findBar(cx, session, rev, text),
 				page(core.Style{Padding: core.Edges{Top: 26, Left: pageInset, Right: pageInset}, Gap: 6},
 					core.Show{When: func() bool { return s.notebooksOf(d) != "" }, Then: func(*core.Scope) core.Node {
 						return core.Text{TestID: "notebooks-of", MaxLines: 1, ContentFunc: func() string { return s.notebooksOf(d) }, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}
@@ -113,7 +113,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 				core.View{Ref: text, Style: fill, OnLayout: func(b core.Bounds) { toc.height = b.Size.Height; toc.follow() }, OnFileDrop: s.dropFiles, Children: []core.Node{uirich.View{Editor: session, Ref: toc.view,
 					OnScroll: func(core.ScrollEvent) { toc.follow() }, OnContentSizeChange: func(core.Size) { toc.follow() },
 					TestID: "editor", Label: "Note", Placeholder: "Start writing…",
-					NodeViews: s.nodeViews(), LinkHint: s.linkHint,
+					NodeViews: s.nodeViews(), LinkHint: s.linkHint(!locked),
 					OnChange: func(int) { s.changed() }, OnPasteFiles: s.pasteFiles,
 					Styles: richeditor.Styles{Marks: noteMarks, Nodes: noteNodes, Content: d.as.text().Merge(core.Style{Gap: 10, Width: core.Pct(100), MaxWidth: core.Pt(pageWidth), AlignSelf: core.AlignCenter, Padding: core.Edges{Top: 10, Bottom: 48, Left: pageInset, Right: pageInset}})},
 					Style:  fill}}},

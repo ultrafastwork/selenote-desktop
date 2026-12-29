@@ -28,6 +28,7 @@ func (s *state) openFind(replacing bool) {
 	if d == nil || d.session == nil || s.screen.GetUntracked() != screenNotes || s.panel.GetUntracked() != panelNone {
 		return
 	}
+	d.toc.peek.Set(false) // in a narrow window it would lie over the bar
 	f := s.find.GetUntracked()
 	f.open, f.replacing = true, replacing
 	if text := notedoc.Selected(d.session.State()); text != "" && !f.query.Regexp {
@@ -61,7 +62,7 @@ func (s *state) replaceAll(session *richeditor.Session) {
 }
 
 // findBar floats under the toolbar, over the end of the title, so that it hides none of the text.
-func (s *state) findBar(cx *core.Scope, session *richeditor.Session, rev *core.Signal[int], text *core.Ref, below core.Points) core.Node {
+func (s *state) findBar(cx *core.Scope, session *richeditor.Session, rev *core.Signal[int], text *core.Ref) core.Node {
 	colors := ui.ColorsOf(cx)
 	const side, field = 28, 300
 	step := func(c richeditor.Command) func() { return func() { session.Run(c) } }
@@ -118,7 +119,7 @@ func (s *state) findBar(cx *core.Scope, session *richeditor.Session, rev *core.S
 			return fmt.Sprintf("%d/%d", at, of)
 		}}
 		return core.View{Ref: bar, Role: core.RoleGroup, Label: "Find in note", TestID: "find-bar",
-			Style: core.Style{Position: core.Absolute, Top: core.Pt(below), Right: core.Pt(10), ZIndex: 1, Gap: 4, Padding: core.All(6), Borders: core.All(1), CornerRadius: 8,
+			Style: core.Style{Position: core.Absolute, Top: core.Pt(6), Right: core.Pt(10), ZIndex: 1, Gap: 4, Padding: core.All(6), Borders: core.All(1), CornerRadius: 8,
 				ShadowColor: core.RGBA(0x000000, 0.25), ShadowRadius: 14, ShadowOffset: core.Point{Y: 4}},
 			StyleFunc: func() core.Style { return core.Style{Background: colors.Background(), BorderColor: colors.Line()} },
 			Children: []core.Node{
