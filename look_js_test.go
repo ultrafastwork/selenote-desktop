@@ -197,6 +197,15 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 	app.WaitFor("id:copy-code", patience)
 	app.Advance(time.Second)
 	app.Screenshot(name + "/formats")
+	app.Post(func() {
+		s.find.Set(finding{query: notedoc.Query{Text: "copy", Replace: "duplicate"}})
+		s.openFind(true)
+	})
+	app.WaitFor("id:find-bar", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/find")
+	app.Post(func() { s.closeFind() })
+	app.WaitForGone("id:find-bar", patience)
 	for _, menu := range []string{"insert-menu", "more-menu", "code-language"} {
 		app.Press("id:" + menu)
 		app.Advance(time.Second)

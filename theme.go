@@ -35,6 +35,8 @@ func theme() *core.Theme {
 // pageColors are the colors only a note's text has. Those of code are named after notedoc.CodeColors.
 var pageColors = map[string]struct{ light, dark core.Color }{
 	"highlight":    {core.RGB(0xffe98a), core.RGB(0x5c4d12)},
+	"found":        {core.RGB(0xffd3b0), core.RGB(0x6e3f1a)},
+	"found-at":     {core.RGB(0xffa25c), core.RGB(0xa8591c)},
 	"code-comment": {core.RGB(0x5f6368), core.RGB(0x9a9a9a)},
 	"code-keyword": {core.RGB(0x8a2da5), core.RGB(0xd49bea)},
 	"code-string":  {core.RGB(0x1c6b2f), core.RGB(0x8fce93)},

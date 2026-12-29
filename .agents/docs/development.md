@@ -49,6 +49,13 @@ All of it is in `internal/notedoc`, tested without a window.
 - The caption, language and copy button of a code block are drawn, not in the document. Colors are found again at each change, up to 40,000 characters.
 - `toolbar.go` measures its room and moves buttons into "More formatting" by their `keep`. `TestToolbarOnOneLine` guards it.
 
+Finding (`find.go`, and `find.go` in `internal/notedoc`):
+
+- NSGo's `Search` finds and marks. What is found is drawn, not in the document. It opens a folded section by itself.
+- NSGo reads `$` in a replacement as a group even with `Literal`. `Query.search` doubles it, or `5` would lose a dollar.
+- `Replace all` is one undo step, and keeps the note as it was in the version history.
+- The bar stays open from note to note. A lock forgets what was looked for.
+
 Left out on purpose:
 
 - Text colors, fonts and sizes: they fight with light and dark, and headings and highlight cover most of it.

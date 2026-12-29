@@ -25,6 +25,7 @@ NSGo is young and its API changes between releases. Read the version in use rath
 | `notes.go` | Note list and tabs |
 | `editor.go` | The open note |
 | `toolbar.go` | The formatting toolbar and the link dialog |
+| `find.go` | The bar that finds and replaces in the open note |
 | `codeblock.go` | How a code block looks |
 | `list.go` | Which notes a section shows, in what order and groups |
 | `organize.go` | Notebooks and their header, colors and version history |

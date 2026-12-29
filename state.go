@@ -72,6 +72,8 @@ type draft struct {
 	kept bool
 	// as is what the editor was built with.
 	as prefs
+	// keep has the next save keep what the note said before as a version.
+	keep bool
 }
 
 // state is the app's. Everything in it belongs to the engine's goroutine; work that takes time runs on others and comes back through Post.
@@ -101,6 +103,9 @@ type state struct {
 	erasing  *core.Signal[[]string] // the notes a dialog asks about deleting for good
 	selected *ui.Selection
 	draft    *draft
+
+	find      *core.Signal[finding] // the bar over the open note
+	findField *core.Ref
 
 	notebooks                 *core.Signal[[]vault.Notebook]
 	tab                       *core.Signal[string]          // the sidebar's
@@ -133,6 +138,7 @@ type state struct {
 	cutBackup   func() // ends the backup being made, nil when there is none
 
 	opened   *core.Signal[int] // counts the notes put in the editor, which is built again for each
+	showing  *core.Memo[bool]  // whether a note is open
 	marks    *core.Signal[int] // counts the changes of tags, pins and the like
 	unsaved  *core.Signal[bool]
 	saveErr  *core.Signal[string]
@@ -159,6 +165,8 @@ func start(app *core.Scope, path string) *state {
 		section:        core.NewSignal(app, sectionNotes),
 		tabs:           core.NewSignalFunc(app, []string(nil), slices.Equal[[]string]),
 		erasing:        core.NewSignalFunc(app, []string(nil), nil),
+		find:           core.NewSignal(app, finding{}),
+		findField:      new(core.Ref),
 		notebooks:      core.NewSignalFunc(app, []vault.Notebook(nil), slices.Equal[[]vault.Notebook]),
 		removing:       core.NewSignal(app, ""),
 		tab:            core.NewSignal(app, tabHome),
@@ -198,6 +206,7 @@ func start(app *core.Scope, path string) *state {
 	}
 	app.SetTheme(theme())
 	app.SetAppearance(looks[look(app)].mode)
+	s.showing = core.NewMemo(app, func() bool { s.opened.Get(); return s.draft != nil })
 	app.Effect(func() { desktop.SetApplicationMenu(app, s.menu()) })
 	s.follow()
 	app.OnQuit(func(context.Context) {
@@ -226,6 +235,7 @@ const (
 
 func (s *state) menu() []desktop.MenuItem {
 	locked := s.screen.Get() != screenNotes
+	closed := locked || !s.showing.Get()
 	return []desktop.MenuItem{
 		{Label: "File", Items: []desktop.MenuItem{
 			{Label: "New Note", Shortcut: keyNew, Disabled: locked, OnSelect: s.newNote},
@@ -240,7 +250,9 @@ func (s *state) menu() []desktop.MenuItem {
 		}},
 		{Label: "Edit", Items: []desktop.MenuItem{
 			{Role: desktop.MenuUndo}, {Role: desktop.MenuRedo}, {Separator: true},
-			{Role: desktop.MenuCut}, {Role: desktop.MenuCopy}, {Role: desktop.MenuPaste}, {Role: desktop.MenuSelectAll},
+			{Role: desktop.MenuCut}, {Role: desktop.MenuCopy}, {Role: desktop.MenuPaste}, {Role: desktop.MenuSelectAll}, {Separator: true},
+			{Label: "Find in Note…", Shortcut: keyFind, Disabled: closed, OnSelect: func() { s.openFind(false) }},
+			{Label: "Replace in Note…", Shortcut: keyReplace, Disabled: closed, OnSelect: func() { s.openFind(true) }},
 		}},
 	}
 }
@@ -335,6 +347,7 @@ func (s *state) lock() {
 	s.backups.Set(checkedBackups(vault.Backups{}))
 	s.backupIssue.Set("")
 	s.clearEditor()
+	s.find.Set(finding{})
 	s.tabs.Set(nil)
 	s.erasing.Set(nil)
 	s.rows.Set(nil)
@@ -632,13 +645,17 @@ func (s *state) flush() {
 	if d.session != nil {
 		n.Doc, n.Text = d.session.JSON(), d.session.Text()
 	}
-	saved, err := s.vault.Save(n)
+	save := s.vault.Save
+	if d.keep {
+		save = s.vault.SaveKeeping
+	}
+	saved, err := save(n)
 	if err != nil {
 		s.saveErr.Set(explain(err))
 		return
 	}
 	s.saveErr.Set("")
-	d.dirty, d.kept, d.note = false, true, saved
+	d.dirty, d.keep, d.kept, d.note = false, false, true, saved
 	s.unsaved.Set(false)
 	if saved.ID != n.ID {
 		s.edit(saved, true, false) // a conflict copy

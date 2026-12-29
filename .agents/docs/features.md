@@ -8,7 +8,6 @@ Only learn from Notesnook's behavior. Its code, texts and assets are never copie
 
 Recommended to the user, who has not chosen yet. None needs a server.
 
-1. Find in a note, then replace.
 2. Selecting several notes in the list, to move, tag, color, pin, trash or restore them together.
 3. Duplicating a note.
 

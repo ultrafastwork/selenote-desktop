@@ -18,6 +18,8 @@ const (
 	// pageWidth keeps lines short enough to read in a wide window.
 	pageWidth = 760
 	pageInset = 28
+	// barInset is over and under what the bars of a note hold.
+	barInset = 4
 )
 
 // openLink opens web and mail links only: a note may come from elsewhere, and other schemes can start programs.
@@ -51,6 +53,9 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 			core.Text{Content: "This note cannot be shown. A newer version of Selenote may have written it.", Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})}}}
 	}
 	d.session = session
+	if f := s.find.GetUntracked(); f.open {
+		notedoc.Mark(session, f.query)
+	}
 	title := core.NewSignal(cx, d.note.Title)
 	rev := core.NewSignal(cx, 0)
 	name, text := new(core.Ref), new(core.Ref)
@@ -59,7 +64,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 		s.app.Post(name.Focus)
 	}
 	// The editor takes every key with Ctrl while it has the focus, so the menu does not hear its own.
-	for key, do := range map[string]func(){keyNew: s.newNote, keySync: s.sync, keyLock: s.lock, keySettings: s.openSettings} {
+	for key, do := range map[string]func(){keyNew: s.newNote, keySync: s.sync, keyLock: s.lock, keySettings: s.openSettings, keyFind: func() { s.openFind(false) }, keyReplace: func() { s.openFind(true) }} {
 		cx.OnKeyWith(key, core.KeyOptions{When: core.KeyAlways, FocusWithin: text}, do)
 	}
 	cx.Cleanup(session.Subscribe(func(*richeditor.State, []*richeditor.Transaction) { rev.Update(func(n int) int { return n + 1 }) }))
@@ -69,7 +74,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 		return core.View{Style: core.Style{Width: core.Pct(100), MaxWidth: core.Pt(pageWidth), AlignSelf: core.AlignCenter, Padding: core.Symmetric(0, pageInset), FlexShrink: core.NoShrink}.Merge(style), Children: children}
 	}
 	bar := func(border core.Edges, children ...core.Node) core.Node {
-		return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, FlexShrink: core.NoShrink, Borders: border, Padding: core.Symmetric(4, 10)}, StyleFunc: func() core.Style {
+		return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, FlexShrink: core.NoShrink, Borders: border, Padding: core.Symmetric(barInset, 10)}, StyleFunc: func() core.Style {
 			return core.Style{BorderColor: colors.Line()}
 		}, Children: children}
 	}
@@ -84,6 +89,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 
 	return core.View{Style: fill, Children: []core.Node{
 		top,
+		s.findBar(cx, session, rev, text, toolSide+2*barInset+6),
 		page(core.Style{Padding: core.Edges{Top: 26, Left: pageInset, Right: pageInset}, Gap: 6},
 			core.Show{When: func() bool { return s.notebooksOf(d) != "" }, Then: func(*core.Scope) core.Node {
 				return core.Text{TestID: "notebooks-of", MaxLines: 1, ContentFunc: func() string { return s.notebooksOf(d) }, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}
@@ -170,6 +176,7 @@ func (s *state) actions(d *draft) core.Node {
 		}
 	}
 	return core.View{Style: core.Style{Direction: core.Row, Gap: 2, FlexShrink: core.NoShrink}, Children: []core.Node{
+		ui.IconButton{Icon: lucide.Search, Label: "Find in note", Shortcut: keyFind, TestID: "open-find", OnPress: func() { s.openFind(false) }},
 		ui.IconButton{Icon: lucide.Pin, LabelFunc: label(pinned, "Unpin", "Pin"), Selected: pinned, TestID: "pin", OnPress: func() { s.mark(d.note.ID, togglePin) }},
 		ui.IconButton{Icon: lucide.Star, LabelFunc: label(starred, "Remove from favorites", "Add to favorites"), Selected: starred, TestID: "star", OnPress: func() { s.mark(d.note.ID, toggleStar) }},
 		ui.Menu{TestID: "note-menu", Align: core.AlignEnd, Trigger: ui.Button{Icon: lucide.Ellipsis, Label: "Notebooks, color and history", Variant: ui.ButtonGhost, Side: 28},
