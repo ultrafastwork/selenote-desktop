@@ -8,8 +8,8 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 
-	"sealnote.local/desktop/internal/archive"
-	"sealnote.local/desktop/internal/notesnook"
+	"github.com/ultrafastwork/selenote-desktop/internal/archive"
+	"github.com/ultrafastwork/selenote-desktop/internal/notesnook"
 )
 
 const shownProblems = 100
@@ -67,7 +67,7 @@ func (s *state) importPanel(cx *core.Scope) core.Node {
 			return s.dialog("Import finished", "", []core.Node{ui.Button{Text: "Done", TestID: "import-done", OnPress: func() { s.openPanel(panelNone) }}},
 				core.Scroll{Style: core.Style{MaxHeight: core.Pt(320)}, Children: []core.Node{core.Text{TestID: "import-report", Content: report, Selectable: core.SelectableOn, Style: ui.TypeBody}}})
 		}
-		return s.dialog("Import notes", "Choose a zip file that Sealnote or Notesnook exported. In Notesnook, open Settings, go to Backup & export under Import & export, and export all notes as HTML. Notebooks, tags, colors, favorites, dates and attachments come along.",
+		return s.dialog("Import notes", "Choose a zip file that Selenote or Notesnook exported. In Notesnook, open Settings, go to Backup & export under Import & export, and export all notes as HTML. Notebooks, tags, colors, favorites, dates and attachments come along.",
 			[]core.Node{s.cancel(), s.submit("Choose zip file…", "choose-export", choose)},
 			core.Text{Content: "The zip file itself is not encrypted. Delete it once you have checked your notes.", Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
 			core.Show{When: s.busy.Get, Then: func(*core.Scope) core.Node {

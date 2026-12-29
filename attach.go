@@ -14,8 +14,8 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
-	"sealnote.local/desktop/internal/notedoc"
-	"sealnote.local/desktop/internal/vault"
+	"github.com/ultrafastwork/selenote-desktop/internal/notedoc"
+	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
 // pictureEdge is the longer side pictures are decoded at, which keeps a note full of photos from filling the memory.

@@ -21,7 +21,7 @@ vault key (256 random bits) ──HKDF──> notes key, files key, local key
 
 ## Notes
 
-Each note is JSON, padded to a multiple of 256 bytes and sealed with XChaCha20-Poly1305 under a random 24-byte nonce. The associated data is `sealnote/v1/note/<id>/<rev>`, so a server cannot swap two notes or relabel an old revision as a new one.
+Each note is JSON, padded to a multiple of 256 bytes and sealed with XChaCha20-Poly1305 under a random 24-byte nonce. The associated data is `selenote/v1/note/<id>/<rev>`, so a server cannot swap two notes or relabel an old revision as a new one.
 
 A blob is `nonce || ciphertext || tag`.
 
@@ -29,7 +29,7 @@ A notebook, a shortcut to a tag and a replaced recovery key's copy of the vault 
 
 ## Attachments
 
-Each is padded and sealed whole under the files key, with `sealnote/v1/file/<id>` as the associated data. The id is random, so equal files cannot be recognized. A file never changes. The server learns that something is an attachment, its size and when it came.
+Each is padded and sealed whole under the files key, with `selenote/v1/file/<id>` as the associated data. The id is random, so equal files cannot be recognized. A file never changes. The server learns that something is an attachment, its size and when it came.
 
 A file is written unencrypted only when the user saves a copy or exports the notes.
 

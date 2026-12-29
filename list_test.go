@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"sealnote.local/desktop/internal/vault"
+	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
 func TestRows(t *testing.T) {

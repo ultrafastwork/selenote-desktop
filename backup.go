@@ -12,11 +12,11 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 
-	"sealnote.local/desktop/internal/vault"
+	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
 const (
-	backupSuffix = ".sealnote"
+	backupSuffix = ".selenote"
 	// backupCheck is how often the app looks whether a backup is due.
 	backupCheck = time.Hour
 	usualKeep   = 5
@@ -66,7 +66,7 @@ func ownBackups(dir, tag, suffix string) ([]string, error) {
 	if tag == "" {
 		return nil, nil
 	}
-	name := regexp.MustCompile(`^Sealnote backup \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d ` + regexp.QuoteMeta(tag+suffix) + `$`)
+	name := regexp.MustCompile(`^Selenote backup \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d ` + regexp.QuoteMeta(tag+suffix) + `$`)
 	files, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
@@ -102,7 +102,7 @@ func writeBackup(ctx context.Context, path string, b vault.Backups, asked bool, 
 	}
 	name, at := "", now
 	for {
-		name = "Sealnote backup " + at.Format("2006-01-02 15.04.05") + " " + b.Tag + backupSuffix
+		name = "Selenote backup " + at.Format("2006-01-02 15.04.05") + " " + b.Tag + backupSuffix
 		if !slices.Contains(old, name) {
 			break
 		}
@@ -257,7 +257,7 @@ func (s *state) backupStatus() string {
 
 func (s *state) backupItems(button func(text, id string, do func()) core.Node) []ui.SettingsItem {
 	return []ui.SettingsItem{
-		{ID: "backup-every", Title: "Automatic backups", Description: "Saves an encrypted copy of all your notes and attachments while Sealnote is open, if something changed.", Keywords: []string{"schedule", "copy"},
+		{ID: "backup-every", Title: "Automatic backups", Description: "Saves an encrypted copy of all your notes and attachments while Selenote is open, if something changed.", Keywords: []string{"schedule", "copy"},
 			Control: pick("Automatic backups", "backup-every", backupTimes, func() string { return s.backups.Get().Every }, s.scheduleBackups)},
 		{ID: "backup-folder", Title: "Backup folder", DescriptionFunc: func() string {
 			if dir := s.backups.Get().Dir; dir != "" {
@@ -293,7 +293,7 @@ func newBackupForm(cx *core.Scope) backupForm {
 func (s *state) backupFile(f backupForm) core.Node {
 	return core.View{Style: core.Style{Gap: 6}, Children: []core.Node{
 		ui.Button{Text: "Choose backup…", TestID: "choose-backup", Variant: ui.ButtonSecondary, Disabled: s.busy.Get, OnPress: func() {
-			s.window.PickFiles(core.PickFilesOptions{Types: []string{backupSuffix}, TypesName: "Sealnote backups", Title: "Choose a backup"}, func(files []core.File, err error) {
+			s.window.PickFiles(core.PickFilesOptions{Types: []string{backupSuffix}, TypesName: "Selenote backups", Title: "Choose a backup"}, func(files []core.File, err error) {
 				if err != nil {
 					s.problem.Set(explain(err))
 				} else if len(files) > 0 {
@@ -406,7 +406,7 @@ func (s *state) restoreScreen(cx *core.Scope) core.Node {
 			return nil
 		}, func() { s.enter(v, screenNotes) })
 	}
-	return s.card(cx, "Restore a backup", "Choose a file that Sealnote's automatic backups made. If you sync and your server still works, go back and sign in instead: it has your latest notes.",
+	return s.card(cx, "Restore a backup", "Choose a file that Selenote's automatic backups made. If you sync and your server still works, go back and sign in instead: it has your latest notes.",
 		s.backupFile(f),
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			if f.byKey.Get() {

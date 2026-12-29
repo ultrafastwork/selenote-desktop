@@ -1,5 +1,5 @@
-name: Sealnote
-id: local.sealnote.desktop
+name: Selenote
+id: io.github.ultrafastwork.selenote
 version: 0.1.0
 
 # macOS and iOS use assets/AppIcon.icon with Xcode 26 or later. macOS also

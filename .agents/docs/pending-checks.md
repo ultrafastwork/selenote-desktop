@@ -5,7 +5,7 @@ Checks that open real windows and take the keyboard. **Ask before running them:*
 To try the app by hand without touching a real vault, build it under another id, which gives it a data folder of its own:
 
 ```powershell
-nsgo build -target windows_x64 -installers=false -name 'Sealnote Trial' -id local.sealnote.trial -output <folder>
+nsgo build -target windows_x64 -installers=false -name 'Selenote Trial' -id io.github.ultrafastwork.selenote.trial -output <folder>
 ```
 
 ## Not seen in a real window yet

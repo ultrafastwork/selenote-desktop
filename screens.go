@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
-	"sealnote.local/desktop/internal/vault"
+	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
 func (s *state) root(cx *core.Scope) core.Node {
@@ -78,7 +78,7 @@ func link(text, id string, press func()) core.Node {
 }
 
 func (s *state) welcomeScreen(cx *core.Scope) core.Node {
-	return s.card(cx, "Welcome to Sealnote", "Your notes are encrypted on this device. Nobody else can read them, and that includes the server you sync with.",
+	return s.card(cx, "Welcome to Selenote", "Your notes are encrypted on this device. Nobody else can read them, and that includes the server you sync with.",
 		ui.Button{Text: "Create a new vault", TestID: "go-create", OnPress: func() { s.show(screenCreate) }},
 		ui.Button{Text: "Sign in to an existing one", TestID: "go-signin", Variant: ui.ButtonSecondary, OnPress: func() { s.show(screenSignIn) }},
 		ui.Button{Text: "Restore a backup", TestID: "go-restore", Variant: ui.ButtonSecondary, OnPress: func() { s.show(screenRestore) }},
@@ -142,7 +142,7 @@ func (s *state) unlockScreen(cx *core.Scope) core.Node {
 			return err
 		}, func() { s.enter(v, screenNotes) })
 	}
-	return s.card(cx, "Unlock Sealnote", "Enter your password to open your notes.",
+	return s.card(cx, "Unlock Selenote", "Enter your password to open your notes.",
 		s.field("Password", "password", password, true, true, unlock),
 		s.issue(cx),
 		s.submit("Unlock", "unlock", unlock),

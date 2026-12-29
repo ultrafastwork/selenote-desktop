@@ -1,4 +1,4 @@
-module sealnote.local/desktop
+module github.com/ultrafastwork/selenote-desktop
 
 go 1.27.5
 

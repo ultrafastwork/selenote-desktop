@@ -11,8 +11,8 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 	uirich "github.com/nsgo-dev/nsgo/ui/richeditor"
 
-	"sealnote.local/desktop/internal/notedoc"
-	"sealnote.local/desktop/internal/vault"
+	"github.com/ultrafastwork/selenote-desktop/internal/notedoc"
+	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
 // naming is what the notebook dialog does: edit the notebook id, or make one in parent and put note in it.
@@ -225,7 +225,7 @@ func (s *state) historyPanel(cx *core.Scope) core.Node {
 	h := s.history.GetUntracked()
 	chosen := core.NewSignal(cx, 0)
 	if len(h.versions) == 0 {
-		return s.dialog("Version history", "There are no earlier versions of this note on this device yet. Sealnote keeps one when you change a note after a pause, and every few minutes while you write.",
+		return s.dialog("Version history", "There are no earlier versions of this note on this device yet. Selenote keeps one when you change a note after a pause, and every few minutes while you write.",
 			[]core.Node{ui.Button{Text: "Close", OnPress: func() { s.openPanel(panelNone) }}})
 	}
 	var items []core.Node

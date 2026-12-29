@@ -10,8 +10,8 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
-	"sealnote.local/desktop/internal/servertest"
-	"sealnote.local/desktop/internal/vault"
+	"github.com/ultrafastwork/selenote-desktop/internal/servertest"
+	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
 const textbox = "id:editor >> role:textbox"
@@ -305,7 +305,7 @@ func TestEverythingTravels(t *testing.T) {
 	first.Press("id:history")
 	first.WaitFor("id:version-text", patience)
 	first.Advance(time.Second)
-	for _, text := range []string{"This version cannot be shown.", "This note cannot be shown. A newer version of Sealnote may have written it."} {
+	for _, text := range []string{"This version cannot be shown.", "This note cannot be shown. A newer version of Selenote may have written it."} {
 		if hasText(first, text) {
 			t.Error(text)
 		}

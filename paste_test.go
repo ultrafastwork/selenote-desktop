@@ -12,8 +12,8 @@ import (
 	"github.com/nsgo-dev/nsgo/base/richeditor"
 	"github.com/nsgo-dev/nsgo/core"
 
-	"sealnote.local/desktop/internal/notedoc"
-	"sealnote.local/desktop/internal/vault"
+	"github.com/ultrafastwork/selenote-desktop/internal/notedoc"
+	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
 func htmlFormat(fragment string) []byte {

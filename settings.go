@@ -136,20 +136,20 @@ func (s *state) settings(cx *core.Scope) []ui.SettingsCategory {
 			}},
 		}},
 		{ID: pageDesktop, Section: "Customization", Title: "Desktop", Icon: lucide.Monitor, Groups: []ui.SettingsGroup{{Title: "Desktop", Items: []ui.SettingsItem{
-			{ID: "login", Title: "Start with Windows", Description: "Opens Sealnote, locked, when you sign in to Windows.", Keywords: []string{"startup", "login"},
+			{ID: "login", Title: "Start with Windows", Description: "Opens Selenote, locked, when you sign in to Windows.", Keywords: []string{"startup", "login"},
 				Control: ui.Switch{Label: "Start with Windows", TestID: "at-login", Checked: atLogin.Get, OnChange: func(on bool) {
 					desktop.SetLaunchAtLogin(cx, on)
 					desktop.LaunchAtLogin(cx, atLogin.Set) // Windows can refuse
 				}}},
 			{ID: "minimize", Title: "Minimize to the system tray", Description: "The minimize button hides the window behind an icon by the clock.",
 				Control: toggle("Minimize to the system tray", "minimize-tray", func(p prefs) bool { return p.MinimizeToTray }, func(p *prefs, on bool) { p.MinimizeToTray = on })},
-			{ID: "close", Title: "Close to the system tray", Description: "The close button hides the window too, and Sealnote keeps running. Your notes still lock by themselves.",
+			{ID: "close", Title: "Close to the system tray", Description: "The close button hides the window too, and Selenote keeps running. Your notes still lock by themselves.",
 				Control: toggle("Close to the system tray", "close-tray", func(p prefs) bool { return p.CloseToTray }, func(p *prefs, on bool) { p.CloseToTray = on })},
 		}}}},
 
 		{ID: pagePrivacy, Section: "Privacy and security", Title: "Lock and privacy", Icon: lucide.ShieldCheck, Groups: []ui.SettingsGroup{
 			{Title: "Lock", Items: []ui.SettingsItem{
-				{ID: "lock", Title: "Lock when you are away", Description: "How long the computer may go unused before Sealnote asks for your password.", Keywords: []string{"timeout", "idle"},
+				{ID: "lock", Title: "Lock when you are away", Description: "How long the computer may go unused before Selenote asks for your password.", Keywords: []string{"timeout", "idle"},
 					Control: pick("Lock when you are away", "lock-after", lockTimes, func() int { return s.prefs.Get().LockAfter }, func(v int) { s.prefer(func(p *prefs) { p.LockAfter = v }) })},
 			}},
 			{Title: "Privacy", Items: []ui.SettingsItem{hide}},
@@ -157,7 +157,7 @@ func (s *state) settings(cx *core.Scope) []ui.SettingsCategory {
 
 		{ID: pageBackup, Section: "Your notes", Title: "Backup", Icon: lucide.DatabaseBackup, Groups: []ui.SettingsGroup{{Title: "Backup", Items: s.backupItems(button)}}},
 		{ID: pageFiles, Section: "Your notes", Title: "Import and export", Icon: lucide.ArrowDownUp, Groups: []ui.SettingsGroup{{Title: "Import and export", Items: []ui.SettingsItem{
-			{ID: "import", Title: "Import notes", Description: "From Notesnook, or from a file that Sealnote exported.", Control: button("Import…", "import", s.openImport)},
+			{ID: "import", Title: "Import notes", Description: "From Notesnook, or from a file that Selenote exported.", Control: button("Import…", "import", s.openImport)},
 			{ID: "export", Title: "Export notes", Description: "Saves all your notes and attachments in one file, which is not encrypted.", Control: button("Export…", "export", s.openExport)},
 		}}}},
 	}

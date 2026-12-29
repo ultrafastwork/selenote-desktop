@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"sealnote.local/desktop/internal/remote"
-	"sealnote.local/desktop/internal/servertest"
+	"github.com/ultrafastwork/selenote-desktop/internal/remote"
+	"github.com/ultrafastwork/selenote-desktop/internal/servertest"
 )
 
 func withFile(id string) string {

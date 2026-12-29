@@ -10,8 +10,8 @@ import (
 	"github.com/nsgo-dev/nsgo/base/richeditor"
 	"golang.org/x/net/html"
 
-	"sealnote.local/desktop/internal/notedoc"
-	"sealnote.local/desktop/internal/vault"
+	"github.com/ultrafastwork/selenote-desktop/internal/notedoc"
+	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
 // page is one note on its way in.

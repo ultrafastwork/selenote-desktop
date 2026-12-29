@@ -6,7 +6,7 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
-	"sealnote.local/desktop/internal/notedoc"
+	"github.com/ultrafastwork/selenote-desktop/internal/notedoc"
 )
 
 // noteNodes fit the code under its line.

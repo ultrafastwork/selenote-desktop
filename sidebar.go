@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
-	"sealnote.local/desktop/internal/vault"
+	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
 const (
@@ -99,7 +99,7 @@ func (s *state) navigation(cx *core.Scope) core.Node {
 	}
 	return core.View{Style: fill, Children: []core.Node{
 		core.View{Style: bar, StyleFunc: line, Children: []core.Node{
-			core.Text{Content: "Sealnote", MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FontWeight: core.FontWeightSemibold, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Padding: core.Edges{Left: 6}})},
+			core.Text{Content: "Selenote", MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FontWeight: core.FontWeightSemibold, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Padding: core.Edges{Left: 6}})},
 			s.lockButton(),
 			s.settingsButton(),
 			ui.IconButton{Icon: lucide.PanelLeft, Label: "Fold the sidebar", TestID: "fold-sidebar", OnPress: func() {

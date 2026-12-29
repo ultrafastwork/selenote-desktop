@@ -18,8 +18,8 @@ import (
 	"sync"
 	"time"
 
-	"sealnote.local/desktop/internal/crypt"
-	"sealnote.local/desktop/internal/remote"
+	"github.com/ultrafastwork/selenote-desktop/internal/crypt"
+	"github.com/ultrafastwork/selenote-desktop/internal/remote"
 )
 
 var (

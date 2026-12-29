@@ -16,8 +16,8 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
-	"sealnote.local/desktop/internal/servertest"
-	"sealnote.local/desktop/internal/vault"
+	"github.com/ultrafastwork/selenote-desktop/internal/servertest"
+	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
 func TestMain(m *testing.M) { nsgotest.Main(m) }

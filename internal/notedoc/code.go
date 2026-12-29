@@ -27,7 +27,7 @@ func lexer(name string) chroma.Lexer {
 	return lexers.Get(name)
 }
 
-// LanguageID is the ID for a language's name or alias, such as "js". One that Sealnote does not know stays as it is.
+// LanguageID is the ID for a language's name or alias, such as "js". One that Selenote does not know stays as it is.
 func LanguageID(name string) string {
 	name = strings.ToLower(strings.TrimSpace(name))
 	for _, l := range Languages {
@@ -85,7 +85,7 @@ const indent = "  "
 
 // codeKeys are the keys that work differently in a code block.
 func codeKeys() richeditor.Extension {
-	return richeditor.Extension{Name: "sealnoteCode", Keys: func(*richeditor.Schema) map[string]richeditor.Command {
+	return richeditor.Extension{Name: "selenoteCode", Keys: func(*richeditor.Schema) map[string]richeditor.Command {
 		return map[string]richeditor.Command{"Tab": shift(true), "Shift-Tab": shift(false), "Enter": newLine, "Mod-a": selectCode}
 	}}
 }
@@ -258,9 +258,9 @@ func colorize(language, code string) []colored {
 
 // highlighting colors code blocks. The colors are not in the document.
 func highlighting() richeditor.Extension {
-	return richeditor.Extension{Name: "sealnoteHighlighting", Plugins: func(*richeditor.Schema) []*richeditor.Plugin {
+	return richeditor.Extension{Name: "selenoteHighlighting", Plugins: func(*richeditor.Schema) []*richeditor.Plugin {
 		known := map[*richeditor.Node][]colored{} // nodes never change
-		return []*richeditor.Plugin{{Key: "sealnoteHighlighting", Decorations: func(s *state) []richeditor.Decoration {
+		return []*richeditor.Plugin{{Key: "selenoteHighlighting", Decorations: func(s *state) []richeditor.Decoration {
 			var out []richeditor.Decoration
 			next := map[*richeditor.Node][]colored{}
 			s.Doc.Descendants(func(n *richeditor.Node, pos int, _ *richeditor.Node, _ int) bool {

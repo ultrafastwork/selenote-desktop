@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
-	"sealnote.local/desktop/internal/vault"
+	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
 func TestBackupDue(t *testing.T) {
@@ -65,8 +65,8 @@ func TestWriteBackup(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer v.Close()
-	others := []string{"Sealnote backup 2020-01-01 10.00.00 ffffff.sealnote", "Sealnote backup 2020-01-01 10.00.00 aaaaaa (copy).sealnote", "holiday.jpg"}
-	for _, n := range append(others, "Sealnote backup 2020-01-01 10.00.00 aaaaaa.sealnote.part") {
+	others := []string{"Selenote backup 2020-01-01 10.00.00 ffffff.selenote", "Selenote backup 2020-01-01 10.00.00 aaaaaa (copy).selenote", "holiday.jpg"}
+	for _, n := range append(others, "Selenote backup 2020-01-01 10.00.00 aaaaaa.selenote.part") {
 		if err := os.WriteFile(filepath.Join(dir, n), []byte("x"), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -212,7 +212,7 @@ func TestRestoreScreens(t *testing.T) {
 	if err := v.SetBackups(vault.Backups{Every: "week", Dir: dir, Keep: 10, Tag: "aaaaaa", Last: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
-	copied := filepath.Join(dir, "copy.sealnote")
+	copied := filepath.Join(dir, "copy.selenote")
 	if err := errors.Join(vault.Backup(t.Context(), old, copied), v.Close()); err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +220,7 @@ func TestRestoreScreens(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "vault.db")
 	app := startApp(t, path)
-	app.PickFiles = func(nsgotest.FilePick) []core.File { return []core.File{{Name: "copy.sealnote", Path: copied}} }
+	app.PickFiles = func(nsgotest.FilePick) []core.File { return []core.File{{Name: "copy.selenote", Path: copied}} }
 	app.Press("id:go-restore")
 	app.WaitFor("id:choose-backup", patience)
 	app.Press("id:restore")
@@ -245,7 +245,7 @@ func TestRestoreScreens(t *testing.T) {
 		t.Fatal("the note is not there")
 	}
 	// The restored vault goes on making backups, under a tag of its own.
-	app.WaitUntil(patience, func() bool { return strings.Contains(strings.Join(filesIn(t, dir), "\n"), "Sealnote backup ") })
+	app.WaitUntil(patience, func() bool { return strings.Contains(strings.Join(filesIn(t, dir), "\n"), "Selenote backup ") })
 	if strings.Contains(strings.Join(filesIn(t, dir), "\n"), "aaaaaa") {
 		t.Fatal("it takes the backups of the old device for its own")
 	}

@@ -18,8 +18,8 @@ import (
 
 	"github.com/nsgo-dev/nsgo/base/richeditor"
 
-	"sealnote.local/desktop/internal/notedoc"
-	"sealnote.local/desktop/internal/vault"
+	"github.com/ultrafastwork/selenote-desktop/internal/notedoc"
+	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
 // ErrNotExport says that a zip has no notes in it.

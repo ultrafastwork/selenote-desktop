@@ -50,7 +50,7 @@ func Schema() (*richeditor.Schema, error) {
 
 // keys bind what the editor's own parts do not, and go before them.
 func keys(o Options) richeditor.Extension {
-	return richeditor.Extension{Name: "sealnoteKeys", Keys: func(*richeditor.Schema) map[string]richeditor.Command {
+	return richeditor.Extension{Name: "selenoteKeys", Keys: func(*richeditor.Schema) map[string]richeditor.Command {
 		out := map[string]richeditor.Command{
 			"Mod-Shift-7": Toggle(OrderedList),
 			"Mod-Shift-8": Toggle(BulletList),
@@ -78,7 +78,7 @@ func keys(o Options) richeditor.Extension {
 	}}
 }
 
-// Address makes what a user wrote the address of a link, or "" when it is none that Sealnote opens.
+// Address makes what a user wrote the address of a link, or "" when it is none that Selenote opens.
 func Address(text string) string {
 	text = strings.TrimSpace(text)
 	low := strings.ToLower(text)

@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/nsgo/base/richeditor"
 )
 
-const markdownKey = "sealnoteMarkdown"
+const markdownKey = "selenoteMarkdown"
 
 // hidden stands for each position that is no text a rule may read: code, and what is not text.
 const hidden = '\uFFFC'

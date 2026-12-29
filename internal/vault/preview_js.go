@@ -8,7 +8,7 @@ import (
 	"io"
 	"strings"
 
-	"sealnote.local/desktop/internal/crypt"
+	"github.com/ultrafastwork/selenote-desktop/internal/crypt"
 )
 
 func init() { sql.Register("sqlite", noDB{}) }

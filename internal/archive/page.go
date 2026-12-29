@@ -12,8 +12,8 @@ import (
 	"github.com/nsgo-dev/nsgo/base/richeditor"
 	"golang.org/x/net/html"
 
-	"sealnote.local/desktop/internal/notedoc"
-	"sealnote.local/desktop/internal/vault"
+	"github.com/ultrafastwork/selenote-desktop/internal/notedoc"
+	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
 const look = `
@@ -88,7 +88,7 @@ func writePage(w io.Writer, n vault.Note, notebooks []string, body string) error
 }
 
 func writeIndex(w io.Writer, notes []note, now time.Time) error {
-	v := view{Title: "Notes from Sealnote", Look: look, About: []string{"Exported " + now.Format(when), "These files are not encrypted: anyone who has them can read them."}}
+	v := view{Title: "Notes from Selenote", Look: look, About: []string{"Exported " + now.Format(when), "These files are not encrypted: anyone who has them can read them."}}
 	for _, n := range notes {
 		v.Notes = append(v.Notes, entry{template.URL(link("index.html", n.Page)), strings.TrimSuffix(n.Page, ".html")})
 	}

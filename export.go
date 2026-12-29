@@ -13,8 +13,8 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 
-	"sealnote.local/desktop/internal/archive"
-	"sealnote.local/desktop/internal/vault"
+	"github.com/ultrafastwork/selenote-desktop/internal/archive"
+	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
 func (s *state) openExport() {
@@ -25,7 +25,7 @@ func (s *state) openExport() {
 
 // writeExport puts the notes of v into a new file in dir and returns its path. It has its name only once it is whole.
 func writeExport(ctx context.Context, v *vault.Vault, dir string, progress func(done, all int)) (name string, rep archive.Report, err error) {
-	stem := filepath.Join(dir, "Sealnote export "+time.Now().Format("2006-01-02"))
+	stem := filepath.Join(dir, "Selenote export "+time.Now().Format("2006-01-02"))
 	name = stem + ".zip"
 	for i := 2; ; i++ {
 		if _, err := os.Lstat(name); errors.Is(err, fs.ErrNotExist) {
@@ -35,7 +35,7 @@ func writeExport(ctx context.Context, v *vault.Vault, dir string, progress func(
 		}
 		name = fmt.Sprintf("%s (%d).zip", stem, i)
 	}
-	f, err := os.CreateTemp(dir, "Sealnote export *.part") // readable by this user alone where the system knows such a thing
+	f, err := os.CreateTemp(dir, "Selenote export *.part") // readable by this user alone where the system knows such a thing
 	if err != nil {
 		return "", rep, err
 	}
@@ -96,7 +96,7 @@ func (s *state) exportPanel(cx *core.Scope) core.Node {
 				ui.Button{Text: "Done", TestID: "export-done", OnPress: func() { s.openPanel(panelNone) }},
 			}, core.Scroll{Style: core.Style{MaxHeight: core.Pt(320)}, Children: []core.Node{core.Text{TestID: "export-report", ContentFunc: report.Get, Selectable: core.SelectableOn, Style: ui.TypeBody}}})
 		}
-		return s.dialog("Export notes", "This saves all your notes and attachments in one zip file, with a web page for each note. Sealnote can import it again. Old versions of notes are left out.",
+		return s.dialog("Export notes", "This saves all your notes and attachments in one zip file, with a web page for each note. Selenote can import it again. Old versions of notes are left out.",
 			[]core.Node{s.cancel(), s.submit("Choose folder…", "choose-folder", choose)},
 			core.Text{Content: "The file will not be encrypted. Anyone who has it can read your notes, so keep it somewhere safe or delete it when you are done.", Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})},
 			s.field("Vault password", "password", password, true, true, choose),

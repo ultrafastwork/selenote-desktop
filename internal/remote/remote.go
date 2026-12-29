@@ -1,4 +1,4 @@
-// Package remote speaks the sync server's protocol, described in .agents/docs/protocol.md of the sealnote-server repository.
+// Package remote speaks the sync server's protocol, described in .agents/docs/protocol.md of the selenote-server repository.
 package remote
 
 import (
@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"sealnote.local/desktop/internal/crypt"
+	"github.com/ultrafastwork/selenote-desktop/internal/crypt"
 )
 
 const maxResponse = 64 << 20

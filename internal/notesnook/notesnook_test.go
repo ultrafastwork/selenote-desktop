@@ -14,8 +14,8 @@ import (
 
 	"github.com/nsgo-dev/nsgo/base/richeditor"
 
-	"sealnote.local/desktop/internal/notedoc"
-	"sealnote.local/desktop/internal/vault"
+	"github.com/ultrafastwork/selenote-desktop/internal/notedoc"
+	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
 const picture = "0a1b2c3d4e5f6071-beach photo.png"
@@ -164,11 +164,11 @@ func TestImport(t *testing.T) {
 	}
 }
 
-// TestRealExport imports the export SEALNOTE_EXPORT names, for trying one by hand. It prints counts, never content.
+// TestRealExport imports the export SELENOTE_EXPORT names, for trying one by hand. It prints counts, never content.
 func TestRealExport(t *testing.T) {
-	name := os.Getenv("SEALNOTE_EXPORT")
+	name := os.Getenv("SELENOTE_EXPORT")
 	if name == "" {
-		t.Skip("SEALNOTE_EXPORT is not set")
+		t.Skip("SELENOTE_EXPORT is not set")
 	}
 	r, err := zip.OpenReader(name)
 	must(t, err)

@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"sealnote.local/desktop/internal/servertest"
+	"github.com/ultrafastwork/selenote-desktop/internal/servertest"
 )
 
 func backup(t *testing.T, path string) string {
 	t.Helper()
-	to := filepath.Join(t.TempDir(), "copy of it.sealnote")
+	to := filepath.Join(t.TempDir(), "copy of it.selenote")
 	must(t, Backup(t.Context(), path, to))
 	return to
 }

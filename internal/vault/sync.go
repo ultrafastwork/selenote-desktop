@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"time"
 
-	"sealnote.local/desktop/internal/crypt"
-	"sealnote.local/desktop/internal/remote"
+	"github.com/ultrafastwork/selenote-desktop/internal/crypt"
+	"github.com/ultrafastwork/selenote-desktop/internal/remote"
 )
 
 func saveAccount(x execer, box *crypt.Box, a *account) error {

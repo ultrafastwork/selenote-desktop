@@ -13,8 +13,8 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
-	"sealnote.local/desktop/internal/notedoc"
-	"sealnote.local/desktop/internal/vault"
+	"github.com/ultrafastwork/selenote-desktop/internal/notedoc"
+	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
 const sampleDoc = `{"type":"doc","content":[
@@ -24,7 +24,7 @@ const sampleDoc = `{"type":"doc","content":[
 {"type":"taskItem","attrs":{"checked":true},"content":[{"type":"paragraph","content":[{"type":"text","text":"Encrypt every note on the device"}]}]},
 {"type":"taskItem","attrs":{"checked":false},"content":[{"type":"paragraph","content":[{"type":"text","text":"Import old notes"}]}]}]},
 {"type":"blockquote","content":[{"type":"paragraph","content":[{"type":"text","text":"The server stores what it cannot read."}]}]},
-{"type":"paragraph","content":[{"type":"text","text":"Start it with "},{"type":"text","marks":[{"type":"code"}],"text":"sealnote-server"},{"type":"text","text":" behind a proxy."}]}]}`
+{"type":"paragraph","content":[{"type":"text","text":"Start it with "},{"type":"text","marks":[{"type":"code"}],"text":"selenote-server"},{"type":"text","text":" behind a proxy."}]}]}`
 
 // formatsDoc has what the editor can write, first what the toolbar shows.
 const formatsDoc = `{"type":"doc","content":[
@@ -78,7 +78,7 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 		return vault.Note{Title: title, Text: text, Created: at, Updated: at, Tags: tags,
 			Doc: `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"` + text + `"}]}]}`}
 	}
-	plan := note("Release plan", "Ship the first private release to two devices and use it daily before inviting anyone else. This week", 0, "projects", "sealnote")
+	plan := note("Release plan", "Ship the first private release to two devices and use it daily before inviting anyone else. This week", 0, "projects", "selenote")
 	plan.Doc, plan.Pinned, plan.Starred = sampleDoc, true, true
 	recipe := note("Rendang", "Coconut milk, galangal, lemongrass, and three hours of patience on a low flame.", 1, "recipes")
 	recipe.Starred = true
@@ -151,7 +151,7 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 		app.Screenshot(name + "/tab-" + tab)
 	}
 	app.Post(func() {
-		s.backups.Set(vault.Backups{Every: "day", Dir: `E:\Backups\Sealnote`, Keep: 5, Last: time.Date(2026, 12, 29, 9, 30, 0, 0, time.Local)})
+		s.backups.Set(vault.Backups{Every: "day", Dir: `E:\Backups\Selenote`, Keep: 5, Last: time.Date(2026, 12, 29, 9, 30, 0, 0, time.Local)})
 	})
 	app.Press("id:open-settings")
 	app.WaitFor("id:page-sync", patience)

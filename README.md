@@ -1,6 +1,6 @@
-# Sealnote
+# Selenote
 
-An end-to-end encrypted notes app for the desktop, written in Go with [NSGo](https://nsgo.dev). Notes are encrypted on your device and can sync through [your own server](../sealnote-server), which cannot read them.
+An end-to-end encrypted notes app for the desktop, written in Go with [NSGo](https://nsgo.dev). Notes are encrypted on your device and can sync through [your own server](../selenote-server), which cannot read them.
 
 ```powershell
 go install github.com/nsgo-dev/nsgo/cmd/nsgo@latest

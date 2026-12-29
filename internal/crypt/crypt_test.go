@@ -130,8 +130,8 @@ func TestRecoveryKey(t *testing.T) {
 
 // knownKeys are the login and wrapping keys of the password, then those of the recovery key.
 var knownKeys = [4]string{
-	"401001aa212d30c4d6912ddb2819e592f2942c9c19890e6f8e85d9451c3a14e4",
-	"32d758d4881b16ea3acee932fcde71b226c07723a0fa62fd215f6f82bc2091f3",
-	"f7a5734764aaee94a535c7c709e280ea64d18a1c9e0a79df7341a39166eadf4b",
-	"958c84539ef3a40d3bfbccca8bedd06203deb55829a76f2f5c1fee1329b7d22a",
+	"e6be9643a2b8a311b8b118f7b4eb0036d0231e4936a70ed32aae8e869d90f1c0",
+	"a60df95e356571a5f98c2afa5b2dd316fa08c88f320f4f333ef7c3d9fcee0665",
+	"e0aca821d7ffdfc1a16a3bd38d7458fce57087a767fd5cba8026e5c2165ae9ca",
+	"69fb9b7e7dfb7ed6283f9f45d055bfd4649575df7b9150f53938b81603236f06",
 }

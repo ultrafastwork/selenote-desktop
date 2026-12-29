@@ -14,9 +14,9 @@ import (
 	"strings"
 	"testing"
 
-	"sealnote.local/desktop/internal/crypt"
-	"sealnote.local/desktop/internal/remote"
-	"sealnote.local/desktop/internal/servertest"
+	"github.com/ultrafastwork/selenote-desktop/internal/crypt"
+	"github.com/ultrafastwork/selenote-desktop/internal/remote"
+	"github.com/ultrafastwork/selenote-desktop/internal/servertest"
 )
 
 const (

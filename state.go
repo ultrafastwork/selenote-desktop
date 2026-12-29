@@ -16,11 +16,11 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/nsgo-dev/nsgo/ui"
 
-	"sealnote.local/desktop/internal/archive"
-	"sealnote.local/desktop/internal/crypt"
-	"sealnote.local/desktop/internal/notesnook"
-	"sealnote.local/desktop/internal/remote"
-	"sealnote.local/desktop/internal/vault"
+	"github.com/ultrafastwork/selenote-desktop/internal/archive"
+	"github.com/ultrafastwork/selenote-desktop/internal/crypt"
+	"github.com/ultrafastwork/selenote-desktop/internal/notesnook"
+	"github.com/ultrafastwork/selenote-desktop/internal/remote"
+	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
 const (
@@ -746,11 +746,11 @@ func explain(err error) string {
 	case errors.Is(err, zip.ErrFormat), errors.Is(err, notesnook.ErrNotExport):
 		return "This is not a zip file of exported notes. A Notesnook backup (.nnbackupz) does not work here."
 	case errors.Is(err, vault.ErrNotBackup):
-		return "This is not a Sealnote backup, or it is damaged."
+		return "This is not a Selenote backup, or it is damaged."
 	case errors.Is(err, errBackupFolder):
 		return "The backup folder cannot be found. Is its drive connected?"
 	case errors.Is(err, archive.ErrNewer):
-		return "A newer version of Sealnote made this file. Update Sealnote to import it."
+		return "A newer version of Selenote made this file. Update Selenote to import it."
 	case errors.Is(err, vault.ErrTampered):
 		return "Sync stopped: the server sent data that does not match this vault."
 	case errors.Is(err, crypt.ErrWeakKDF):

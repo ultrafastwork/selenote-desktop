@@ -10,8 +10,8 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 	uirich "github.com/nsgo-dev/nsgo/ui/richeditor"
 
-	"sealnote.local/desktop/internal/notedoc"
-	"sealnote.local/desktop/internal/vault"
+	"github.com/ultrafastwork/selenote-desktop/internal/notedoc"
+	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
 const (
@@ -48,7 +48,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 	if err != nil {
 		// Showing an empty editor would invite writing over the note.
 		return core.View{Style: core.Style{Padding: core.All(24)}, Children: []core.Node{
-			core.Text{Content: "This note cannot be shown. A newer version of Sealnote may have written it.", Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})}}}
+			core.Text{Content: "This note cannot be shown. A newer version of Selenote may have written it.", Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})}}}
 	}
 	d.session = session
 	title := core.NewSignal(cx, d.note.Title)

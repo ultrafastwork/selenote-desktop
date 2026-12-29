@@ -1,4 +1,4 @@
-// Command Sealnote is a desktop app for end-to-end encrypted notes.
+// Command Selenote is a desktop app for end-to-end encrypted notes.
 package main
 
 import (

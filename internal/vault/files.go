@@ -9,13 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"sealnote.local/desktop/internal/remote"
+	"github.com/ultrafastwork/selenote-desktop/internal/remote"
 )
 
 // A note's document names its attachments by one of these and the file's ID, as the source of an image node.
 const (
-	ImagePrefix = "sealnote-image:"
-	FilePrefix  = "sealnote-file:"
+	ImagePrefix = "selenote-image:"
+	FilePrefix  = "selenote-file:"
 )
 
 const (
@@ -25,7 +25,7 @@ const (
 	keepRemote = 7 * 24 * time.Hour
 )
 
-var fileRef = regexp.MustCompile(`sealnote-(?:image|file):([0-9a-f]{32})`)
+var fileRef = regexp.MustCompile(`selenote-(?:image|file):([0-9a-f]{32})`)
 
 func fileRefs(doc string) []string {
 	if !strings.Contains(doc, ImagePrefix) && !strings.Contains(doc, FilePrefix) {

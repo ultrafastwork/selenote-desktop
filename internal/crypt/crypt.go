@@ -1,4 +1,4 @@
-// Package crypt holds every cryptographic step Sealnote takes. The design is described in .agents/docs/encryption.md: change that file with this one.
+// Package crypt holds every cryptographic step Selenote takes. The design is described in .agents/docs/encryption.md: change that file with this one.
 package crypt
 
 import (
@@ -70,7 +70,7 @@ func PasswordKeys(password string, k KDF) (Keys, error) {
 	// The same password typed on another system may be composed differently.
 	master := argon2.IDKey([]byte(norm.NFC.String(password)), k.Salt, k.Time, k.Memory, k.Threads, KeySize)
 	defer clear(master)
-	return Keys{Auth: derive(master, "sealnote/v1/password/auth"), Wrap: derive(master, "sealnote/v1/password/wrap")}, nil
+	return Keys{Auth: derive(master, "selenote/v1/password/auth"), Wrap: derive(master, "selenote/v1/password/wrap")}, nil
 }
 
 var recoveryEncoding = base32.StdEncoding.WithPadding(base32.NoPadding)
@@ -104,12 +104,12 @@ func RecoveryKeys(recovery string) (Keys, error) {
 	if err != nil || len(raw) != recoverySize || len(clean) != recoveryEncoding.EncodedLen(recoverySize) {
 		return Keys{}, ErrRecovery
 	}
-	return Keys{Auth: derive(raw, "sealnote/v1/recovery/auth"), Wrap: derive(raw, "sealnote/v1/recovery/wrap")}, nil
+	return Keys{Auth: derive(raw, "selenote/v1/recovery/auth"), Wrap: derive(raw, "selenote/v1/recovery/wrap")}, nil
 }
 
 func NewVaultKey() []byte { return random(KeySize) }
 
-const wrapContext = "sealnote/v1/vault-key"
+const wrapContext = "selenote/v1/vault-key"
 
 func WrapVaultKey(wrap, vaultKey []byte) []byte {
 	return seal(newAEAD(wrap), vaultKey, []byte(wrapContext))
@@ -129,7 +129,7 @@ type Box struct {
 }
 
 func NewBox(vaultKey []byte) *Box {
-	return &Box{notes: newAEAD(derive(vaultKey, "sealnote/v1/notes")), files: newAEAD(derive(vaultKey, "sealnote/v1/files")), local: newAEAD(derive(vaultKey, "sealnote/v1/local"))}
+	return &Box{notes: newAEAD(derive(vaultKey, "selenote/v1/notes")), files: newAEAD(derive(vaultKey, "selenote/v1/files")), local: newAEAD(derive(vaultKey, "selenote/v1/local"))}
 }
 
 // SealNote encrypts revision rev of the note id. The id and the revision are bound to it, so a server can neither swap two notes nor pass an old revision off as a new one.
@@ -158,7 +158,7 @@ func (b *Box) OpenFile(id string, sealed []byte) ([]byte, error) {
 	return unpad(padded)
 }
 
-func fileContext(id string) []byte { return []byte("sealnote/v1/file/" + id) }
+func fileContext(id string) []byte { return []byte("selenote/v1/file/" + id) }
 
 // SealLocal encrypts what stays on this device: settings and old versions of notes.
 func (b *Box) SealLocal(name string, plain []byte) []byte {
@@ -170,7 +170,7 @@ func (b *Box) OpenLocal(name string, sealed []byte) ([]byte, error) {
 }
 
 func noteContext(id string, rev int64) []byte {
-	return []byte("sealnote/v1/note/" + id + "/" + strconv.FormatInt(rev, 10))
+	return []byte("selenote/v1/note/" + id + "/" + strconv.FormatInt(rev, 10))
 }
 
 // pad hides a note's exact length by filling it up to a multiple of padTo.

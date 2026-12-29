@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"sealnote.local/desktop/internal/vault"
+	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
 // The parts of the vault the list can show. A tag's and a color's are a prefix and the name, a notebook's a prefix and the ID.

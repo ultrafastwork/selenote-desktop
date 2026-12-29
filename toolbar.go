@@ -8,7 +8,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 	uirich "github.com/nsgo-dev/nsgo/ui/richeditor"
 
-	"sealnote.local/desktop/internal/notedoc"
+	"github.com/ultrafastwork/selenote-desktop/internal/notedoc"
 )
 
 // blockLook is how the toolbar shows a kind of block.

@@ -65,7 +65,7 @@ func TestTurnMany(t *testing.T) {
 		want(t, c.name, strings.TrimSuffix(s.HTML(), "<p></p>"), c.want)
 	}
 	// Nothing is lost where code cannot hold it.
-	s := open(t, `<p>one</p><img src="sealnote-image:1"><p>two</p>`)
+	s := open(t, `<p>one</p><img src="selenote-image:1"><p>two</p>`)
 	pick(t, s, "one", "two")
 	before := s.JSON()
 	s.Run(Turn(CodeBlock))
@@ -74,7 +74,7 @@ func TestTurnMany(t *testing.T) {
 
 // TestInsertFiles types after each picture, which must stay.
 func TestInsertFiles(t *testing.T) {
-	a, b := richeditor.Attrs{"src": "sealnote-image:a"}, richeditor.Attrs{"src": "sealnote-file:b"}
+	a, b := richeditor.Attrs{"src": "selenote-image:a"}, richeditor.Attrs{"src": "selenote-file:b"}
 	shape := func(s *richeditor.Session) string {
 		var parts []string
 		for i := range s.State().Doc.ChildCount() {
@@ -88,10 +88,10 @@ func TestInsertFiles(t *testing.T) {
 		before     func(s *richeditor.Session)
 		want       string
 	}{
-		{"empty note", ``, func(*richeditor.Session) {}, "image sealnote-image:a, image sealnote-file:b, paragraph x, image sealnote-image:a, paragraph y"},
-		{"after text", `<p>one</p>`, func(*richeditor.Session) {}, "paragraph one, image sealnote-image:a, image sealnote-file:b, paragraph x, image sealnote-image:a, paragraph y"},
-		{"code", `<pre><code>one</code></pre>`, func(*richeditor.Session) {}, "codeBlock one, image sealnote-image:a, image sealnote-file:b, paragraph x, image sealnote-image:a, paragraph y, paragraph "},
-		{"all selected", `<p>one</p><p>two</p>`, func(s *richeditor.Session) { s.HandleKey("Mod-a") }, "paragraph one, paragraph two, image sealnote-image:a, image sealnote-file:b, paragraph x, image sealnote-image:a, paragraph y"},
+		{"empty note", ``, func(*richeditor.Session) {}, "image selenote-image:a, image selenote-file:b, paragraph x, image selenote-image:a, paragraph y"},
+		{"after text", `<p>one</p>`, func(*richeditor.Session) {}, "paragraph one, image selenote-image:a, image selenote-file:b, paragraph x, image selenote-image:a, paragraph y"},
+		{"code", `<pre><code>one</code></pre>`, func(*richeditor.Session) {}, "codeBlock one, image selenote-image:a, image selenote-file:b, paragraph x, image selenote-image:a, paragraph y, paragraph "},
+		{"all selected", `<p>one</p><p>two</p>`, func(s *richeditor.Session) { s.HandleKey("Mod-a") }, "paragraph one, paragraph two, image selenote-image:a, image selenote-file:b, paragraph x, image selenote-image:a, paragraph y"},
 	} {
 		s := open(t, c.html)
 		c.before(s)
@@ -146,7 +146,7 @@ func TestLinks(t *testing.T) {
 	l := LinkAt(s.State())
 	want(t, "text", l.Text, "this")
 	if s.Run(SetLink(l, l.Text, "javascript:alert(1)")) || s.Run(SetLink(l, l.Text, "file:///c:/x")) {
-		t.Error("a link that Sealnote does not open was made")
+		t.Error("a link that Selenote does not open was made")
 	}
 	s.Run(SetLink(l, l.Text, "a.b/c"))
 	want(t, "linked", s.HTML(), `<p>see <strong><a href="https://a.b/c">this</a></strong> page</p>`)

@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"encoding/base64"
 
-	"sealnote.local/desktop/internal/crypt"
-	"sealnote.local/desktop/internal/remote"
+	"github.com/ultrafastwork/selenote-desktop/internal/crypt"
+	"github.com/ultrafastwork/selenote-desktop/internal/remote"
 )
 
 // CheckPassword returns ErrWrongPassword when password is not the vault's.

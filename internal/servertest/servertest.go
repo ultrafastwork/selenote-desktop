@@ -22,7 +22,7 @@ func must(t *testing.T, err error) {
 // serverDir is found from this file, as tests run in their own package's directory.
 func serverDir() (string, error) {
 	_, file, _, _ := runtime.Caller(0)
-	return filepath.Abs(filepath.Join(filepath.Dir(file), "../../../sealnote-server"))
+	return filepath.Abs(filepath.Join(filepath.Dir(file), "../../../selenote-server"))
 }
 
 // Start runs a server with an empty database until the test ends and returns its address. It skips the test when that repository is missing.
@@ -31,13 +31,13 @@ func Start(t *testing.T) string {
 	dir, err := serverDir()
 	must(t, err)
 	if _, err := os.Stat(filepath.Join(dir, "go.mod")); err != nil {
-		t.Skip("needs the sealnote-server repository beside this one")
+		t.Skip("needs the selenote-server repository beside this one")
 	}
 	exe := filepath.Join(t.TempDir(), "server")
 	if runtime.GOOS == "windows" {
 		exe += ".exe"
 	}
-	build := exec.Command("go", "build", "-o", exe, "./cmd/sealnote-server")
+	build := exec.Command("go", "build", "-o", exe, "./cmd/selenote-server")
 	build.Dir = dir
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build server: %v\n%s", err, out)

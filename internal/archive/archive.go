@@ -1,4 +1,4 @@
-// Package archive writes a vault's notes to a zip that is not encrypted, and reads them back. The zip has a web page for each note, for reading without Sealnote, and data.json, from which Import restores every note as it was.
+// Package archive writes a vault's notes to a zip that is not encrypted, and reads them back. The zip has a web page for each note, for reading without Selenote, and data.json, from which Import restores every note as it was.
 package archive
 
 import (
@@ -17,11 +17,11 @@ import (
 
 	"github.com/nsgo-dev/nsgo/base/richeditor"
 
-	"sealnote.local/desktop/internal/notedoc"
-	"sealnote.local/desktop/internal/vault"
+	"github.com/ultrafastwork/selenote-desktop/internal/notedoc"
+	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
-// ErrNewer says that a later version of Sealnote wrote an archive.
+// ErrNewer says that a later version of Selenote wrote an archive.
 var ErrNewer = errors.New("archive: made by a newer version")
 
 const (
@@ -33,7 +33,7 @@ const (
 
 // data is data.json.
 type data struct {
-	Sealnote  int        `json:"sealnote"` // the version of this format
+	Selenote  int        `json:"selenote"` // the version of this format
 	Notebooks []notebook `json:"notebooks,omitempty"`
 	Tags      []string   `json:"tag_shortcuts,omitempty"`
 	Notes     []note     `json:"notes"`
@@ -121,7 +121,7 @@ func Export(ctx context.Context, v *vault.Vault, w io.Writer, progress func(done
 		return z.CreateHeader(&zip.FileHeader{Name: name, Method: method, Modified: at})
 	}
 	taken := names{"index.html": true, dataName: true, "attachments": true}
-	out := data{Sealnote: version, Tags: v.PinnedTags(), Files: map[string]string{}, Notes: []note{}}
+	out := data{Selenote: version, Tags: v.PinnedTags(), Files: map[string]string{}, Notes: []note{}}
 	books := newShelf(v.Notebooks())
 	for _, b := range books.all {
 		out.Notebooks = append(out.Notebooks, notebook{b.ID, b.Name, b.Description, b.Parent, b.Pinned, b.Updated})
@@ -308,7 +308,7 @@ func Is(r *zip.Reader) bool {
 	}
 	defer in.Close()
 	start, _ := io.ReadAll(io.LimitReader(in, 16))
-	return strings.HasPrefix(string(start), `{"sealnote":`)
+	return strings.HasPrefix(string(start), `{"selenote":`)
 }
 
 // Import brings the notes of an archive into v, beside what is there. A note that v has as it is in the archive is left out, and a notebook of the same name in the same place is used again.
@@ -326,7 +326,7 @@ func Import(ctx context.Context, v *vault.Vault, r *zip.Reader, progress func(do
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return rep, zip.ErrFormat
 	}
-	if in.Sealnote > version {
+	if in.Selenote > version {
 		return rep, ErrNewer
 	}
 	schema, err := notedoc.Schema()

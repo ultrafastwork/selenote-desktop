@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 
-	"sealnote.local/desktop/internal/vault"
+	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
 // prefsKey is where the preferences are in NSGo's storage, which is not encrypted: they are choices from lists and never a word the user wrote.
@@ -233,7 +233,7 @@ func (s *state) followIn(window *core.Scope) {
 // newTray is the icon that brings back a window hidden behind it.
 func (s *state) newTray() *desktop.Tray {
 	return desktop.NewTray(s.app, desktop.TrayOptions{
-		Tooltip: "Sealnote",
+		Tooltip: "Selenote",
 		View: func(cx *core.Scope) core.Node {
 			return core.Icon{SVG: lucide.LockKeyhole(), Style: core.Style{Width: core.Pct(100), Height: core.Pct(100)}, StyleFunc: func() core.Style {
 				if cx.Dark() {
@@ -245,7 +245,7 @@ func (s *state) newTray() *desktop.Tray {
 		OnClick: s.showWindow,
 		Menu: func() []desktop.MenuItem {
 			return []desktop.MenuItem{
-				{Label: "Open Sealnote", OnSelect: s.showWindow},
+				{Label: "Open Selenote", OnSelect: s.showWindow},
 				{Label: "Lock", Disabled: s.screen.GetUntracked() != screenNotes, OnSelect: s.lock},
 				{Separator: true},
 				{Role: desktop.MenuQuit},

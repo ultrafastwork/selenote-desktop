@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"sealnote.local/desktop/internal/vault"
+	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
 func must(t *testing.T, err error) {
@@ -54,9 +54,9 @@ const rich = `{"type":"doc","content":[
 {"type":"paragraph"},
 {"type":"codeBlock","attrs":{"language":"go"},"content":[{"type":"text","text":"a := 1\nb := 2"}]},
 {"type":"taskList","content":[{"type":"taskItem","attrs":{"checked":true},"content":[{"type":"paragraph","content":[{"type":"text","text":"done"}]}]}]},
-{"type":"image","attrs":{"src":"sealnote-image:PIC","alt":"beach photo.png"}},
-{"type":"image","attrs":{"src":"sealnote-file:PDF","alt":"bill #1.pdf"}},
-{"type":"image","attrs":{"src":"sealnote-file:GONE","alt":"gone.zip"}},
+{"type":"image","attrs":{"src":"selenote-image:PIC","alt":"beach photo.png"}},
+{"type":"image","attrs":{"src":"selenote-file:PDF","alt":"bill #1.pdf"}},
+{"type":"image","attrs":{"src":"selenote-file:GONE","alt":"gone.zip"}},
 {"type":"image","attrs":{"src":"https://example.com/track.png","alt":"far"}}]}`
 
 func TestExportAndBack(t *testing.T) {

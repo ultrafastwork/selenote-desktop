@@ -10,7 +10,7 @@ To upgrade NSGo, read its release notes first, then run `go get github.com/nsgo-
 
 ## Trying sync
 
-Run `go run ./cmd/sealnote-server` in `../sealnote-server`, then turn on sync in the app with `http://127.0.0.1:8787`, any email, your vault password and your recovery key.
+Run `go run ./cmd/selenote-server` in `../selenote-server`, then turn on sync in the app with `http://127.0.0.1:8787`, any email, your vault password and your recovery key.
 
 The vault is `vault.db` in the app's folder under `%APPDATA%`.
 
@@ -37,7 +37,7 @@ The vault is `vault.db` in the app's folder under `%APPDATA%`.
 - A `ui.Sidebar` row keeps the `Trailing` it was first given. Pass a node that follows a signal. The same goes for `Leading`, `Content` and `Menu`.
 - Excel copies table rows without the table around them. `wholeTable` in `paste.go` adds it.
 - `nsgotest`'s `Paste` and `DropFiles` skip the test in real windows, so `TestPaste` and `TestAttachments` run fully only headless.
-- An attachment is an `image` node whose source is `sealnote-image:<id>` or `sealnote-file:<id>`. Copy and paste keep image nodes, and would lose a node type of our own.
+- An attachment is an `image` node whose source is `selenote-image:<id>` or `selenote-file:<id>`. Copy and paste keep image nodes, and would lose a node type of our own.
 
 ## The editor
 
@@ -75,7 +75,7 @@ Left out on purpose:
 The format was read from Notesnook's source (`export-notes.ts` and the templates in `packages/core`) in December 2026. The tests use a zip made after it, **not a real export**. To try one, without its content being printed:
 
 ```powershell
-$env:SEALNOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -run TestRealExport -v
+$env:SELENOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -run TestRealExport -v
 ```
 
 - Notebooks are folders. A note in two notebooks is written twice, and the import joins them.
@@ -113,7 +113,7 @@ $env:SEALNOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 - An attachment can be saved as a copy, not opened directly: that would leave it unencrypted in a temporary folder.
 - Tabs are forgotten when the vault locks.
 - A pasted picture is kept as a PNG of up to 48 MB, NSGo's limit for the clipboard. A photo copied as a picture can be larger than its JPEG file.
-- Text pasted from a web page can lose a space that stands alone between two formatted words, because of NSGo's HTML reader. Copying inside Sealnote loses nothing.
+- Text pasted from a web page can lose a space that stands alone between two formatted words, because of NSGo's HTML reader. Copying inside Selenote loses nothing.
 - Which notebooks and sections are folded is forgotten when the app closes.
 - A tag cannot be made, renamed or deleted in the sidebar, only in its notes.
 - Interface text is English only and not yet in NSGo's catalogs.

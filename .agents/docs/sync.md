@@ -1,6 +1,6 @@
 # Sync
 
-The unit is a whole note. The protocol is in `../sealnote-server/.agents/docs/protocol.md`.
+The unit is a whole note. The protocol is in `../selenote-server/.agents/docs/protocol.md`.
 
 Each local note has `base`, the last revision seen on the server, and `edits`, the changes since. An edited note is sealed as revision `base + 1`, the number the server will give it, so the blob on disk is the one that is sent.
 
