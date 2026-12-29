@@ -50,6 +50,7 @@ type importer struct {
 	entries map[string]*zip.File // by path
 	stored  map[string]*zip.File // the attachments folder's, by name
 	added   map[string]string    // the vault's ID of an entry it has
+	linked  map[string]string    // the ID a link gives a note until all are read, by the note's path
 	report  Report
 }
 
@@ -64,7 +65,7 @@ func Import(ctx context.Context, v *vault.Vault, r *zip.Reader, progress func(do
 	if err != nil {
 		return Report{}, err
 	}
-	im := &importer{v: v, schema: schema, entries: map[string]*zip.File{}, stored: map[string]*zip.File{}, added: map[string]string{}}
+	im := &importer{v: v, schema: schema, entries: map[string]*zip.File{}, stored: map[string]*zip.File{}, added: map[string]string{}, linked: map[string]string{}}
 	var files []*zip.File
 	for _, f := range r.File {
 		name := path.Clean(strings.ReplaceAll(f.Name, "\\", "/"))
@@ -88,13 +89,14 @@ func Import(ctx context.Context, v *vault.Vault, r *zip.Reader, progress func(do
 		created     int64
 	}
 	keyOf := func(n vault.Note) key { return key{n.Title, n.Text, n.Created.Unix()} }
-	known := map[key]bool{}
+	known := map[key]string{} // the notes here, by ID
 	for _, n := range v.Notes("") {
-		known[keyOf(n)] = true
+		known[keyOf(n)] = n.ID
 	}
 	// Notesnook writes a note once for each notebook it is in.
 	at := map[key]int{}
 	var notes []vault.Note
+	became := map[string]string{} // the vault's ID of a note, by its path
 	books := newShelf(v.Notebooks())
 	for i, f := range files {
 		if err := ctx.Err(); err != nil {
@@ -114,7 +116,8 @@ func Import(ctx context.Context, v *vault.Vault, r *zip.Reader, progress func(do
 			n.Tags, dir = append(n.Tags, "archived"), "."
 		}
 		k := keyOf(n)
-		if known[k] {
+		if known[k] != "" {
+			became[name] = known[k]
 			im.report.Known++
 			continue
 		}
@@ -123,14 +126,23 @@ func Import(ctx context.Context, v *vault.Vault, r *zip.Reader, progress func(do
 			in = books.find(dir)
 		}
 		if have, ok := at[k]; ok && in != "" && !slices.Contains(notes[have].Notebooks, in) {
+			became[name] = notes[have].ID
 			notes[have].Notebooks = append(notes[have].Notebooks, in)
 			continue
 		}
 		if in != "" {
 			n.Notebooks = []string{in}
 		}
+		became[name] = n.ID
 		at[k] = len(notes)
 		notes = append(notes, n)
+	}
+	final := map[string]string{}
+	for name, id := range im.linked {
+		final[id] = became[name]
+	}
+	for i := range notes {
+		notes[i].Doc = vault.MapNotes(notes[i].Doc, func(id string) string { return cmp.Or(final[id], id) })
 	}
 	tooLarge, err := v.Import(books.added, notes)
 	if err != nil {
@@ -318,6 +330,27 @@ func (im *importer) file(note, href string) (id, name string, ok bool) {
 	}
 	im.added[f.Name] = id
 	return id, name, true
+}
+
+// linkedNote is the address of the note that href names from another, or "" when the export has no such note. All links to one note get the same.
+func (im *importer) linkedNote(note, href string) string {
+	href, _, _ = strings.Cut(strings.TrimSpace(href), "#")
+	for _, h := range []string{href, unescape(href)} {
+		if h == "" || strings.Contains(h, ":") || !noteName.MatchString(h) {
+			continue
+		}
+		// As with attachments, the link of a note in a notebook may be written as if from the top.
+		for _, name := range []string{path.Join(path.Dir(note), h), path.Join(".", h)} {
+			if f := im.entries[name]; f == nil || attachment.MatchString(name) {
+				continue
+			}
+			if im.linked[name] == "" {
+				im.linked[name] = vault.NewID()
+			}
+			return vault.NotePrefix + im.linked[name]
+		}
+	}
+	return ""
 }
 
 func unescape(s string) string {

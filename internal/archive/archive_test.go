@@ -180,6 +180,45 @@ func TestExportAndBack(t *testing.T) {
 	}
 }
 
+// TestLinkedNotes exports notes that link to each other: the pages do too, and so do the notes that come back, though they have other IDs.
+func TestLinkedNotes(t *testing.T) {
+	v, to := newVault(t), newVault(t)
+	link := func(id string) string {
+		return `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","marks":[{"type":"link","attrs":{"href":"` + vault.NotePrefix + id + `"}}],"text":"there"}]}]}`
+	}
+	work, err := v.AddNotebook("Work", "", "")
+	must(t, err)
+	a, b, c, gone := vault.NewID(), vault.NewID(), vault.NewID(), vault.NewID()
+	at := time.Date(2025, 2, 3, 4, 5, 6, 0, time.UTC)
+	_, err = v.Import(nil, []vault.Note{
+		{ID: a, Title: "A", Text: "there", Doc: link(b), Created: at, Notebooks: []string{work.ID}},
+		{ID: b, Title: "B b", Text: "there", Doc: link(a), Created: at},
+		{ID: c, Title: "C", Text: "there", Doc: link(gone), Created: at}})
+	must(t, err)
+	r, _ := export(t, v)
+	for page, want := range map[string]string{"Work/A.html": `<a href="./../B%20b.html">there</a>`, "B b.html": `<a href="./Work/A.html">there</a>`, "C.html": `<a>there</a>`} {
+		if p := content(t, r, page); !strings.Contains(p, want) {
+			t.Errorf("%s lacks %s:\n%s", page, want, p)
+		}
+	}
+	// One of them is there already.
+	_, err = to.Import(nil, []vault.Note{{ID: vault.NewID(), Title: "B b", Text: "there", Created: at}})
+	must(t, err)
+	_, err = Import(t.Context(), to, r, nil)
+	must(t, err)
+	ids := map[string]string{}
+	for _, n := range to.Notes("") {
+		ids[n.Title] = n.ID
+	}
+	n, _ := to.Get(ids["A"])
+	if len(ids) != 3 || ids["A"] == a || n.Doc != link(ids["B b"]) {
+		t.Errorf("the note came back as %+v beside %v", n, ids)
+	}
+	if n, _ := to.Get(ids["C"]); n.Doc != link(gone) {
+		t.Errorf("a link to a lost note became %s", n.Doc)
+	}
+}
+
 func TestExportEmpty(t *testing.T) {
 	r, rep := export(t, newVault(t))
 	if rep.Notes != 0 || !Is(r) {

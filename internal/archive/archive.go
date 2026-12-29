@@ -157,14 +157,10 @@ func Export(ctx context.Context, v *vault.Vault, w io.Writer, progress func(done
 		return p, err
 	}
 
+	// Every page has its name before the first is written, so that links between notes find theirs.
 	all := v.Notes("")
-	for i, n := range all {
-		if err := ctx.Err(); err != nil {
-			return rep, err
-		}
-		if progress != nil {
-			progress(i, len(all))
-		}
+	pageOf := make(map[string]string, len(all))
+	for _, n := range all {
 		dir := ""
 		if !n.Trashed.IsZero() {
 			dir = books.special(taken, "Trash")
@@ -175,8 +171,17 @@ func Export(ctx context.Context, v *vault.Vault, w io.Writer, progress func(done
 				}
 			}
 		}
-		page := taken.pick(dir, cmp.Or(strings.TrimSpace(n.Title), "Untitled"), ".html")
-		body, err := render(schema, n, page, file)
+		pageOf[n.ID] = taken.pick(dir, cmp.Or(strings.TrimSpace(n.Title), "Untitled"), ".html")
+	}
+	for i, n := range all {
+		if err := ctx.Err(); err != nil {
+			return rep, err
+		}
+		if progress != nil {
+			progress(i, len(all))
+		}
+		page := pageOf[n.ID]
+		body, err := render(schema, n, page, file, pageOf)
 		if err != nil {
 			return rep, err
 		}
@@ -339,9 +344,9 @@ func Import(ctx context.Context, v *vault.Vault, r *zip.Reader, progress func(do
 		created     int64
 	}
 	keyOf := func(n vault.Note) key { return key{n.Title, n.Text, n.Created.Unix()} }
-	known := map[key]bool{}
+	known := map[key]string{} // the notes here, by ID
 	for _, n := range v.Notes("") {
-		known[keyOf(n)] = true
+		known[keyOf(n)] = n.ID
 	}
 	ids, added, shortcuts := placeNotebooks(in.Notebooks, v.Notebooks())
 
@@ -351,6 +356,7 @@ func Import(ctx context.Context, v *vault.Vault, r *zip.Reader, progress func(do
 		entries[f.Name] = f
 	}
 	var notes []vault.Note
+	noteIDs := map[string]string{} // as files, for the links between notes
 	for i, from := range in.Notes {
 		if err := ctx.Err(); err != nil {
 			return rep, err
@@ -368,10 +374,12 @@ func Import(ctx context.Context, v *vault.Vault, r *zip.Reader, progress func(do
 		if !from.Updated.IsZero() {
 			n.Updated = from.Updated.UTC()
 		}
-		if known[keyOf(n)] {
+		if have := known[keyOf(n)]; have != "" {
+			noteIDs[from.ID] = have
 			rep.Known++
 			continue
 		}
+		noteIDs[from.ID] = n.ID
 		if !slices.Contains(vault.Colors, n.Color) {
 			n.Color = ""
 		}
@@ -412,6 +420,9 @@ func Import(ctx context.Context, v *vault.Vault, r *zip.Reader, progress func(do
 			return rep, fileErr
 		}
 		notes = append(notes, n)
+	}
+	for i := range notes {
+		notes[i].Doc = vault.MapNotes(notes[i].Doc, func(id string) string { return cmp.Or(noteIDs[id], id) })
 	}
 	tooLarge, err := v.Import(added, notes)
 	if err != nil {

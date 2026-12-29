@@ -288,7 +288,7 @@ func (p *page) media(n *html.Node, src, label string) {
 	lift(img)
 }
 
-// link makes a link to an attachment the attachment, and one to another note its text.
+// link makes a link to an attachment the attachment, and one to another note a link to it in the vault. Any other becomes its text.
 func (p *page) link(n *html.Node) {
 	href := strings.TrimSpace(attr(n, "href"))
 	low := strings.ToLower(href)
@@ -301,6 +301,10 @@ func (p *page) link(n *html.Node) {
 		img := &html.Node{Type: html.ElementNode, Data: "img", Attr: []html.Attribute{{Key: "src", Val: src}, {Key: "alt", Val: name}}}
 		replace(n, img)
 		lift(img)
+		return
+	}
+	if to := p.im.linkedNote(p.name, href); to != "" {
+		n.Attr = []html.Attribute{{Key: "href", Val: to}}
 		return
 	}
 	n.Data, n.DataAtom, n.Attr = "span", 0, nil

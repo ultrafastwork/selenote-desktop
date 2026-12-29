@@ -164,6 +164,42 @@ func TestImport(t *testing.T) {
 	}
 }
 
+// TestLinks imports notes that link to each other, from the same folder, from another as if from the top, and to a note that is not there.
+func TestLinks(t *testing.T) {
+	v, _, err := vault.Create(filepath.Join(t.TempDir(), "vault.db"), "correct horse")
+	must(t, err)
+	defer v.Close()
+	page := func(title, body string) string {
+		return `<html><head><title>` + title + `</title></head><body><p>` + body + `</p></body></html>`
+	}
+	files := []string{
+		"Work/A.html", page("A", `<a href="./B%20b.html">one</a> <a href="./C.md">two</a> <a href="./None.html">none</a> <a href="nn://note/1">app</a>`),
+		"Work/B b.html", page("B b", `<a href="A.html#part">back</a>`),
+		"Home/B b.html", page("B b", `<a href="A.html#part">back</a>`),
+		"C.md", "[to a](./Work/A.html)",
+	}
+	_, err = Import(t.Context(), v, export(t, files...), nil)
+	must(t, err)
+	notes := map[string]vault.Note{}
+	for _, n := range v.Notes("") {
+		notes[n.Title] = n
+	}
+	links := func(title string) (out []string) {
+		vault.MapNotes(notes[title].Doc, func(id string) string {
+			n, _ := v.Get(id)
+			out = append(out, n.Title)
+			return id
+		})
+		return out
+	}
+	if a, b, c := links("A"), links("B b"), links("C"); len(notes) != 3 || !slices.Equal(a, []string{"B b", "C"}) || !slices.Equal(b, []string{"A"}) || !slices.Equal(c, []string{"A"}) {
+		t.Errorf("%d notes, with links to %q, %q and %q", len(notes), a, b, c)
+	}
+	if strings.Count(notes["A"].Doc, "href") != 2 || !strings.Contains(notes["A"].Text, "none") {
+		t.Errorf("the links that lead nowhere left %s", notes["A"].Doc)
+	}
+}
+
 // TestRealExport imports the export SELENOTE_EXPORT names, for trying one by hand. It prints counts, never content.
 func TestRealExport(t *testing.T) {
 	name := os.Getenv("SELENOTE_EXPORT")

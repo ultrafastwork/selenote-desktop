@@ -104,8 +104,8 @@ func link(from, to string) string {
 	return "./" + strings.Repeat("../", strings.Count(from, "/")) + strings.Join(parts, "/")
 }
 
-// render is what a note says as HTML. file puts an attachment into the zip and returns its name there, "" for one that is missing.
-func render(schema *richeditor.Schema, n vault.Note, page string, file func(id, name string) (string, error)) (string, error) {
+// render is what a note says as HTML. file puts an attachment into the zip and returns its name there, "" for one that is missing. pageOf has the names of the notes there, by ID.
+func render(schema *richeditor.Schema, n vault.Note, page string, file func(id, name string) (string, error), pageOf map[string]string) (string, error) {
 	doc, err := richeditor.DocFromJSONString(schema, n.Doc)
 	if err != nil || doc == nil {
 		var b strings.Builder
@@ -121,6 +121,13 @@ func render(schema *richeditor.Schema, n vault.Note, page string, file func(id, 
 	body := body(root)
 	dress(doc, body)
 	for _, img := range slices.Collect(body.Descendants()) {
+		if id, ok := vault.LinkedNote(attr(img, "href")); ok && img.Data == "a" {
+			img.Attr = nil // a link to a note that is gone is only its text
+			if to := pageOf[id]; to != "" {
+				img.Attr = []html.Attribute{{Key: "href", Val: link(page, to)}}
+			}
+			continue
+		}
 		if img.Type != html.ElementNode || img.Data != "img" {
 			continue
 		}
