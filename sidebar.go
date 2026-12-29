@@ -138,6 +138,11 @@ func (s *state) navigation(cx *core.Scope) core.Node {
 			}
 			return s.home()
 		}),
+		core.Show{When: func() bool { return s.backupIssue.Get() != "" }, Then: func(*core.Scope) core.Node {
+			return core.View{Style: core.Style{Direction: core.Row, Padding: core.Edges{Top: 4, Bottom: 4, Left: 6}, FlexShrink: core.NoShrink}, Children: []core.Node{
+				ui.Button{Text: failedBackup, TestID: "backup-failed", Icon: lucide.TriangleAlert, Variant: ui.ButtonGhost, OnPress: s.openBackups},
+			}}
+		}},
 		core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, Padding: core.Edges{Top: 4, Bottom: 4, Left: 16, Right: 6}, Borders: core.Edges{Top: 1}, FlexShrink: core.NoShrink}, StyleFunc: line, Children: []core.Node{
 			core.Text{TestID: "status", ContentFunc: s.status.Get, MaxLines: 3, Style: ui.TypeCaption.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: core.ColorTextMuted})},
 			s.syncButton(),
@@ -463,6 +468,11 @@ func (s *state) strip(cx *core.Scope) core.Node {
 			}
 			return out
 		})}}}},
-		core.View{Style: group, Children: []core.Node{s.syncButton(), s.settingsButton(), s.lockButton()}},
+		core.View{Style: group, Children: []core.Node{
+			core.Show{When: func() bool { return s.backupIssue.Get() != "" }, Then: func(*core.Scope) core.Node {
+				return ui.IconButton{Icon: lucide.TriangleAlert, Label: failedBackup, TestID: "backup-failed", OnPress: s.openBackups}
+			}},
+			s.syncButton(), s.settingsButton(), s.lockButton(),
+		}},
 	}}
 }

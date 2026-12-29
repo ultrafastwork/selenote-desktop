@@ -104,6 +104,10 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 		app.SetAppearance(appearance)
 	}, nsgotest.Size(width, 780))
 	app.Screenshot(name + "/welcome")
+	app.Press("id:go-restore")
+	app.WaitFor("id:choose-backup", patience)
+	app.Screenshot(name + "/restore")
+	app.Press("id:back")
 	app.Post(func() {
 		v, err := vault.NewPreview(notes...)
 		if err != nil {
@@ -146,9 +150,12 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 		app.Advance(time.Second)
 		app.Screenshot(name + "/tab-" + tab)
 	}
+	app.Post(func() {
+		s.backups.Set(vault.Backups{Every: "day", Dir: `E:\Backups\Sealnote`, Keep: 5, Last: time.Date(2026, 12, 29, 9, 30, 0, 0, time.Local)})
+	})
 	app.Press("id:open-settings")
 	app.WaitFor("id:page-sync", patience)
-	for _, page := range []string{pageSync, pageKeys, pageAppearance, pageBehaviour, pageEditor, pageDesktop, pagePrivacy, pageFiles} {
+	for _, page := range []string{pageSync, pageKeys, pageAppearance, pageBehaviour, pageEditor, pageDesktop, pagePrivacy, pageBackup, pageFiles} {
 		app.Press("id:page-" + page)
 		app.Advance(time.Second)
 		app.Screenshot(name + "/settings-" + page)
@@ -248,8 +255,15 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 	app.WaitFor("id:replace-recovery", patience)
 	app.Advance(time.Second)
 	app.Screenshot(name + "/new-recovery")
-	app.Post(func() { s.openPanel(panelNone) })
-	app.WaitForGone("id:replace-recovery", patience)
+	app.Post(func() { s.openPanel(panelRestore) })
+	app.WaitFor("id:restore", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/restore-into")
+	app.Post(func() { s.backupIssue.Set("x"); s.openPanel(panelNone) })
+	app.WaitForGone("id:restore", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/backup-failed")
+	app.Post(func() { s.backupIssue.Set("") })
 	app.Press("id:go-trash")
 	app.Press("text:Old draft")
 	app.Screenshot(name + "/trash")

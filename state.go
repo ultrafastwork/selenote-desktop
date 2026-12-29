@@ -41,6 +41,7 @@ const (
 	screenRecover
 	screenRecoveryKey
 	screenNotes
+	screenRestore
 )
 
 // panel is the dialog open over the notes.
@@ -59,6 +60,7 @@ const (
 	panelExport
 	panelRecovery
 	panelSettings
+	panelRestore
 )
 
 // draft is the note in the editor.
@@ -123,6 +125,12 @@ type state struct {
 	tray      *desktop.Tray // nil unless the user wants one
 	stopClean func() bool
 
+	backups     *core.Signal[vault.Backups]
+	backingUp   *core.Signal[bool]
+	backupIssue *core.Signal[string] // why the last backup failed
+	stopBackup  func() bool
+	cutBackup   func() // ends the backup being made, nil when there is none
+
 	opened   *core.Signal[int] // counts the notes put in the editor, which is built again for each
 	marks    *core.Signal[int] // counts the changes of tags, pins and the like
 	unsaved  *core.Signal[bool]
@@ -179,6 +187,9 @@ func start(app *core.Scope, path string) *state {
 		prefs:          core.NewSignal(app, loadPrefs(app)),
 		page:           core.NewSignal(app, pageAppearance),
 		shorten:        core.NewSignal(app, shorten{}),
+		backups:        core.NewSignal(app, checkedBackups(vault.Backups{})),
+		backingUp:      core.NewSignal(app, false),
+		backupIssue:    core.NewSignal(app, ""),
 	}
 	if vault.Exists(path) {
 		s.screen.Set(screenUnlock)
@@ -188,6 +199,9 @@ func start(app *core.Scope, path string) *state {
 	app.Effect(func() { desktop.SetApplicationMenu(app, s.menu()) })
 	s.follow()
 	app.OnQuit(func(context.Context) {
+		if s.cutBackup != nil {
+			s.cutBackup()
+		}
 		if s.vault != nil {
 			s.flush()
 			s.end()
@@ -294,6 +308,7 @@ func (s *state) enter(v *vault.Vault, next screen) {
 	s.clean()
 	s.show(next)
 	s.sync()
+	s.loadBackups()
 	go v.Tidy() // what it cannot remove now it will the next time
 }
 
@@ -309,12 +324,14 @@ func (s *state) lock() {
 	v := s.vault
 	s.end()
 	s.vault, s.session, s.end = nil, nil, nil
-	for _, stop := range []func() bool{s.stopSave, s.stopSync, s.stopClean} {
+	for _, stop := range []func() bool{s.stopSave, s.stopSync, s.stopClean, s.stopBackup} {
 		if stop != nil {
 			stop()
 		}
 	}
-	s.stopSave, s.stopSync, s.stopClean = nil, nil, nil
+	s.stopSave, s.stopSync, s.stopClean, s.stopBackup = nil, nil, nil, nil
+	s.backups.Set(checkedBackups(vault.Backups{}))
+	s.backupIssue.Set("")
 	s.clearEditor()
 	s.tabs.Set(nil)
 	s.erasing.Set(nil)
@@ -728,6 +745,10 @@ func explain(err error) string {
 		return "Files can be up to 50 MB."
 	case errors.Is(err, zip.ErrFormat), errors.Is(err, notesnook.ErrNotExport):
 		return "This is not a zip file of exported notes. A Notesnook backup (.nnbackupz) does not work here."
+	case errors.Is(err, vault.ErrNotBackup):
+		return "This is not a Sealnote backup, or it is damaged."
+	case errors.Is(err, errBackupFolder):
+		return "The backup folder cannot be found. Is its drive connected?"
 	case errors.Is(err, archive.ErrNewer):
 		return "A newer version of Sealnote made this file. Update Sealnote to import it."
 	case errors.Is(err, vault.ErrTampered):

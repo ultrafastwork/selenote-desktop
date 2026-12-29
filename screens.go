@@ -30,6 +30,8 @@ func (s *state) root(cx *core.Scope) core.Node {
 			return s.recoverScreen(cx)
 		case screenRecoveryKey:
 			return s.recoveryKeyScreen(cx)
+		case screenRestore:
+			return s.restoreScreen(cx)
 		case screenNotes:
 			return s.notesScreen(cx)
 		}
@@ -79,6 +81,7 @@ func (s *state) welcomeScreen(cx *core.Scope) core.Node {
 	return s.card(cx, "Welcome to Sealnote", "Your notes are encrypted on this device. Nobody else can read them, and that includes the server you sync with.",
 		ui.Button{Text: "Create a new vault", TestID: "go-create", OnPress: func() { s.show(screenCreate) }},
 		ui.Button{Text: "Sign in to an existing one", TestID: "go-signin", Variant: ui.ButtonSecondary, OnPress: func() { s.show(screenSignIn) }},
+		ui.Button{Text: "Restore a backup", TestID: "go-restore", Variant: ui.ButtonSecondary, OnPress: func() { s.show(screenRestore) }},
 	)
 }
 
@@ -215,6 +218,8 @@ func (s *state) panels(cx *core.Scope) core.Node {
 			return s.exportPanel(cx)
 		case panelRecovery:
 			return s.recoveryPanel(cx)
+		case panelRestore:
+			return s.restorePanel(cx)
 		case panelSettings:
 			return s.settingsPanel(cx)
 		}

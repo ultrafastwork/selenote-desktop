@@ -20,6 +20,7 @@ const (
 	pageEditor     = "editor"
 	pageDesktop    = "desktop"
 	pagePrivacy    = "privacy"
+	pageBackup     = "backup"
 	pageFiles      = "files"
 )
 
@@ -154,9 +155,10 @@ func (s *state) settings(cx *core.Scope) []ui.SettingsCategory {
 			{Title: "Privacy", Items: []ui.SettingsItem{hide}},
 		}},
 
+		{ID: pageBackup, Section: "Your notes", Title: "Backup", Icon: lucide.DatabaseBackup, Groups: []ui.SettingsGroup{{Title: "Backup", Items: s.backupItems(button)}}},
 		{ID: pageFiles, Section: "Your notes", Title: "Import and export", Icon: lucide.ArrowDownUp, Groups: []ui.SettingsGroup{{Title: "Import and export", Items: []ui.SettingsItem{
 			{ID: "import", Title: "Import notes", Description: "From Notesnook, or from a file that Sealnote exported.", Control: button("Import…", "import", s.openImport)},
-			{ID: "export", Title: "Export notes", Description: "Saves all your notes and attachments in one file, which is not encrypted.", Keywords: []string{"backup"}, Control: button("Export…", "export", s.openExport)},
+			{ID: "export", Title: "Export notes", Description: "Saves all your notes and attachments in one file, which is not encrypted.", Control: button("Export…", "export", s.openExport)},
 		}}}},
 	}
 }
