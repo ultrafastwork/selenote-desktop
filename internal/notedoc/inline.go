@@ -1,6 +1,8 @@
 package notedoc
 
 import (
+	"strings"
+
 	"github.com/nsgo-dev/nsgo/base/richeditor"
 )
 
@@ -52,9 +54,18 @@ func LinkAt(s *state) Linked {
 }
 
 // SetLink writes a link in place of l. An empty text keeps the text there, or shows the address where there is none.
-func SetLink(l Linked, text, href string) command {
+func SetLink(l Linked, text, href string) command { return setLink(l, text, Address(href)) }
+
+// SetNoteLink is SetLink for the address of a note. An empty text keeps the text there, which must be some.
+func SetNoteLink(l Linked, text, href string) command {
+	if !strings.HasPrefix(href, noteScheme+":") || text == "" && l.Text == "" {
+		href = ""
+	}
+	return setLink(l, text, href)
+}
+
+func setLink(l Linked, text, href string) command {
 	return func(s *state, dispatch func(*transaction)) bool {
-		href := Address(href)
 		if href == "" || l.To > s.Doc.Content.Size {
 			return false
 		}

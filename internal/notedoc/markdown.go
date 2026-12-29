@@ -19,7 +19,7 @@ const hidden = '\uFFFC'
 // markdown turns Markdown into what it means as it is typed.
 //
 // The typed text goes in first and the change is an undo step of its own, so undo brings back exactly what was typed. Backspace right after a change does the same.
-func markdown() richeditor.Extension {
+func markdown(linkNote func(Linked)) richeditor.Extension {
 	// Before the others: Backspace must bring back the text before it deletes anything.
 	return richeditor.Extension{Name: markdownKey, Priority: 1000, Plugins: func(*richeditor.Schema) []*richeditor.Plugin {
 		return []*richeditor.Plugin{{Key: markdownKey,
@@ -38,6 +38,14 @@ func markdown() richeditor.Extension {
 				before := visible(r) + text
 				if marksHere(v.State())["code"] {
 					return false
+				}
+				if linkNote != nil && text == "[" && notesStart(before) {
+					tr := v.State().Tr().InsertText(text, from, to)
+					tr.Origin = richeditor.OriginInput
+					v.Dispatch(tr.ScrollIntoView())
+					end := v.State().Selection.From()
+					linkNote(Linked{From: end - 2, To: end, Text: "[["})
+					return true
 				}
 				change := blockRule(before)
 				if change == nil {
@@ -373,6 +381,16 @@ func inCode(text string) bool { return opening(text, "`") >= 0 || opening(text, 
 // inAddress says that text ends in a web address.
 func inAddress(text string) bool {
 	return strings.Contains(text[strings.LastIndexFunc(text, unicode.IsSpace)+1:], "://")
+}
+
+// notesStart says that text ends in the [[ that starts a link to a note. After a letter it is more likely code, as in a[[1]].
+func notesStart(text string) bool {
+	start, ok := strings.CutSuffix(text, "[[")
+	if !ok {
+		return false
+	}
+	last, size := utf8.DecodeLastRuneInString(start)
+	return (size == 0 || unicode.IsSpace(last) || strings.ContainsRune("(\"'", last)) && !inCode(start)
 }
 
 // linkRule makes [text](address) a link. An image, ![text](address), stays text: showing it would load it from the web.

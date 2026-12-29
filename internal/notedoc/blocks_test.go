@@ -140,6 +140,35 @@ func TestInsert(t *testing.T) {
 	want(t, "unwrapped", s.HTML(), `<p>one</p><ul><li><p>two</p></li></ul><p>three</p>`)
 }
 
+func TestNoteLinks(t *testing.T) {
+	const href = noteScheme + ":0123456789abcdef0123456789abcdef"
+	var asked []Linked
+	s, err := richeditor.NewSession(richeditor.SessionConfig{Extensions: Extensions(Options{LinkNote: func(l Linked) { asked = append(asked, l) }})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	typeIn(s, "see [[")
+	want(t, "typed", s.HTML(), "<p>see [[</p>")
+	if len(asked) != 1 {
+		t.Fatalf("asked for a note %d times", len(asked))
+	}
+	if s.Run(SetNoteLink(asked[0], "Plan", "https://a.b")) {
+		t.Error("a web address was taken for a note's")
+	}
+	s.Run(SetNoteLink(asked[0], "Plan", href))
+	typeIn(s, " now")
+	want(t, "linked", s.HTML(), `<p>see <a href="`+href+`">Plan</a> now</p>`)
+	if SetLink(Linked{}, "x", href)(s.State(), nil) {
+		t.Error("a note's address can be typed")
+	}
+	for _, text := range []string{" a[[", " `x [[", `\[[`} {
+		typeIn(s, text)
+	}
+	if len(asked) != 1 {
+		t.Errorf("code asks for a note: %+v", asked)
+	}
+}
+
 func TestLinks(t *testing.T) {
 	s := open(t, `<p>see <strong>this</strong> page</p>`)
 	pick(t, s, "this", "this")

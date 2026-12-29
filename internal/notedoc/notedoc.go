@@ -15,14 +15,19 @@ type Options struct {
 	OpenLink func(href string)
 	// EditLink lets the user write a link, for its key.
 	EditLink func()
+	// LinkNote lets the user choose a note to link to in place of the [[ just typed, which l is.
+	LinkNote func(l Linked)
 	// NoMarkdown leaves typed Markdown as it is.
 	NoMarkdown bool
 }
 
+// noteScheme starts the address of a link to a note.
+const noteScheme = "selenote-note"
+
 // Extensions are the editor's parts.
 func Extensions(o Options) []richeditor.Extension {
 	// Typography rules would change what is typed about code, such as != and --.
-	kit := richeditor.StarterKit(richeditor.StarterOptions{NoTypography: true, Link: richeditor.LinkOptions{Open: o.OpenLink}})
+	kit := richeditor.StarterKit(richeditor.StarterOptions{NoTypography: true, Link: richeditor.LinkOptions{Open: o.OpenLink, Protocols: []string{noteScheme}}})
 	for i := range kit {
 		kit[i].Rules = nil // markdown has its own
 	}
@@ -35,7 +40,7 @@ func Extensions(o Options) []richeditor.Extension {
 		finding(),
 	)
 	if !o.NoMarkdown {
-		kit = append(kit, markdown())
+		kit = append(kit, markdown(o.LinkNote))
 	}
 	return kit
 }
