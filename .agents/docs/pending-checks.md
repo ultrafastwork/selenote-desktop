@@ -16,6 +16,8 @@ What was new in 0.1.1 and 0.2.0 passed by hand on 2026-12-29, with importing by 
 
 What was new in 0.3.0 passed by hand that day too, in dark and light, at 100% display scaling. `TestCard` presses a card in a real window and sees one address opened, but answers for the browser itself.
 
+Not seen in one yet, from 0.4.0, all of which passes without windows in dark and light: renaming, combining and deleting a tag from the sidebar's menu; making a color with the color picker, changing and deleting it; the list of attachments, with saving a copy from it by the system's dialog.
+
 These need the user:
 
 - A press on a web card opens the real browser: an agent's desktop tools may not press web links.
