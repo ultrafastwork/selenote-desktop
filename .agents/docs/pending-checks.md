@@ -16,7 +16,8 @@ nsgo build -target windows_x64 -installers=false -name 'Sealnote Trial' -id loca
 - Files dropped from Explorer, and WebP pictures. Pasted files and JPEG work.
 - The settings: the right-click menu of the tray icon, starting with Windows, and locking while hidden in the tray. `settings_test.go` checks these against a pretended Windows.
 - Exporting, with the system's folder dialog, and `Show in folder`. `TestExportScreen` passes in a real window, but answers the folder dialog itself.
-- Backups, all of it: `TestBackupSettings` and `TestRestoreScreens` have run windowless only. By hand: both system dialogs, a folder on a drive that is then unplugged, and a folder in a synced drive.
+- Backups: a real USB drive (a drive letter made with `subst` was tried) and a folder in a synced drive. Restoring with the recovery key passes in `TestRestoreScreens` and was not tried by hand.
+- One click on the note's delete button did nothing, a second after the settings closed. It worked the next time, also right after closing the settings. A key press in the font list was lost once in the same way.
 - The dialog that chooses an export to import. It opens the same way as "Attach files", which works.
 - An import of a real Notesnook export.
 - Ctrl+Alt shortcuts on keyboard layouts with AltGr.
