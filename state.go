@@ -121,6 +121,7 @@ type state struct {
 	naming                    naming                    // what the notebook dialog is about
 	linking                   linking                   // what the link dialog is about
 	tagging                   []string                  // the notes the tag dialog is about
+	inMenu                    *core.Signal[bool]        // a menu of notes is open, and Escape closes that alone
 	toolRoom                  *core.Signal[core.Points] // the width the toolbar has
 	removing                  *core.Signal[string]      // the notebook a dialog asks about deleting
 	history                   *core.Signal[history]     // of the note its dialog is about
@@ -163,6 +164,7 @@ func start(app *core.Scope, path string) *state {
 		screen:         core.NewSignal(app, screenWelcome),
 		panel:          core.NewSignal(app, panelNone),
 		busy:           core.NewSignal(app, false),
+		inMenu:         core.NewSignal(app, false),
 		problem:        core.NewSignal(app, ""),
 		recovery:       core.NewSignal(app, ""),
 		rows:           core.NewSignalFunc(app, []row(nil), nil),

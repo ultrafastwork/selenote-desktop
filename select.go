@@ -116,12 +116,15 @@ func isPinned(n vault.Note) bool  { return n.Pinned }
 func isStarred(n vault.Note) bool { return n.Starred }
 
 // held keeps the notes a menu was opened for, whatever a choice in it or a sync does to the list and the selection meanwhile.
-func held(cx *core.Scope, now func() []string) (ids func() []string, opened func(bool, base.Reason)) {
+func (s *state) held(cx *core.Scope, now func() []string) (ids func() []string, opened func(bool, base.Reason)) {
 	at := core.NewSignalFunc(cx, []string(nil), slices.Equal[[]string])
 	return at.Get, func(open bool, _ base.Reason) {
 		if open {
 			at.Set(now())
+			s.inMenu.Set(true)
+			return
 		}
+		s.app.Post(func() { s.inMenu.Set(false) }) // after the Escape that closes it
 	}
 }
 
@@ -173,13 +176,16 @@ func (s *state) noteMenu(cx *core.Scope, ids func() []string) core.Node {
 func (s *state) selectionBar() core.Node {
 	return core.Show{When: func() bool { return s.chosen() != nil }, Then: func(cx *core.Scope) core.Node {
 		colors := ui.ColorsOf(cx)
-		cx.OnKeyWith("escape", core.KeyOptions{When: core.KeyNotEditing}, s.deselect)
-		ids, opened := held(cx, s.chosen)
+		ids, opened := s.held(cx, s.chosen)
 		return core.View{TestID: "selection-bar", Role: core.RoleGroup, Label: "Selected notes",
 			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 2, FlexShrink: core.NoShrink, Padding: core.Edges{Top: 4, Bottom: 4, Left: 14, Right: 12}, Borders: core.Edges{Top: 1, Bottom: 1}},
 			StyleFunc: func() core.Style {
 				return core.Style{BorderColor: colors.Line(), Background: colors.Surface()}
 			}, Children: []core.Node{
+				core.Show{When: func() bool { return !s.inMenu.Get() }, Then: func(cx *core.Scope) core.Node {
+					cx.OnKeyWith("escape", core.KeyOptions{When: core.KeyNotEditing}, s.deselect)
+					return nil
+				}},
 				core.Text{TestID: "selected", MaxLines: 1, ContentFunc: func() string { return fmt.Sprintf("%d selected", len(s.chosen())) }, Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
 				core.Show{When: func() bool { return s.section.Get() == sectionTrash }, Then: func(*core.Scope) core.Node {
 					return core.Group{

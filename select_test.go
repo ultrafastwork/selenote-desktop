@@ -268,6 +268,19 @@ func TestKeysFollowTheSelection(t *testing.T) {
 	app.Advance(time.Second)
 	selectedIs(t, app, "Ctrl+A", "4 selected")
 
+	// Escape closes a menu first, and only then the selection.
+	for _, open := range []func(){func() { app.Press("id:selection-menu") }, func() { app.RightClick(inList("Pears")) }} {
+		open()
+		app.WaitFor("id:menu-pin", patience)
+		app.Advance(time.Second)
+		app.Key("escape")
+		app.WaitForGone("id:menu-pin", patience)
+		app.Advance(time.Second)
+		selectedIs(t, app, "Escape in a menu", "4 selected")
+	}
+	app.Key("escape")
+	selectedIs(t, app, "Escape after the menu", "")
+
 	// The same from the title and the search, with one note.
 	for _, from := range []string{"id:title", "id:search"} {
 		app.Focus(from)

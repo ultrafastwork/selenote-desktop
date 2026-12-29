@@ -187,7 +187,7 @@ func (s *state) noteRow(cx *core.Scope, at func() row) core.Node {
 		}},
 	}}
 	// The menu is about all selected notes when this is one of them.
-	ids, opened := held(cx, func() []string {
+	ids, opened := s.held(cx, func() []string {
 		if all := s.chosen(); slices.Contains(all, id()) {
 			return all
 		}
