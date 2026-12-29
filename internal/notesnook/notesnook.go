@@ -113,7 +113,7 @@ func Import(ctx context.Context, v *vault.Vault, r *zip.Reader, progress func(do
 		}
 		dir := path.Dir(name)
 		if dir == "_archive" {
-			n.Tags, dir = append(n.Tags, "archived"), "."
+			n.Archived, dir = true, "."
 		}
 		k := keyOf(n)
 		if known[k] != "" {

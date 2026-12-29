@@ -84,6 +84,12 @@ func writePage(w io.Writer, n vault.Note, notebooks []string, body string) error
 	if n.Pinned {
 		about = append(about, "Pinned")
 	}
+	if n.Archived {
+		about = append(about, "Archived")
+	}
+	if n.ReadOnly {
+		about = append(about, "Read-only")
+	}
 	return pages.ExecuteTemplate(w, "note", view{Title: cmp.Or(n.Title, "Untitled"), Look: look, About: about, Body: template.HTML(body)})
 }
 

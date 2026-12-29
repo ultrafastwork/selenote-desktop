@@ -219,6 +219,25 @@ func TestLinkedNotes(t *testing.T) {
 	}
 }
 
+// TestFlags takes the archive and read-only notes through an export.
+func TestFlags(t *testing.T) {
+	v, to := newVault(t), newVault(t)
+	at := time.Date(2025, 2, 3, 4, 5, 6, 0, time.UTC)
+	_, err := v.Import(nil, []vault.Note{{ID: vault.NewID(), Title: "Old", Text: "a", Created: at, Archived: true, ReadOnly: true}, {ID: vault.NewID(), Title: "New", Text: "b", Created: at}})
+	must(t, err)
+	r, _ := export(t, v)
+	if p := content(t, r, "Archive/Old.html"); !strings.Contains(p, "Archived<br>Read-only") {
+		t.Errorf("the page does not say so:\n%s", p)
+	}
+	_, err = Import(t.Context(), to, r, nil)
+	must(t, err)
+	for _, n := range to.Notes("") {
+		if old := n.Title == "Old"; n.Archived != old || n.ReadOnly != old {
+			t.Errorf("a note came back as %+v", n)
+		}
+	}
+}
+
 func TestExportEmpty(t *testing.T) {
 	r, rep := export(t, newVault(t))
 	if rep.Notes != 0 || !Is(r) {

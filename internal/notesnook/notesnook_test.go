@@ -149,7 +149,7 @@ func TestImport(t *testing.T) {
 	if data, err := v.File(soup.Doc[i : i+32]); err != nil || string(data) != "PNG" {
 		t.Errorf("the soup's picture is %q, %v", data, err)
 	}
-	if old := notes["Old"]; old.Text != "first line\n\nsecond line" || !slices.Equal(old.Tags, []string{"archived"}) || old.Updated.Year() != 2024 {
+	if old := notes["Old"]; old.Text != "first line\n\nsecond line" || !old.Archived || len(old.Tags) != 0 || old.Updated.Year() != 2024 {
 		t.Errorf("the old note is %+v", old)
 	}
 
