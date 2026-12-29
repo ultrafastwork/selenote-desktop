@@ -65,6 +65,12 @@ Links between notes (`links.go`, and `links.go` in `internal/vault`):
 - Which notes link here is searched for in the documents (`LinksTo`), not stored.
 - An export and an import give notes other names and IDs, so both write the links anew. Notesnook's export is assumed to name a note by its path, which a real export has not shown yet.
 
+The archive and read-only notes (`flags.go`; how they are stored: [sync.md](sync.md)):
+
+- An archived note shows only in the archive, not under its notebooks, tags, colors or favorites. It can still be edited, linked to and found from the link dialog.
+- Read-only covers the title and the text. Tags, color, notebooks, pin, archive and trash can still change. A version cannot be restored into it.
+- A copy and a conflict copy are neither archived nor read-only.
+
 Left out on purpose at first. The user now wants text colors, fonts, sizes, formulas and embeds: [features.md](features.md).
 
 - Text colors, fonts and sizes: they fight with light and dark, and headings and highlight cover most of it.
@@ -105,7 +111,7 @@ $env:SELENOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 
 - Notebooks are folders. A note in two notebooks is written twice, and the import joins them.
 - Links to attachments look wrong for notes in folders, so they are found by the hash in their name.
-- A link to a note that is not in the export becomes plain text, a color with a name of its own becomes a tag, and archived notes get the tag `archived`.
+- A link to a note that is not in the export becomes plain text, a color with a name of its own becomes a tag, and the notes of `_archive` go to the archive.
 - Importing again skips the notes that are unchanged.
 - Languages of code blocks, alignment and highlights are kept, though NSGo's HTML reader drops the first two: `page.go` marks the blocks and puts them back.
 
@@ -119,7 +125,7 @@ $env:SELENOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 
 ## Export
 
-`internal/archive` writes a zip with a page for each note, an index, the attachments, and `data.json`, which alone is read back. Notes in the trash go to `Trash`. A note in several notebooks has one page, in the first one's folder.
+`internal/archive` writes a zip with a page for each note, an index, the attachments, and `data.json`, which alone is read back. Notes in the trash go to `Trash`, archived ones to `Archive`. A note in several notebooks has one page, in the first one's folder.
 
 - The pages have no scripts and load nothing from the web. Pictures there become links.
 - The zip is written in the chosen folder as `*.part` and gets its name once it is whole. A crash can leave the `.part`, which is not encrypted.
