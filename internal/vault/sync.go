@@ -453,6 +453,16 @@ func (v *Vault) Disconnect(ctx context.Context) error {
 		return nil
 	}
 	a := v.account
+	if err := v.detach(); err != nil {
+		return err
+	}
+	// The session expires by itself when the server cannot be told.
+	_ = remote.New(a.Server, a.Token).Logout(ctx)
+	return nil
+}
+
+// detach forgets the account and what its server knows. The caller holds mu.
+func (v *Vault) detach() error {
 	next := make(map[string]*entry, len(v.notes))
 	err := inTx(v.db, func(tx *sql.Tx) error {
 		// Another server knows none of these notes, so each becomes a new one.
@@ -472,7 +482,5 @@ func (v *Vault) Disconnect(ctx context.Context) error {
 		return err
 	}
 	v.account, v.notes, v.stale = nil, next, true
-	// The session expires by itself when the server cannot be told.
-	_ = remote.New(a.Server, a.Token).Logout(ctx)
 	return nil
 }

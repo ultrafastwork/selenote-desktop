@@ -32,6 +32,7 @@ var (
 	ErrExists        = errors.New("vault: a vault already exists here")
 	ErrFileTooLarge  = errors.New("vault: the file is too large")
 	ErrNoFile        = errors.New("vault: the file is not on this device")
+	ErrNotBackup     = errors.New("vault: this file is not a backup")
 )
 
 const (
@@ -77,6 +78,7 @@ const (
 	metaRecovery = "recovery_wrapped_key"
 	metaAccount  = "account" // sealed
 	metaCursor   = "cursor"
+	metaBackups  = "backups" // sealed
 )
 
 // Note is a note in the clear. Doc is the editor's document as JSON and Text what it says, for the list and the search.
@@ -161,13 +163,17 @@ func Exists(path string) bool {
 	return err == nil
 }
 
+func source(path string, q url.Values) string {
+	q.Add("_pragma", "busy_timeout(5000)")
+	return "file:" + (&url.URL{Path: filepath.ToSlash(path)}).EscapedPath() + "?" + q.Encode()
+}
+
 func openDB(path string) (*sql.DB, error) {
 	q := url.Values{}
-	q.Add("_pragma", "busy_timeout(5000)")
 	q.Add("_pragma", "journal_mode(WAL)")
 	q.Add("_pragma", "synchronous(NORMAL)")
 	q.Set("_txlock", "immediate")
-	db, err := sql.Open("sqlite", "file:"+(&url.URL{Path: filepath.ToSlash(path)}).EscapedPath()+"?"+q.Encode())
+	db, err := sql.Open("sqlite", source(path, q))
 	if err != nil {
 		return nil, err
 	}
@@ -218,10 +224,8 @@ func create(path string, kdf crypt.KDF, wrapped, recovery, key []byte, acc *acco
 		return nil, err
 	}
 	tmp := path + ".new"
-	for _, suffix := range []string{"", "-wal", "-shm"} { // left by a creation that was cut short
-		if err := os.Remove(tmp + suffix); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return nil, err
-		}
+	if err := removeDB(tmp); err != nil { // left by a creation that was cut short
+		return nil, err
 	}
 	db, err := openDB(tmp)
 	if err != nil {
@@ -250,6 +254,15 @@ func create(path string, kdf crypt.KDF, wrapped, recovery, key []byte, acc *acco
 		return nil, err
 	}
 	return load(db, key)
+}
+
+func removeDB(path string) error {
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		if err := os.Remove(path + suffix); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
 }
 
 // Create makes a new vault at path and returns it with the recovery key, which is shown once and kept nowhere.
@@ -324,23 +337,7 @@ func Recover(ctx context.Context, path, recovery, password string) (*Vault, erro
 	if err := checkPassword(password); err != nil {
 		return nil, err
 	}
-	rkeys, err := crypt.RecoveryKeys(recovery)
-	if err != nil {
-		return nil, ErrWrongRecovery
-	}
-	db, err := openDB(path)
-	if err != nil {
-		return nil, err
-	}
-	key, err := unwrap(db, metaRecovery, rkeys.Wrap)
-	if err != nil {
-		db.Close()
-		if errors.Is(err, crypt.ErrOpen) {
-			err = ErrWrongRecovery
-		}
-		return nil, err
-	}
-	v, err := load(db, key)
+	v, rkeys, err := openRecovery(path, recovery)
 	if err != nil {
 		return nil, err
 	}
@@ -353,6 +350,28 @@ func Recover(ctx context.Context, path, recovery, password string) (*Vault, erro
 		return nil, err
 	}
 	return v, nil
+}
+
+// openRecovery opens the vault at path with its recovery key.
+func openRecovery(path, recovery string) (*Vault, crypt.Keys, error) {
+	keys, err := crypt.RecoveryKeys(recovery)
+	if err != nil {
+		return nil, keys, ErrWrongRecovery
+	}
+	db, err := openDB(path)
+	if err != nil {
+		return nil, keys, err
+	}
+	key, err := unwrap(db, metaRecovery, keys.Wrap)
+	if err != nil {
+		db.Close()
+		if errors.Is(err, crypt.ErrOpen) {
+			err = ErrWrongRecovery
+		}
+		return nil, keys, err
+	}
+	v, err := load(db, key)
+	return v, keys, err
 }
 
 // SignIn makes a vault at path from an account that exists on a server. Its notes come with the first Sync.

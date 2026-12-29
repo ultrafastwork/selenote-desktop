@@ -70,7 +70,7 @@ func dropVersions(x execer, note string) error {
 	return err
 }
 
-// Versions returns what a note said before, the newest first.
+// Versions returns what a note said before, the last edited first.
 func (v *Vault) Versions(note string) ([]Version, error) {
 	rows, err := v.db.Query(`SELECT blob FROM versions WHERE note_id = ? ORDER BY seq DESC`, note)
 	if err != nil {
@@ -89,6 +89,8 @@ func (v *Vault) Versions(note string) ([]Version, error) {
 		}
 		out = append(out, ver)
 	}
+	// One from a backup was kept later than it was written.
+	slices.SortStableFunc(out, func(a, b Version) int { return b.Saved.Compare(a.Saved) })
 	return out, rows.Err()
 }
 
