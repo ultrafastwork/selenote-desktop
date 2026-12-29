@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -63,16 +64,12 @@ func (s *state) list(cx *core.Scope) core.Node {
 	}
 	return core.View{Style: fill, Children: []core.Node{
 		s.listTop(cx),
+		s.selectionBar(),
 		ui.List{Label: "Notes", TestID: "notes", Style: fill,
 			Count: func() int { return len(s.rows.Get()) }, EstimatedSize: 84,
 			Key:       func(i int) any { return at(i).note.ID },
 			RowLabel:  func(i int) string { return heading(at(i).note) },
-			Selection: s.selected,
-			OnSelectionChange: func(sel *ui.Selection) {
-				if keys := sel.Keys(); len(keys) == 1 {
-					s.openNote(keys[0].(string), false)
-				}
-			},
+			Selection: s.selected, OnSelectionChange: func(*ui.Selection) { s.picked() },
 			ListStyle: core.Style{Padding: core.Edges{Bottom: 12}},
 			// The group's name is part of its first row, so the row's own content shows the selection.
 			RowStyle: core.Style{Padding: core.All(core.Zero), CornerRadius: core.Zero, Selected: &core.Style{Background: core.Transparent}},
@@ -178,35 +175,18 @@ func (s *state) noteRow(cx *core.Scope, at func() row) core.Node {
 			}, MaxLines: 1, Style: core.Style{FontSize: 11, LineHeight: 15, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: core.ColorAccent}},
 		}},
 	}}
-	trashed := func() bool { return !note().Trashed.IsZero() }
-	menu := []core.Node{core.Dynamic(func(*core.Scope) core.Node {
-		if trashed() {
-			return core.Group{
-				ui.MenuItem{Text: "Restore", Icon: lucide.RotateCcw, OnSelect: func() { s.restore(id()) }},
-				ui.MenuItem{Text: "Delete forever", Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: func() { s.erasing.Set([]string{id()}) }},
-			}
+	// The menu is about all selected notes when this is one of them.
+	ids, opened := held(cx, func() []string {
+		if all := s.chosen(); slices.Contains(all, id()) {
+			return all
 		}
-		pin, star := "Pin", "Add to favorites"
-		if note().Pinned {
-			pin = "Unpin"
-		}
-		if note().Starred {
-			star = "Remove from favorites"
-		}
-		return core.Group{
-			ui.MenuItem{Text: "Open in new tab", Icon: lucide.Plus, OnSelect: func() { s.openNote(id(), true) }},
-			ui.MenuItem{Text: pin, Icon: lucide.Pin, OnSelect: func() { s.mark(id(), togglePin) }},
-			ui.MenuItem{Text: star, Icon: lucide.Star, OnSelect: func() { s.mark(id(), toggleStar) }},
-			core.Group(s.organize(id, note)),
-			ui.MenuSeparator{},
-			ui.MenuItem{Text: "Move to trash", Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: func() { s.trash(id()) }},
-		}
-	})}
+		return []string{id()}
+	})
 	return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{
 		core.Show{When: func() bool { return at().group != "" }, Then: func(*core.Scope) core.Node {
 			return core.Text{ContentFunc: func() string { return at().group }, Style: core.Style{FontSize: 12, LineHeight: 16, FontWeight: core.FontWeightSemibold, Padding: core.Edges{Top: 10, Bottom: 4, Left: 14}, Color: core.ColorAccent}}
 		}},
-		ui.ContextMenu{Trigger: body, Children: menu},
+		ui.ContextMenu{Trigger: body, OnOpenChange: opened, Children: []core.Node{s.noteMenu(cx, ids)}},
 	}}
 }
 
@@ -243,6 +223,9 @@ func (s *state) nothingOpen(cx *core.Scope) core.Node {
 		core.Icon{SVG: lucide.LockKeyhole(), Style: core.Style{Width: core.Pt(44), Height: core.Pt(44), Color: ui.ColorFaint}},
 		core.Text{Content: "Select a note, or start a new one.", Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted})},
 		ui.Button{Text: "New note", Icon: lucide.Plus, OnPress: s.newNote},
+		core.Show{When: func() bool { return s.saveErr.Get() != "" }, Then: func(*core.Scope) core.Node {
+			return core.Text{TestID: "save-error", ContentFunc: func() string { return "Not saved. " + s.saveErr.Get() }, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})}
+		}},
 	}}
 }
 

@@ -54,6 +54,7 @@ const (
 	panelPassword
 	panelReconnect
 	panelNotebook
+	panelTag
 	panelHistory
 	panelImport
 	panelLink
@@ -116,6 +117,7 @@ type state struct {
 	peek                      *core.Signal[bool]        // whether the sidebar is open over the list
 	naming                    naming                    // what the notebook dialog is about
 	linking                   linking                   // what the link dialog is about
+	tagging                   []string                  // the notes the tag dialog is about
 	toolRoom                  *core.Signal[core.Points] // the width the toolbar has
 	removing                  *core.Signal[string]      // the notebook a dialog asks about deleting
 	history                   *core.Signal[history]     // of the note its dialog is about
@@ -185,7 +187,7 @@ func start(app *core.Scope, path string) *state {
 		marks:          core.NewSignal(app, 0),
 		unsaved:        core.NewSignal(app, false),
 		query:          core.NewSignal(app, ""),
-		selected:       ui.NewSelection(app, false),
+		selected:       ui.NewSelection(app, true),
 		opened:         core.NewSignal(app, 0),
 		saveErr:        core.NewSignal(app, ""),
 		server:         core.NewSignal(app, ""),
@@ -361,6 +363,7 @@ func (s *state) lock() {
 	s.history.Set(history{})
 	s.report.Set("")
 	s.naming = naming{}
+	s.tagging = nil
 	s.query.Set("")
 	s.backTo = panelNone
 	s.shorten.Set(shorten{})
@@ -407,6 +410,7 @@ func (s *state) refresh() {
 	}
 	s.counts.Set(c)
 	s.rows.Set(rows(all, section, time.Now()))
+	s.prune()
 }
 
 func (s *state) refreshAccount() {
@@ -427,12 +431,14 @@ func (s *state) search(q string) {
 // goTo shows a section of the vault in the list.
 func (s *state) goTo(section string) {
 	s.section.Set(section)
+	s.deselect()
 	s.refresh()
 }
 
 // edit puts n in the editor, in its own tab if it has one, else in the current one or, if fresh, a new one.
 func (s *state) edit(n vault.Note, kept, fresh bool) {
 	at := -1
+	again := s.draft != nil && s.draft.note.ID == n.ID // only built anew, so that several selected notes stay so
 	if s.draft != nil {
 		at = slices.Index(s.tabs.GetUntracked(), s.draft.note.ID)
 	}
@@ -448,7 +454,9 @@ func (s *state) edit(n vault.Note, kept, fresh bool) {
 		tabs = append(tabs, n.ID)
 	}
 	s.setTabs(tabs)
-	s.selected.Set(n.ID)
+	if !again || !s.several() {
+		s.selected.Set(n.ID)
+	}
 	s.opened.Update(func(i int) int { return i + 1 })
 }
 
@@ -554,64 +562,78 @@ func (s *state) openNote(id string, fresh bool) {
 }
 
 // mark changes a note in what is not its text: its tags, pin, star or place in the trash.
-func (s *state) mark(id string, change func(*vault.Note)) {
-	if s.vault == nil {
-		return
+func (s *state) mark(id string, change func(*vault.Note)) { s.markAll([]string{id}, change) }
+
+// markAll is mark for several notes. It stops at the first that cannot be saved. The IDs it returns are the notes' own after it: a conflict copy has another.
+func (s *state) markAll(ids []string, change func(*vault.Note)) []string {
+	if s.vault == nil || len(ids) == 0 {
+		return nil
 	}
-	d := s.draft
-	if d != nil && d.note.ID == id {
+	ids = slices.Clone(ids)
+	if d := s.draft; d != nil && slices.Contains(ids, d.note.ID) {
+		at := slices.Index(ids, d.note.ID)
 		if s.flush(); s.saveErr.GetUntracked() != "" {
-			return
+			return nil
 		}
-		if !d.kept { // nothing written yet, so nothing to save
+		if d.kept {
+			ids[at] = s.draft.note.ID
+		} else { // nothing written yet, so nothing to save
 			change(&d.note)
 			s.marks.Update(func(i int) int { return i + 1 })
-			return
+			if ids = slices.Delete(ids, at, at+1); len(ids) == 0 {
+				return nil
+			}
 		}
-		id = s.draft.note.ID
-	}
-	n, ok := s.vault.Get(id)
-	if !ok {
-		return
-	}
-	change(&n)
-	saved, err := s.vault.Save(n)
-	if err != nil {
-		s.saveErr.Set(explain(err))
-		return
 	}
 	s.saveErr.Set("")
-	if d = s.draft; d != nil && d.note.ID == id {
-		d.note = saved
+	for _, id := range ids {
+		n, ok := s.vault.Get(id)
+		if !ok {
+			continue
+		}
+		change(&n)
+		saved, err := s.vault.Save(n)
+		if err != nil {
+			s.saveErr.Set(explain(err))
+			break
+		}
+		if d := s.draft; d != nil && d.note.ID == id {
+			d.note = saved
+		}
 	}
 	s.marks.Update(func(i int) int { return i + 1 })
 	s.refresh()
 	s.syncIn(syncDelay)
+	return ids
 }
 
-func (s *state) trash(id string) {
-	if d := s.draft; d != nil && d.note.ID == id {
-		if s.flush(); s.saveErr.GetUntracked() != "" {
-			return
+// currentLast puts the open note after the others, as closing its tab opens the one beside it.
+func (s *state) currentLast(ids []string) []string {
+	if d := s.draft; d != nil && slices.Contains(ids, d.note.ID) {
+		return append(with(ids, d.note.ID, false), d.note.ID)
+	}
+	return ids
+}
+
+func (s *state) trash(ids ...string) {
+	now := time.Now().UTC()
+	for _, id := range s.currentLast(s.markAll(ids, func(n *vault.Note) { n.Trashed = now })) {
+		if n, ok := s.vault.Get(id); ok && !n.Trashed.IsZero() {
+			s.dropTab(id)
 		}
-		id = s.draft.note.ID
-	}
-	s.mark(id, func(n *vault.Note) { n.Trashed = time.Now().UTC() })
-	if s.saveErr.GetUntracked() == "" {
-		s.dropTab(id)
 	}
 }
 
-func (s *state) restore(id string) {
-	s.mark(id, func(n *vault.Note) { n.Trashed = time.Time{} })
-	if d := s.draft; d != nil && d.note.ID == id {
+func (s *state) restore(ids ...string) {
+	ids = s.markAll(ids, func(n *vault.Note) { n.Trashed = time.Time{} })
+	if d := s.draft; d != nil && slices.Contains(ids, d.note.ID) && d.note.Trashed.IsZero() {
 		s.edit(d.note, true, false) // it can be written in again
 	}
 }
 
 // deleteForever removes notes on every device.
 func (s *state) deleteForever(ids ...string) {
-	for _, id := range ids {
+	for _, id := range s.currentLast(ids) {
 		if err := s.vault.Delete(id); err != nil {
 			s.saveErr.Set(explain(err))
 			break
@@ -661,7 +683,9 @@ func (s *state) flush() {
 		s.edit(saved, true, false) // a conflict copy
 	}
 	s.refresh()
-	s.selected.Set(saved.ID)
+	if !s.several() {
+		s.selected.Set(saved.ID)
+	}
 	s.syncIn(syncDelay)
 }
 

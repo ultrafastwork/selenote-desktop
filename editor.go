@@ -180,7 +180,7 @@ func (s *state) actions(d *draft) core.Node {
 		ui.IconButton{Icon: lucide.Pin, LabelFunc: label(pinned, "Unpin", "Pin"), Selected: pinned, TestID: "pin", OnPress: func() { s.mark(d.note.ID, togglePin) }},
 		ui.IconButton{Icon: lucide.Star, LabelFunc: label(starred, "Remove from favorites", "Add to favorites"), Selected: starred, TestID: "star", OnPress: func() { s.mark(d.note.ID, toggleStar) }},
 		ui.Menu{TestID: "note-menu", Align: core.AlignEnd, Trigger: ui.Button{Icon: lucide.Ellipsis, Label: "Notebooks, color and history", Variant: ui.ButtonGhost, Side: 28},
-			Children: s.organize(func() string { return d.note.ID }, func() vault.Note { s.marks.Get(); return d.note })},
+			Children: s.organize(func() []string { return []string{d.note.ID} })},
 		ui.IconButton{Icon: lucide.Trash, Label: "Move to trash", TestID: "delete", OnPress: func() {
 			if !d.kept && !d.dirty {
 				s.dropTab(d.note.ID) // nothing was written

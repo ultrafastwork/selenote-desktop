@@ -15,8 +15,11 @@ import (
 	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
-// naming is what the notebook dialog does: edit the notebook id, or make one in parent and put note in it.
-type naming struct{ id, name, description, parent, note string }
+// naming is what the notebook dialog does: edit the notebook id, or make one in parent and put notes in it.
+type naming struct {
+	id, name, description, parent string
+	notes                         []string
+}
 
 // history is a note's past, as its dialog shows it.
 type history struct {
@@ -57,8 +60,8 @@ func (s *state) notebookPanel(cx *core.Scope) core.Node {
 			return
 		}
 		s.openPanel(panelNone)
-		if about.note != "" {
-			s.mark(about.note, func(n *vault.Note) { toggleNotebook(n, id) })
+		if len(about.notes) > 0 {
+			s.markAll(about.notes, func(n *vault.Note) { n.Notebooks = with(n.Notebooks, id, true) })
 		}
 		s.refresh()
 		s.syncIn(syncDelay)
@@ -148,40 +151,40 @@ func (s *state) removeDialog() core.Node {
 		}}
 }
 
-func toggleNotebook(n *vault.Note, id string) {
-	if i := slices.Index(n.Notebooks, id); i >= 0 {
-		n.Notebooks = slices.Delete(slices.Clone(n.Notebooks), i, i+1)
-	} else {
-		n.Notebooks = append(slices.Clone(n.Notebooks), id)
-	}
-}
-
-// organize is the part of a note's menus about where it belongs and what it said before.
-func (s *state) organize(id func() string, note func() vault.Note) []core.Node {
+// organize is the part of the menus about where notes belong, and what one said before.
+func (s *state) organize(ids func() []string) []core.Node {
+	notes := func() []vault.Note { return s.notesOf(ids()) }
 	return []core.Node{
 		ui.Submenu{Text: "Notebooks", Key: "notebooks", Back: "Back", Icon: lucide.Notebook, TestID: "menu-notebooks", Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node {
 			var out core.Group
 			for _, b := range shelve(s.notebooks.Get()) {
+				in := func(n vault.Note) bool { return slices.Contains(n.Notebooks, b.ID) }
 				out = append(out, ui.MenuItem{Text: strings.Repeat("   ", b.depth) + b.Name, NoCloseOnSelect: true, TestID: "in-notebook",
-					Checked:  func() bool { return slices.Contains(note().Notebooks, b.ID) },
-					OnSelect: func() { s.mark(id(), func(n *vault.Note) { toggleNotebook(n, b.ID) }) }})
+					Checked: func() bool { return every(notes(), in) },
+					OnSelect: func() {
+						on := !every(notes(), in)
+						s.markAll(ids(), func(n *vault.Note) { n.Notebooks = with(n.Notebooks, b.ID, on) })
+					}})
 			}
 			if len(out) > 0 {
 				out = append(out, ui.MenuSeparator{})
 			}
-			return append(out, ui.MenuItem{Text: "New notebook…", Icon: lucide.Plus, TestID: "in-new-notebook", OnSelect: func() { s.nameNotebook(naming{note: id()}) }})
+			return append(out, ui.MenuItem{Text: "New notebook…", Icon: lucide.Plus, TestID: "in-new-notebook", OnSelect: func() { s.nameNotebook(naming{notes: ids()}) }})
 		})}},
-		ui.Submenu{Text: "Color", Key: "color", Back: "Back", Icon: lucide.Palette, TestID: "menu-color", Children: colorItems(note, func(color string) {
-			s.mark(id(), func(n *vault.Note) { n.Color = color })
+		ui.Submenu{Text: "Color", Key: "color", Back: "Back", Icon: lucide.Palette, TestID: "menu-color", Children: colorItems(notes, func(color string) {
+			s.markAll(ids(), func(n *vault.Note) { n.Color = color })
 		})},
-		ui.MenuItem{Text: "Version history…", Icon: lucide.ClockArrowLeft, TestID: "history", OnSelect: func() { s.openHistory(id()) }},
+		ui.Submenu{Text: "Tags", Key: "tags", Back: "Back", Icon: lucide.Hash, TestID: "menu-tags", Children: []core.Node{s.tagItems(ids)}},
+		core.Show{When: func() bool { return len(ids()) == 1 }, Then: func(*core.Scope) core.Node {
+			return ui.MenuItem{Text: "Version history…", Icon: lucide.ClockArrowLeft, TestID: "history", OnSelect: func() { s.openHistory(ids()[0]) }}
+		}},
 	}
 }
 
-func colorItems(note func() vault.Note, choose func(string)) []core.Node {
+func colorItems(notes func() []vault.Note, choose func(string)) []core.Node {
 	var out []core.Node
 	for _, color := range append([]string{""}, vault.Colors...) {
-		it := ui.MenuItem{Text: colorName(color), TestID: "color-" + color, Checked: func() bool { return note().Color == color }, OnSelect: func() { choose(color) }}
+		it := ui.MenuItem{Text: colorName(color), TestID: "color-" + color, Checked: func() bool { return every(notes(), func(n vault.Note) bool { return n.Color == color }) }, OnSelect: func() { choose(color) }}
 		if color != "" {
 			it.Leading = dot(func() string { return color }, 12)
 		}

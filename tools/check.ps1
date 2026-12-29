@@ -1,17 +1,19 @@
-# Runs every windowless check side by side, in about a minute and a half. Pass part names to run only those: .\tools\check.ps1 vet,app
+# Runs every windowless check side by side, in about a minute. Pass part names to run only those: .\tools\check.ps1 vet,app
 param([string[]]$Only)
 $root = Split-Path $PSScriptRoot
 $parts = [ordered]@{
   vet   = 'gofmt -l (git ls-files -co --exclude-standard "*.go"); go vet ./...'
   app   = 'go test .'
   inner = 'go test ./internal/...'
-  dark  = 'nsgo test -target web -run TestLookDark .'
-  light = 'nsgo test -target web -run TestLookLight .'
+  dark  = 'nsgo test -target web -run "TestLookDark$" .'
+  light = 'nsgo test -target web -run "TestLookLight$" .'
+  darknotes  = 'nsgo test -target web -run TestLookDarkNotes .'
+  lightnotes = 'nsgo test -target web -run TestLookLightNotes .'
 }
 $jobs = foreach ($name in $parts.Keys) {
   if ($Only -and $name -notin $Only) { continue }
   $script = "Set-Location '$root'; & { $($parts[$name]) } 2>&1 | Out-String; `"exit `$LASTEXITCODE`""
-  Start-ThreadJob -Name $name -ThrottleLimit 5 -ScriptBlock ([scriptblock]::Create($script))
+  Start-ThreadJob -Name $name -ThrottleLimit 7 -ScriptBlock ([scriptblock]::Create($script))
 }
 foreach ($job in $jobs) {
   "== $($job.Name)"

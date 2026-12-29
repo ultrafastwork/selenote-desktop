@@ -37,8 +37,10 @@ const formatsDoc = `{"type":"doc","content":[
 {"type":"paragraph","attrs":{"textAlign":"center"},"content":[{"type":"text","text":"Checked in December"}]}]}`
 
 // These draw the main screens in a headless browser, with sample notes: nsgo test -target web -run TestLook .
-func TestLookDark(t *testing.T)  { drawLook(t, "dark", core.AppearanceDark, 1240) }
-func TestLookLight(t *testing.T) { drawLook(t, "light", core.AppearanceLight, 940) }
+func TestLookDark(t *testing.T)       { drawLook(t, "dark", core.AppearanceDark, 1240, false) }
+func TestLookDarkNotes(t *testing.T)  { drawLook(t, "dark", core.AppearanceDark, 1240, true) }
+func TestLookLight(t *testing.T)      { drawLook(t, "light", core.AppearanceLight, 940, false) }
+func TestLookLightNotes(t *testing.T) { drawLook(t, "light", core.AppearanceLight, 940, true) }
 
 func init() {
 	decodeImage = func(_ context.Context, data []byte, _ core.DecodeImageOptions) (core.DecodedImage, error) {
@@ -71,7 +73,8 @@ func sunset() []byte {
 	return b.Bytes()
 }
 
-func drawLook(t *testing.T, name string, appearance core.Appearance, width core.Points) {
+// drawLook draws the app around the notes, or with notes the editor and the menus and dialogs of notes: halves that can run side by side.
+func drawLook(t *testing.T, name string, appearance core.Appearance, width core.Points, notesHalf bool) {
 	now := time.Now()
 	note := func(title, text string, days int, tags ...string) vault.Note {
 		at := now.AddDate(0, 0, -days)
@@ -142,6 +145,10 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 	app.Press("text:Release plan")
 	app.WaitFor("id:editor", patience)
 	app.Screenshot(name + "/note")
+	if notesHalf {
+		drawNotes(app, s, name, now, plan, recipe)
+		return
+	}
 	if app.Exists("id:open-sidebar") {
 		app.Press("id:open-sidebar")
 	}
@@ -189,6 +196,9 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 	app.Press("id:tab-home")
 	app.Press("id:go-notes")
 	app.Advance(time.Second)
+}
+
+func drawNotes(app *nsgotest.App, s *state, name string, now time.Time, plan, recipe vault.Note) {
 	app.Press("id:block-menu")
 	app.Advance(time.Second)
 	app.Screenshot(name + "/block-menu")
@@ -228,6 +238,17 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 	app.Screenshot(name + "/link")
 	app.Post(func() { s.openPanel(panelNone) })
 	app.WaitForGone("id:link-address", patience)
+	for _, title := range []string{"Rendang", "Meeting notes"} {
+		app.PressWith("id:notes >> text:"+title, core.Modifiers{Control: true})
+	}
+	app.Advance(time.Second)
+	app.Screenshot(name + "/selected")
+	app.Press("id:selection-menu")
+	app.Advance(time.Second)
+	app.Screenshot(name + "/selected-menu")
+	app.Key("escape")
+	app.Advance(time.Second)
+	app.Press("id:deselect")
 	app.RightClick("text:Rendang")
 	app.Advance(time.Second)
 	app.Screenshot(name + "/menu")

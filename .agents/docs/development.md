@@ -69,6 +69,14 @@ Left out on purpose:
 - Under 1040 points of window width it is a strip of icons, and opens over the list. In a wider window the user chooses.
 - The sort order and that choice are in NSGo's storage, which is not encrypted. Shortcuts name notebooks and tags, so they are in the vault. The filters are cleared by a lock.
 
+## Selecting several notes
+
+- One selected note is the open one. Several leave the open note as it is.
+- Only selected notes that the list shows count. A search or another section takes the others out of the selection (`prune`), so nothing happens to a note out of sight.
+- `markAll` saves the notes one by one and stops at the first that fails. It only changes marks, never text, so the notes keep their place and get no version.
+- A menu keeps the notes it was opened for (`held`).
+- `tools/check.ps1` draws the pictures in four parts, as one took over a minute.
+
 ## Settings
 
 - `prefs` is one JSON text in NSGo's storage, which is not encrypted. It holds only choices from lists: a free text, such as a title of the user's own for new notes, would have to go in the vault.
