@@ -48,6 +48,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 	title := core.NewSignal(cx, d.note.Title)
 	rev := core.NewSignal(cx, 0)
 	name, text := new(core.Ref), new(core.Ref)
+	toc := newContents(cx, session, rev)
 	if !d.kept {
 		// Not the title's AutoFocus: the field may be the last note's, which is not mounted again.
 		s.app.Post(name.Focus)
@@ -86,31 +87,38 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 	return core.View{Style: fill, Children: []core.Node{
 		top,
 		s.findBar(cx, session, rev, text, toolSide+2*barInset+6),
-		page(core.Style{Padding: core.Edges{Top: 26, Left: pageInset, Right: pageInset}, Gap: 6},
-			core.Show{When: func() bool { return s.notebooksOf(d) != "" }, Then: func(*core.Scope) core.Node {
-				return core.Text{TestID: "notebooks-of", MaxLines: 1, ContentFunc: func() string { return s.notebooksOf(d) }, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}
+		core.View{Style: fill.Merge(core.Style{Direction: core.Row}), OnLayout: func(b core.Bounds) { toc.room.Set(b.Size.Width) }, Children: []core.Node{
+			core.View{Style: fill, Children: []core.Node{
+				page(core.Style{Padding: core.Edges{Top: 26, Left: pageInset, Right: pageInset}, Gap: 6},
+					core.Show{When: func() bool { return s.notebooksOf(d) != "" }, Then: func(*core.Scope) core.Node {
+						return core.Text{TestID: "notebooks-of", MaxLines: 1, ContentFunc: func() string { return s.notebooksOf(d) }, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}
+					}},
+					ui.Input{Ref: name, Label: "Title", Placeholder: "Note title", TestID: "title", Value: title.Get, Readonly: locked,
+						Style: plain.Merge(core.Style{Height: core.Pt(42), FontSize: 28, FontWeight: core.FontWeightSemibold}),
+						OnChange: func(t string) {
+							title.Set(t)
+							d.note.Title = t
+							s.changed()
+						},
+						OnSubmit: func(string) { session.Focus() }},
+					core.Show{When: func() bool { return !trashed }, Then: func(*core.Scope) core.Node {
+						return ui.TagInput{Label: "Tags", TestID: "tags", Placeholder: "Add a tag",
+							Tags:        func() []string { s.marks.Get(); return d.note.Tags },
+							OnChange:    func(tags []string) { s.mark(d.note.ID, func(n *vault.Note) { n.Tags = cleanTags(tags) }) },
+							RemoveLabel: func(tag string) string { return "Remove tag " + tag },
+							Style:       plain}
+					}},
+				),
+				core.View{Ref: text, Style: fill, OnLayout: func(b core.Bounds) { toc.height = b.Size.Height; toc.follow() }, OnFileDrop: s.dropFiles, Children: []core.Node{uirich.View{Editor: session, Ref: toc.view,
+					OnScroll: func(core.ScrollEvent) { toc.follow() }, OnContentSizeChange: func(core.Size) { toc.follow() },
+					TestID: "editor", Label: "Note", Placeholder: "Start writing…",
+					NodeViews: s.nodeViews(), LinkHint: s.linkHint,
+					OnChange: func(int) { s.changed() }, OnPasteFiles: s.pasteFiles,
+					Styles: richeditor.Styles{Marks: noteMarks, Nodes: noteNodes, Content: d.as.text().Merge(core.Style{Gap: 10, Width: core.Pct(100), MaxWidth: core.Pt(pageWidth), AlignSelf: core.AlignCenter, Padding: core.Edges{Top: 10, Bottom: 48, Left: pageInset, Right: pageInset}})},
+					Style:  fill}}},
 			}},
-			ui.Input{Ref: name, Label: "Title", Placeholder: "Note title", TestID: "title", Value: title.Get, Readonly: locked,
-				Style: plain.Merge(core.Style{Height: core.Pt(42), FontSize: 28, FontWeight: core.FontWeightSemibold}),
-				OnChange: func(t string) {
-					title.Set(t)
-					d.note.Title = t
-					s.changed()
-				},
-				OnSubmit: func(string) { session.Focus() }},
-			core.Show{When: func() bool { return !trashed }, Then: func(*core.Scope) core.Node {
-				return ui.TagInput{Label: "Tags", TestID: "tags", Placeholder: "Add a tag",
-					Tags:        func() []string { s.marks.Get(); return d.note.Tags },
-					OnChange:    func(tags []string) { s.mark(d.note.ID, func(n *vault.Note) { n.Tags = cleanTags(tags) }) },
-					RemoveLabel: func(tag string) string { return "Remove tag " + tag },
-					Style:       plain}
-			}},
-		),
-		core.View{Ref: text, Style: fill, OnFileDrop: s.dropFiles, Children: []core.Node{uirich.View{Editor: session, TestID: "editor", Label: "Note", Placeholder: "Start writing…",
-			NodeViews: s.nodeViews(), LinkHint: s.linkHint,
-			OnChange: func(int) { s.changed() }, OnPasteFiles: s.pasteFiles,
-			Styles: richeditor.Styles{Marks: noteMarks, Nodes: noteNodes, Content: d.as.text().Merge(core.Style{Gap: 10, Width: core.Pct(100), MaxWidth: core.Pt(pageWidth), AlignSelf: core.AlignCenter, Padding: core.Edges{Top: 10, Bottom: 48, Left: pageInset, Right: pageInset}})},
-			Style:  fill}}},
+			s.outlinePanel(cx, toc),
+		}},
 		core.Show{When: func() bool { return s.notice.Get() != "" }, Then: func(*core.Scope) core.Node {
 			return bar(core.Edges{Top: 1}, core.Text{TestID: "notice", ContentFunc: s.notice.Get, Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1), Color: core.ColorDanger})})
 		}},
@@ -118,7 +126,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 			return bar(core.Edges{Top: 1}, core.Text{TestID: "save-error", ContentFunc: func() string { return "Not saved. " + s.saveErr.Get() }, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})})
 		}},
 		bar(core.Edges{Top: 1},
-			core.Text{TestID: "words", Style: ui.TypeCaption.Merge(core.Style{FlexGrow: 1, Padding: core.Symmetric(0, 6), Color: core.ColorTextMuted}), ContentFunc: func() string {
+			core.Text{TestID: "words", Style: ui.TypeCaption.Merge(core.Style{Padding: core.Symmetric(0, 6), Color: core.ColorTextMuted}), ContentFunc: func() string {
 				rev.Get()
 				n := len(strings.Fields(session.Text()))
 				if n == 1 {
@@ -126,6 +134,8 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 				}
 				return fmt.Sprintf("%d words", n)
 			}},
+			s.outlineButton(cx, toc),
+			core.View{Style: core.Style{FlexGrow: 1}},
 			s.linkedFrom(d),
 			core.Text{TestID: "saved", Style: ui.TypeCaption.Merge(core.Style{Padding: core.Symmetric(0, 6), Color: core.ColorTextMuted}), ContentFunc: func() string {
 				s.marks.Get()

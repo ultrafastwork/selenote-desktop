@@ -33,6 +33,7 @@ const formatsDoc = `{"type":"doc","content":[
 {"type":"codeBlock","attrs":{"language":"go"},"content":[{"type":"text","text":"// Backup copies the vault.\nfunc Backup(ctx context.Context, to string) error {\n  if to == \"\" || retries > 12 {\n    return errors.New(\"no place to copy to\")\n  }\n  return db.CopyTo(ctx, to)\n}"}]},
 {"type":"table","content":[{"type":"tableRow","content":[{"type":"tableHeader","content":[{"type":"paragraph","content":[{"type":"text","text":"Copy"}]}]},{"type":"tableHeader","content":[{"type":"paragraph","content":[{"type":"text","text":"Kept"}]}]}]},{"type":"tableRow","content":[{"type":"tableCell","content":[{"type":"paragraph","content":[{"type":"text","text":"Nightly"}]}]},{"type":"tableCell","content":[{"type":"paragraph","content":[{"type":"text","text":"14 days"}]}]}]}]},
 {"type":"details","attrs":{"open":true},"content":[{"type":"detailsSummary","content":[{"type":"text","text":"Restoring"}]},{"type":"detailsContent","content":[{"type":"paragraph","content":[{"type":"text","text":"Stop the server first."}]}]}]},
+{"type":"heading","attrs":{"level":3},"content":[{"type":"text","text":"Trying a copy now and then"}]},
 {"type":"horizontalRule"},
 {"type":"paragraph","attrs":{"textAlign":"center"},"content":[{"type":"text","text":"Checked in December"}]}]}`
 
@@ -229,6 +230,12 @@ func drawNotes(app *nsgotest.App, s *state, name string, _ time.Time, _, _ vault
 	app.WaitFor("id:copy-code", patience)
 	app.Advance(time.Second)
 	app.Screenshot(name + "/formats")
+	app.Press("id:outline-button")
+	app.WaitFor("id:outline", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/outline")
+	app.Press("id:outline-button")
+	app.WaitForGone("id:outline", patience)
 	app.Post(func() {
 		s.find.Set(finding{query: notedoc.Query{Text: "copy", Replace: "duplicate"}})
 		s.openFind(true)

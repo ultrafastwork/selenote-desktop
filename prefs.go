@@ -27,6 +27,8 @@ type prefs struct {
 	LineHeight string `json:"lineHeight,omitempty"`
 	NewTitle   string `json:"newTitle,omitempty"`
 	NoMarkdown bool   `json:"noMarkdown,omitempty"`
+	// Outline shows the table of contents beside a note.
+	Outline bool `json:"outline,omitempty"`
 
 	FirstTab string `json:"firstTab,omitempty"`
 	Date     string `json:"date,omitempty"`
