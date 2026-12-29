@@ -26,9 +26,11 @@ var ErrNewer = errors.New("archive: made by a newer version")
 
 const (
 	dataName = "data.json"
-	version  = 2
-	// firstVersion is what an archive is as long as versions up to 0.2.1 can read all of its notes. They would take the others as plain text.
+	version  = 3
+	// An archive says the first version that can read all of its notes. Selenote up to 0.2.1 reads only firstVersion, and would take notes with later marks or nodes as plain text. Up to 0.3.1 it does not know colors of the user's own, and would drop them.
 	firstVersion = 1
+	markVersion  = 2
+	colorVersion = 3
 	maxData      = 1 << 30
 	maxName      = 80 // characters, so that paths stay short enough for Windows
 )
@@ -38,6 +40,7 @@ type data struct {
 	Selenote  int        `json:"selenote"` // the version of this format
 	Notebooks []notebook `json:"notebooks,omitempty"`
 	Tags      []string   `json:"tag_shortcuts,omitempty"`
+	Colors    []color    `json:"colors,omitempty"`
 	Notes     []note     `json:"notes"`
 	// Files are the attachments' names in the zip, by ID.
 	Files map[string]string `json:"files,omitempty"`
@@ -51,6 +54,13 @@ type notebook struct {
 	Shortcut    bool      `json:"shortcut,omitempty"`
 	Default     bool      `json:"default,omitempty"`
 	Updated     time.Time `json:"updated,omitzero"`
+}
+
+// color is one the user made, which notes name by its ID.
+type color struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Value string `json:"value"`
 }
 
 type note struct {
@@ -133,6 +143,14 @@ func Export(ctx context.Context, v *vault.Vault, w io.Writer, progress func(done
 		out.Notebooks = append(out.Notebooks, notebook{b.ID, b.Name, b.Description, b.Parent, b.Pinned, b.ID == usual, b.Updated})
 	}
 	rep.Notebooks = len(out.Notebooks)
+	colorNames := map[string]string{}
+	for _, c := range v.Palette() {
+		out.Colors = append(out.Colors, color{c.ID, c.Name, c.Value})
+		colorNames[c.ID] = c.Name
+	}
+	for _, c := range vault.Colors {
+		colorNames[c] = c
+	}
 
 	// file writes an attachment the first time a note names it.
 	missing := map[string]bool{}
@@ -195,13 +213,16 @@ func Export(ctx context.Context, v *vault.Vault, w io.Writer, progress func(done
 			return rep, err
 		}
 		if later {
-			out.Selenote = version
+			out.Selenote = max(out.Selenote, markVersion)
+		}
+		if colorNames[n.Color] != "" && !slices.Contains(vault.Colors, n.Color) {
+			out.Selenote = max(out.Selenote, colorVersion)
 		}
 		f, err := create(page, n.Updated, zip.Deflate)
 		if err != nil {
 			return rep, err
 		}
-		if err := writePage(f, n, books.paths(n.Notebooks), body); err != nil {
+		if err := writePage(f, n, books.paths(n.Notebooks), colorNames[n.Color], body); err != nil {
 			return rep, err
 		}
 		out.Notes = append(out.Notes, note{ID: n.ID, Page: page, Note: n, Archived: n.Archived, ReadOnly: n.ReadOnly})
@@ -361,7 +382,10 @@ func Import(ctx context.Context, v *vault.Vault, r *zip.Reader, progress func(do
 		known[keyOf(n)] = n.ID
 	}
 	ids, added, shortcuts := placeNotebooks(in.Notebooks, v.Notebooks())
-
+	colors, err := placeColors(v, in.Colors)
+	if err != nil {
+		return rep, err
+	}
 	files := map[string]string{} // the IDs here, by those in the archive
 	entries := map[string]*zip.File{}
 	for _, f := range r.File {
@@ -394,7 +418,7 @@ func Import(ctx context.Context, v *vault.Vault, r *zip.Reader, progress func(do
 		}
 		noteIDs[from.ID] = n.ID
 		if !slices.Contains(vault.Colors, n.Color) {
-			n.Color = ""
+			n.Color = colors[n.Color]
 		}
 		if n.Doc != "" {
 			if _, err := richeditor.DocFromJSONString(schema, n.Doc); err != nil {
@@ -463,6 +487,27 @@ func Import(ctx context.Context, v *vault.Vault, r *zip.Reader, progress func(do
 		}
 	}
 	return rep, nil
+}
+
+// placeColors finds the colors of an archive among those here, by name and value, and adds those that are missing.
+func placeColors(v *vault.Vault, from []color) (ids map[string]string, err error) {
+	have := v.Palette()
+	ids = map[string]string{}
+	for _, c := range from {
+		at := slices.IndexFunc(have, func(h vault.Color) bool { return h.Name == c.Name && h.Value == c.Value })
+		if at < 0 {
+			added, err := v.AddColor(c.Name, c.Value)
+			if errors.Is(err, vault.ErrNotColor) {
+				continue // its notes come without it
+			}
+			if err != nil {
+				return nil, err
+			}
+			at, have = len(have), append(have, added)
+		}
+		ids[c.ID] = have[at].ID
+	}
+	return ids, nil
 }
 
 // placeNotebooks finds the notebooks of an archive among those here, by their place and name, and makes those that are missing.

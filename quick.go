@@ -78,6 +78,7 @@ func (s *state) quickActions() []quick {
 		add("Close this tab", lucide.X, "", "note", func() { s.closeTab(n.ID) })
 	}
 	add("New notebook", lucide.Notebook, "", "create,add", func() { s.nameNotebook(naming{}) })
+	add("New color", lucide.Palette, "", "create,add", func() { s.openColor(coloring{}) })
 	switch {
 	case s.server.Get() == "":
 		add("Turn on sync", lucide.RefreshCw, "", "account,server,sign in", func() { s.openPanel(panelConnect) })

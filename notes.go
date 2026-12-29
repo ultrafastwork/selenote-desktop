@@ -50,7 +50,7 @@ func (s *state) notesScreen(cx *core.Scope) core.Node {
 		s.panels(cx),
 		s.eraseDialog(),
 		s.removeDialog(),
-		s.retagDialog(),
+		s.questionDialog(),
 		s.shortenDialog(),
 	}}
 }
@@ -104,6 +104,15 @@ func (s *state) list(cx *core.Scope) core.Node {
 	}}
 }
 
+// sectionName is the title over the list.
+func (s *state) sectionName() string {
+	section := s.section.Get()
+	if color, ok := strings.CutPrefix(section, colorPrefix); ok {
+		return s.colorLabel(color)
+	}
+	return sectionTitle(section, s.notebooks.Get())
+}
+
 // listTop is the section's title, or what there is to say of a notebook, with the search.
 func (s *state) listTop(cx *core.Scope) core.Node {
 	colors := ui.ColorsOf(cx)
@@ -133,7 +142,7 @@ func (s *state) listTop(cx *core.Scope) core.Node {
 		}
 		return core.Group{
 			core.View{Style: bar, Children: []core.Node{
-				core.Text{TestID: "section", Role: core.RoleHeader, MaxLines: 1, ContentFunc: func() string { return sectionTitle(s.section.Get(), s.notebooks.Get()) }, Style: ui.TypeHeading.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
+				core.Text{TestID: "section", Role: core.RoleHeader, MaxLines: 1, ContentFunc: s.sectionName, Style: ui.TypeHeading.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
 				core.Show{When: func() bool { return s.section.Get() == sectionTrash && s.counts.Get().trash > 0 }, Then: func(*core.Scope) core.Node {
 					return ui.Button{Text: "Empty", TestID: "empty-trash", Variant: ui.ButtonGhost, OnPress: func() {
 						var ids []string
@@ -174,7 +183,7 @@ func (s *state) noteRow(cx *core.Scope, at func() row) core.Node {
 		}},
 		core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, MinWidth: core.Pt(0)}, Children: []core.Node{
 			core.Text{ContentFunc: func() string { return s.prefs.Get().when(note().Updated, time.Now()) }, Style: core.Style{FontSize: 11, LineHeight: 15, FlexShrink: core.NoShrink, Color: core.ColorTextMuted}},
-			core.Show{When: func() bool { return note().Color != "" }, Then: func(*core.Scope) core.Node { return dot(func() string { return note().Color }, 9) }},
+			core.Show{When: func() bool { _, ok := s.swatch(note().Color); return ok }, Then: func(*core.Scope) core.Node { return s.dot(func() string { return note().Color }, 9) }},
 			glyph(lucide.Pin(), func() bool { return note().Pinned }),
 			glyph(lucide.Star(), func() bool { return note().Starred }),
 			glyph(lucide.PencilOff(), func() bool { return note().ReadOnly }),

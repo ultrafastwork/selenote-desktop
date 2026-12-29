@@ -63,12 +63,14 @@ const mathDoc = `{"type":"doc","content":[
 {"type":"paragraph","content":[{"type":"text","text":"The end."}]}]}`
 
 // These draw the main screens in a headless browser, with sample notes: nsgo test -target web -run TestLook .
-func TestLookDark(t *testing.T)       { drawLook(t, "dark", core.AppearanceDark, 1240, nil) }
-func TestLookDarkNotes(t *testing.T)  { drawLook(t, "dark", core.AppearanceDark, 1240, drawNotes) }
-func TestLookDarkMenus(t *testing.T)  { drawLook(t, "dark", core.AppearanceDark, 1240, drawMenus) }
-func TestLookLight(t *testing.T)      { drawLook(t, "light", core.AppearanceLight, 940, nil) }
-func TestLookLightNotes(t *testing.T) { drawLook(t, "light", core.AppearanceLight, 940, drawNotes) }
-func TestLookLightMenus(t *testing.T) { drawLook(t, "light", core.AppearanceLight, 940, drawMenus) }
+func TestLookDark(t *testing.T)         { drawLook(t, "dark", core.AppearanceDark, 1240, nil) }
+func TestLookDarkNotes(t *testing.T)    { drawLook(t, "dark", core.AppearanceDark, 1240, drawNotes) }
+func TestLookDarkMenus(t *testing.T)    { drawLook(t, "dark", core.AppearanceDark, 1240, drawMenus) }
+func TestLookDarkSidebar(t *testing.T)  { drawLook(t, "dark", core.AppearanceDark, 1240, drawSidebar) }
+func TestLookLightSidebar(t *testing.T) { drawLook(t, "light", core.AppearanceLight, 940, drawSidebar) }
+func TestLookLight(t *testing.T)        { drawLook(t, "light", core.AppearanceLight, 940, nil) }
+func TestLookLightNotes(t *testing.T)   { drawLook(t, "light", core.AppearanceLight, 940, drawNotes) }
+func TestLookLightMenus(t *testing.T)   { drawLook(t, "light", core.AppearanceLight, 940, drawMenus) }
 
 func init() {
 	decodeImage = func(_ context.Context, data []byte, _ core.DecodeImageOptions) (core.DecodedImage, error) {
@@ -443,6 +445,13 @@ func drawMenus(app *nsgotest.App, s *state, name string, now time.Time, plan, re
 	app.Advance(time.Second)
 	app.Screenshot(name + "/backup-failed")
 	app.Post(func() { s.backupIssue.Set("") })
+	app.Press("id:go-trash")
+	app.Press("text:Old draft")
+	app.Screenshot(name + "/trash")
+}
+
+// drawSidebar draws what the sidebar's rows can do.
+func drawSidebar(app *nsgotest.App, s *state, name string, _ time.Time, plan, recipe vault.Note) {
 	sidebar := func() {
 		app.Advance(time.Second)
 		if app.Exists("id:open-sidebar") {
@@ -461,14 +470,41 @@ func drawMenus(app *nsgotest.App, s *state, name string, now time.Time, plan, re
 	app.Advance(time.Second)
 	app.Screenshot(name + "/rename-tag")
 	app.Post(func() { s.openPanel(panelNone); s.askTag("projects", "home") })
-	app.WaitFor("id:confirm-retag", patience)
+	app.WaitFor("id:confirm-question", patience)
 	app.Advance(time.Second)
 	app.Screenshot(name + "/combine-tags")
 	app.Key("escape")
-	app.WaitForGone("id:confirm-retag", patience)
+	app.WaitForGone("id:confirm-question", patience)
 	sidebar()
+	app.Post(func() {
+		for name, value := range map[string]string{"Teal": "#00897b", "Paper white": "#fdfdf8", "Ink": "#141418"} {
+			c, err := s.vault.AddColor(name, value)
+			if err != nil {
+				panic(err)
+			}
+			if name != "Ink" {
+				s.mark(s.vault.Notes(map[string]string{"Teal": "Lombok", "Paper white": "wpa3"}[name])[0].ID, func(n *vault.Note) { n.Color = c.ID })
+			}
+		}
+		s.refresh()
+	})
 	app.Press("id:tab-home")
-	app.Press("id:go-trash")
-	app.Press("text:Old draft")
-	app.Screenshot(name + "/trash")
+	app.RightClick("id:own-color >> nth=2")
+	app.WaitFor("id:edit-color", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/color-menu")
+	app.Press("id:edit-color")
+	app.WaitFor("id:color-name", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/edit-color")
+	app.Post(func() { s.openPanel(panelNone) })
+	app.WaitForGone("id:color-name", patience)
+	app.Post(func() { s.peek.Set(false) })
+	app.Advance(time.Second)
+	app.Press("id:note-menu")
+	app.WaitFor("id:menu-color", patience)
+	app.Press("id:menu-color")
+	app.WaitFor("id:new-color", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/own-colors")
 }

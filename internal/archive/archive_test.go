@@ -61,6 +61,48 @@ const rich = `{"type":"doc","content":[
 {"type":"image","attrs":{"src":"selenote-file:GONE","alt":"gone.zip"}},
 {"type":"image","attrs":{"src":"https://example.com/track.png","alt":"far"}}]}`
 
+// TestColorsTravel exports a color of the user's own and brings it into a vault without it, and one that has it.
+func TestColorsTravel(t *testing.T) {
+	v := newVault(t)
+	teal, err := v.AddColor("Teal", "#00897b")
+	must(t, err)
+	n := v.NewNote()
+	n.Title, n.Color, n.Doc = "Plain", "red", `{"type":"doc","content":[{"type":"paragraph"}]}`
+	_, err = v.Save(n)
+	must(t, err)
+	if r, _ := export(t, v); !strings.HasPrefix(content(t, r, "data.json"), `{"selenote":1,`) {
+		t.Error("an unused color keeps older versions from reading the notes")
+	}
+	n = v.NewNote()
+	n.Title, n.Color, n.Doc = "Sea", teal.ID, `{"type":"doc","content":[{"type":"paragraph"}]}`
+	_, err = v.Save(n)
+	must(t, err)
+	r, _ := export(t, v)
+	if !strings.HasPrefix(content(t, r, "data.json"), `{"selenote":3,`) || !strings.Contains(content(t, r, "Sea.html"), "Color: Teal") {
+		t.Errorf("the page is %s", content(t, r, "Sea.html"))
+	}
+	to := newVault(t)
+	for range 2 { // the second finds all of it there
+		_, err = Import(t.Context(), to, r, nil)
+		must(t, err)
+		all := to.Palette()
+		if len(all) != 1 || all[0].Name != "Teal" || all[0].Value != "#00897b" || all[0].ID == teal.ID {
+			t.Fatalf("the colors are %+v", all)
+		}
+		if got := to.Notes("Sea"); len(got) != 1 || got[0].Color != all[0].ID {
+			t.Fatalf("the note is %+v", got)
+		}
+	}
+	must(t, v.DeleteColor(teal.ID))
+	r, _ = export(t, v)
+	to = newVault(t)
+	_, err = Import(t.Context(), to, r, nil)
+	must(t, err)
+	if got := to.Notes("Sea"); len(got) != 1 || got[0].Color != "" || len(to.Palette()) != 0 {
+		t.Errorf("a deleted color came along: %+v", got)
+	}
+}
+
 func TestExportAndBack(t *testing.T) {
 	v := newVault(t)
 	work, err := v.AddNotebook("Work/Life", "", "")

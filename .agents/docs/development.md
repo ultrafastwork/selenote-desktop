@@ -135,6 +135,15 @@ Renaming and deleting a tag (`tags.go`, `internal/vault/tags.go`):
 - Renaming to a tag that exists asks first, as the two cannot be told apart afterwards. A tag that only notes in the trash have counts too.
 - A note edited on another device meanwhile becomes a conflict copy, as with any change of a tag.
 
+The user's own colors (`colors.go`, `internal/vault/colors.go`; how they are stored: [sync.md](sync.md)):
+
+- The sidebar shows a usual color only when a note has it, and an own one always, as it is changed and deleted there.
+- A color close to white or black gets a ring, or it would vanish on one of the two pages.
+- An export whose notes use one says version 3. Versions up to 0.3.1 refuse it, where they would have dropped the color.
+- Notesnook's exports name a color and not its value, so the import still makes a tag of an unknown one.
+
+`question` in `screens.go` asks before something is deleted or combined. Its words are found as it opens: read from signals, they would change while it closes.
+
 ## Selecting several notes
 
 - A press in a `ui.List` does not take the keyboard from where it was. `notes.go` does, or Delete with notes selected would change the open note's text. This happened in 0.2.0.

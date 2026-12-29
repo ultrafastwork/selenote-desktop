@@ -8,8 +8,6 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
-
-	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
 const (
@@ -188,17 +186,18 @@ var places = []struct {
 
 func (s *state) home() core.Node {
 	return ui.Sidebar{TestID: "navigation", Selected: s.section.Get, OnSelect: s.choose, SectionsFunc: func() []ui.SidebarSection {
-		c := s.counts.Get()
 		var top, colored []ui.SidebarItem
 		for _, p := range places {
 			top = append(top, s.place(p.id, p.icon, p.of))
 		}
-		for _, color := range vault.Colors {
-			if c.colors[color] > 0 {
-				it := s.place(colorPrefix+color, nil, func(c counts) int { return c.colors[color] })
-				it.Leading, it.LeadingWidth = dot(func() string { return color }, 12), 16
-				colored = append(colored, it)
+		for _, color := range s.shownColors() {
+			name := func() string { return s.colorLabel(color) }
+			it := ui.SidebarItem{ID: colorPrefix + color, TextFunc: name, LabelFunc: name, Trailing: s.number(func(c counts) int { return c.colors[color] }), TestID: "go-" + colorPrefix + color,
+				Leading: s.dot(func() string { return color }, 12), LeadingWidth: 16}
+			if _, own := colorByID(color, s.palette.Get()); own {
+				it.TestID, it.Menu = "own-color", s.colorMenu(color)
 			}
+			colored = append(colored, it)
 		}
 		out := []ui.SidebarSection{{Items: top}}
 		if len(colored) > 0 {
@@ -460,16 +459,12 @@ func (s *state) strip(cx *core.Scope) core.Node {
 			for _, p := range places {
 				out = append(out, button(p.id, sectionTitle(p.id, nil), "go-"+p.id, p.icon))
 			}
-			c := s.counts.Get()
-			for _, color := range vault.Colors {
-				if c.colors[color] == 0 {
-					continue
-				}
+			for _, color := range s.shownColors() {
 				section := colorPrefix + color
-				out = append(out, core.View{Role: core.RoleButton, Label: colorName(color), TestID: "go-" + section, Selected: s.in(section), OnPress: func(core.PressEvent) { s.choose(section) },
+				out = append(out, core.View{Role: core.RoleButton, Label: s.colorLabel(color), TestID: "go-" + section, Selected: s.in(section), OnPress: func(core.PressEvent) { s.choose(section) },
 					Style: core.Style{Width: core.Pt(size), Height: core.Pt(size), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, CornerRadius: ui.RadiusControl,
 						Hover: &core.Style{Background: ui.Alpha(core.ColorText, 0.08)}, Selected: &core.Style{Background: ui.Alpha(core.ColorText, 0.12)}, FocusVisible: ui.FocusRing(-2)},
-					Children: []core.Node{dot(func() string { return color }, 12)}})
+					Children: []core.Node{s.dot(func() string { return color }, 12)}})
 			}
 			if pinned := s.shortcuts(); len(pinned) > 0 {
 				out = append(out, rule())

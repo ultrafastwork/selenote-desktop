@@ -10,7 +10,7 @@ Older versions of Selenote do not know a new document type or attribute. What th
 
 ## No order
 
-- **Organizing:** custom colors, a list of all attachments.
+- **Organizing:** a list of all attachments.
 - **Reminders:** reminders with notifications, notes that expire.
 - **Editor:** spell check, a choice of toolbar buttons, image compression.
 - **Privacy:** a separate password for chosen notes (Selenote locks everything together), two-step login for sync, unlocking with a security key. These change the key design: write it in `encryption.md` and agree on it with the user first.

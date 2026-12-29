@@ -66,6 +66,7 @@ const (
 	panelRestore
 	panelQuick
 	panelTagName
+	panelColor
 )
 
 // draft is the note in the editor.
@@ -118,22 +119,24 @@ type state struct {
 	folded                    *core.Signal[map[string]bool] // the notebooks whose own are hidden, by ID
 	notebookFilter, tagFilter *core.Signal[string]
 	pinnedTags                *core.Signal[[]string]
-	usual                     *core.Signal[string]      // the notebook that new notes go to, by ID
-	narrow                    *core.Signal[bool]        // whether the window has room for only a strip of the sidebar
-	peek                      *core.Signal[bool]        // whether the sidebar is open over the list
-	naming                    naming                    // what the notebook dialog is about
-	linking                   linking                   // what the link dialog is about
-	writing                   writing                   // what the formula dialog is about
-	carding                   carding                   // what the dialog for a web card is about
-	tagging                   []string                  // the notes the tag dialog is about
-	renaming                  string                    // the tag the dialog for its name is about
-	retagging                 *core.Signal[tagChange]   // what a dialog asks about a tag
-	inMenu                    *core.Signal[bool]        // a menu of notes is open, and Escape closes that alone
-	toolRoom                  *core.Signal[core.Points] // the width the toolbar has
-	removing                  *core.Signal[string]      // the notebook a dialog asks about deleting
-	history                   *core.Signal[history]     // of the note its dialog is about
-	report                    *core.Signal[string]      // of the last import
-	files                     *core.Signal[int]         // counts the times attachments arrived
+	usual                     *core.Signal[string]        // the notebook that new notes go to, by ID
+	narrow                    *core.Signal[bool]          // whether the window has room for only a strip of the sidebar
+	peek                      *core.Signal[bool]          // whether the sidebar is open over the list
+	naming                    naming                      // what the notebook dialog is about
+	linking                   linking                     // what the link dialog is about
+	writing                   writing                     // what the formula dialog is about
+	carding                   carding                     // what the dialog for a web card is about
+	tagging                   []string                    // the notes the tag dialog is about
+	renaming                  string                      // the tag the dialog for its name is about
+	asking                    *core.Signal[question]      // before something is changed or deleted
+	palette                   *core.Signal[[]vault.Color] // the user's own colors
+	coloring                  coloring                    // what the dialog for a color is about
+	inMenu                    *core.Signal[bool]          // a menu of notes is open, and Escape closes that alone
+	toolRoom                  *core.Signal[core.Points]   // the width the toolbar has
+	removing                  *core.Signal[string]        // the notebook a dialog asks about deleting
+	history                   *core.Signal[history]       // of the note its dialog is about
+	report                    *core.Signal[string]        // of the last import
+	files                     *core.Signal[int]           // counts the times attachments arrived
 	attaching                 *core.Signal[bool]
 	notice                    *core.Signal[string] // what went wrong with an attachment
 
@@ -183,7 +186,8 @@ func start(app *core.Scope, path string) *state {
 		findField:      new(core.Ref),
 		notebooks:      core.NewSignalFunc(app, []vault.Notebook(nil), slices.Equal[[]vault.Notebook]),
 		removing:       core.NewSignal(app, ""),
-		retagging:      core.NewSignal(app, tagChange{}),
+		asking:         core.NewSignalFunc(app, question{}, nil),
+		palette:        core.NewSignalFunc(app, []vault.Color(nil), slices.Equal[[]vault.Color]),
 		tab:            core.NewSignal(app, tabHome),
 		folded:         core.NewSignalFunc(app, map[string]bool{}, nil),
 		notebookFilter: core.NewSignal(app, ""),
@@ -382,7 +386,9 @@ func (s *state) lock() {
 	s.linking = linking{}
 	s.tagging = nil
 	s.renaming = ""
-	s.retagging.Set(tagChange{})
+	s.asking.Set(question{})
+	s.palette.Set(nil)
+	s.coloring = coloring{}
 	s.query.Set("")
 	s.backTo = panelNone
 	s.shorten.Set(shorten{})
@@ -412,12 +418,15 @@ func (s *state) refresh() {
 	notebooks := s.vault.Notebooks()
 	s.notebooks.Set(notebooks)
 	s.pinnedTags.Set(s.vault.PinnedTags())
+	palette := s.vault.Palette()
+	s.palette.Set(palette)
 	s.usual.Set(s.vault.DefaultNotebook())
 	gone := false
 	if tag, ok := strings.CutPrefix(section, tagPrefix); ok {
 		gone = !slices.ContainsFunc(c.tags, func(t tagCount) bool { return t.name == tag })
 	} else if color, ok := strings.CutPrefix(section, colorPrefix); ok {
-		gone = c.colors[color] == 0
+		_, own := colorByID(color, palette)
+		gone = !own && (c.colors[color] == 0 || swatches[color] == 0)
 	} else if id, ok := strings.CutPrefix(section, notebookPrefix); ok {
 		gone = !slices.ContainsFunc(notebooks, func(b vault.Notebook) bool { return b.ID == id })
 	}

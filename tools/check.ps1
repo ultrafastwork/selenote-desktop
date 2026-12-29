@@ -3,7 +3,8 @@ param([string[]]$Only)
 $root = Split-Path $PSScriptRoot
 $parts = [ordered]@{
   vet   = 'gofmt -l (git ls-files -co --exclude-standard "*.go"); go vet ./...'
-  app   = 'go test .'
+  app1  = 'go test -run "^Test[A-L]" .'
+  app2  = 'go test -skip "^Test[A-L]" .'
   inner = 'go test ./internal/...'
   dark  = 'nsgo test -target web -run "TestLookDark$" .'
   light = 'nsgo test -target web -run "TestLookLight$" .'
@@ -11,11 +12,13 @@ $parts = [ordered]@{
   lightnotes = 'nsgo test -target web -run TestLookLightNotes .'
   darkmenus  = 'nsgo test -target web -run TestLookDarkMenus .'
   lightmenus = 'nsgo test -target web -run TestLookLightMenus .'
+  darksidebar  = 'nsgo test -target web -run TestLookDarkSidebar .'
+  lightsidebar = 'nsgo test -target web -run TestLookLightSidebar .'
 }
 $jobs = foreach ($name in $parts.Keys) {
   if ($Only -and $name -notin $Only) { continue }
   $script = "Set-Location '$root'; & { $($parts[$name]) } 2>&1 | Out-String; `"exit `$LASTEXITCODE`""
-  Start-ThreadJob -Name $name -ThrottleLimit 9 -ScriptBlock ([scriptblock]::Create($script))
+  Start-ThreadJob -Name $name -ThrottleLimit 12 -ScriptBlock ([scriptblock]::Create($script))
 }
 foreach ($job in $jobs) {
   "== $($job.Name)"

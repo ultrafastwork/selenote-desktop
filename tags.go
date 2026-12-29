@@ -4,20 +4,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
-
-// tagChange is a change of a tag that a dialog asks about: from joins the tag to, or goes for "".
-type tagChange struct {
-	from, to     string
-	title, about string
-	open         bool
-}
 
 // tagMenu is the menu of a tag in the sidebar.
 func (s *state) tagMenu(name string, pinned func() bool) []core.Node {
@@ -103,33 +95,14 @@ func (s *state) changeTag(from, to string) {
 	s.syncIn(syncDelay)
 }
 
-// askTag asks before two tags become one, or one is deleted. The words are found now, so that they stay as they are while the dialog closes.
+// askTag asks before two tags become one, or one is deleted.
 func (s *state) askTag(from, to string) {
 	notes := func(name string) string { return plural(s.vault.Tagged(name), "note") }
-	c := tagChange{from: from, to: to, open: true}
-	if to == "" {
-		c.title = "Delete #" + from + "?"
-		c.about = "It comes off " + notes(from) + ", counting the archive and the trash. The notes themselves stay."
-	} else {
-		c.title = "Combine #" + from + " with #" + to + "?"
-		c.about = fmt.Sprintf("There is a tag #%s already, on %s. The %s with #%s will have it too, and nothing tells them apart afterwards.", to, notes(to), notes(from), from)
+	q := question{open: true, title: "Delete #" + from + "?", action: "Delete", do: func() { s.changeTag(from, to) },
+		about: "It comes off " + notes(from) + ", counting the archive and the trash. The notes themselves stay."}
+	if to != "" {
+		q.title, q.action = "Combine #"+from+" with #"+to+"?", "Combine"
+		q.about = fmt.Sprintf("There is a tag #%s already, on %s. The %s with #%s will have it too, and nothing tells them apart afterwards.", to, notes(to), notes(from), from)
 	}
-	s.retagging.Set(c)
-}
-
-func (s *state) retagDialog() core.Node {
-	return ui.AlertDialog{Open: func() bool { return s.retagging.Get().open }, OnOpenChange: func(open bool, _ base.Reason) {
-		if !open {
-			s.retagging.Update(func(c tagChange) tagChange { c.open = false; return c })
-		}
-	},
-		TitleFunc:       func() string { return s.retagging.Get().title },
-		DescriptionFunc: func() string { return s.retagging.Get().about },
-		Actions: []ui.AlertAction{
-			{Text: "Cancel", Variant: ui.ButtonSecondary, Role: core.AlertCancel},
-			{TextFunc: func() string { return either(s.retagging.Get().to == "", "Delete", "Combine") }, Variant: ui.ButtonDanger, Role: core.AlertDestructive, TestID: "confirm-retag", OnPress: func() {
-				c := s.retagging.GetUntracked()
-				s.changeTag(c.from, c.to)
-			}},
-		}}
+	s.asking.Set(q)
 }

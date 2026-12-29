@@ -29,10 +29,8 @@ func sectionTitle(section string, notebooks []vault.Notebook) string {
 		}
 		return ""
 	}
-	if color, ok := strings.CutPrefix(section, colorPrefix); ok {
-		return colorName(color)
-	}
 	switch section {
+
 	case sectionNotes:
 		return "Notes"
 	case sectionStarred:

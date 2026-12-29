@@ -86,7 +86,7 @@ type view struct {
 
 const when = "2 Jan 2006 15:04"
 
-func writePage(w io.Writer, n vault.Note, notebooks []string, body string) error {
+func writePage(w io.Writer, n vault.Note, notebooks []string, color, body string) error {
 	about := []string{"Created " + n.Created.Local().Format(when) + ", edited " + n.Updated.Local().Format(when)}
 	add := func(label string, values []string) {
 		if len(values) > 0 {
@@ -95,8 +95,8 @@ func writePage(w io.Writer, n vault.Note, notebooks []string, body string) error
 	}
 	add("Notebooks", notebooks)
 	add("Tags", n.Tags)
-	if n.Color != "" {
-		add("Color", []string{n.Color})
+	if color != "" {
+		add("Color", []string{color})
 	}
 	if n.Starred {
 		about = append(about, "Favorite")

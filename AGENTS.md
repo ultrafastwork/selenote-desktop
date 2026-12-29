@@ -29,10 +29,11 @@ NSGo is young and its API changes between releases. Read the version in use rath
 | `links.go` | Links to notes and the web, their dialog, and which notes link to the open one |
 | `find.go` | The bar that finds and replaces in the open note |
 | `codeblock.go` | How a code block looks |
+| `colors.go` | The colors of notes and the user's own |
 | `tags.go` | Renaming, combining and deleting tags |
 | `select.go` | Selecting several notes, and the menu and bar that act on them |
 | `list.go` | Which notes a section shows, in what order and groups |
-| `organize.go` | Notebooks and their header, colors and version history |
+| `organize.go` | Notebooks and their header, and version history |
 | `attach.go` | Attachments in the editor |
 | `paste.go` | Pasted pictures, files, and text that comes with a picture |
 | `updates.go` | The settings page about new versions |

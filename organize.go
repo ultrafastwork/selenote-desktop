@@ -229,9 +229,7 @@ func (s *state) organize(ids func() []string) []core.Node {
 			}
 			return append(out, ui.MenuItem{Text: "New notebook…", Icon: lucide.Plus, TestID: "in-new-notebook", OnSelect: func() { s.nameNotebook(naming{notes: ids()}) }})
 		})}},
-		ui.Submenu{Text: "Color", Key: "color", Back: "Back", Icon: lucide.Palette, TestID: "menu-color", Children: colorItems(notes, func(color string) {
-			s.markAll(ids(), func(n *vault.Note) { n.Color = color })
-		})},
+		ui.Submenu{Text: "Color", Key: "color", Back: "Back", Icon: lucide.Palette, TestID: "menu-color", Children: []core.Node{s.colorItems(ids)}},
 		ui.Submenu{Text: "Tags", Key: "tags", Back: "Back", Icon: lucide.Hash, TestID: "menu-tags", Children: []core.Node{s.tagItems(ids)}},
 		ui.MenuItem{Text: "Duplicate", Icon: lucide.Copy, TestID: "duplicate", OnSelect: func() { s.duplicate(ids()...) }},
 		s.flagItems(ids),
@@ -239,18 +237,6 @@ func (s *state) organize(ids func() []string) []core.Node {
 			return ui.MenuItem{Text: "Version history…", Icon: lucide.ClockArrowLeft, TestID: "history", OnSelect: func() { s.openHistory(ids()[0]) }}
 		}},
 	}
-}
-
-func colorItems(notes func() []vault.Note, choose func(string)) []core.Node {
-	var out []core.Node
-	for _, color := range append([]string{""}, vault.Colors...) {
-		it := ui.MenuItem{Text: colorName(color), TestID: "color-" + color, Checked: func() bool { return every(notes(), func(n vault.Note) bool { return n.Color == color }) }, OnSelect: func() { choose(color) }}
-		if color != "" {
-			it.Leading = dot(func() string { return color }, 12)
-		}
-		out = append(out, it)
-	}
-	return out
 }
 
 func (s *state) openHistory(id string) {

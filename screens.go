@@ -212,6 +212,8 @@ func (s *state) panels(cx *core.Scope) core.Node {
 			return s.tagPanel(cx)
 		case panelTagName:
 			return s.tagNamePanel(cx)
+		case panelColor:
+			return s.colorPanel(cx)
 		case panelHistory:
 			return s.historyPanel(cx)
 		case panelImport:
@@ -245,6 +247,27 @@ func (s *state) dialog(title, detail string, footer []core.Node, children ...cor
 			}
 		},
 		Children: children, Footer: footer}
+}
+
+// question is what a dialog asks before something is done that takes effort to undo. Its words are found as it opens, so that they stay while it closes.
+type question struct {
+	open                 bool
+	title, about, action string
+	do                   func()
+}
+
+func (s *state) questionDialog() core.Node {
+	return ui.AlertDialog{Open: func() bool { return s.asking.Get().open }, OnOpenChange: func(open bool, _ base.Reason) {
+		if !open {
+			s.asking.Update(func(q question) question { q.open = false; return q })
+		}
+	},
+		TitleFunc:       func() string { return s.asking.Get().title },
+		DescriptionFunc: func() string { return s.asking.Get().about },
+		Actions: []ui.AlertAction{
+			{Text: "Cancel", Variant: ui.ButtonSecondary, Role: core.AlertCancel},
+			{TextFunc: func() string { return s.asking.Get().action }, Variant: ui.ButtonDanger, Role: core.AlertDestructive, TestID: "confirm-question", OnPress: func() { s.asking.GetUntracked().do() }},
+		}}
 }
 
 func (s *state) cancel() core.Node {

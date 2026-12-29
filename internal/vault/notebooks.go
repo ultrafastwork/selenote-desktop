@@ -15,7 +15,7 @@ const (
 	kindDefault  = "default"  // see DefaultNotebook
 )
 
-// Colors are what a note's Color can be. Notesnook uses the same names.
+// Colors are what a note's Color can be, besides the ID of one of the Palette. Notesnook uses the same names.
 var Colors = []string{"red", "orange", "yellow", "green", "blue", "purple", "gray"}
 
 // Notebook holds notes and other notebooks. It is stored and synced as a note is, so the server cannot tell the two apart.

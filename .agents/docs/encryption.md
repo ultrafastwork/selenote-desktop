@@ -25,7 +25,7 @@ Each note is JSON, padded to a multiple of 256 bytes and sealed with XChaCha20-P
 
 A blob is `nonce || ciphertext || tag`.
 
-A notebook, a shortcut to a tag and a replaced recovery key's copy of the vault key are sealed as a note is, so the server cannot tell them apart.
+A notebook, a color, a shortcut to a tag and a replaced recovery key's copy of the vault key are sealed as a note is, so the server cannot tell them apart.
 
 ## Attachments
 
