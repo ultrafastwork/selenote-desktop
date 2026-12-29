@@ -82,6 +82,8 @@ func (s *state) list(cx *core.Scope) core.Node {
 					return "No notes match."
 				case s.section.Get() == sectionTrash:
 					return "The trash is empty."
+				case s.section.Get() == sectionArchive:
+					return "The archive is empty. Archive a note from its menu to keep it out of the other lists."
 				case s.section.Get() == sectionStarred:
 					return "No favorites yet. Star a note to find it here."
 				case strings.HasPrefix(s.section.Get(), notebookPrefix):
@@ -166,6 +168,7 @@ func (s *state) noteRow(cx *core.Scope, at func() row) core.Node {
 			core.Show{When: func() bool { return note().Color != "" }, Then: func(*core.Scope) core.Node { return dot(func() string { return note().Color }, 9) }},
 			glyph(lucide.Pin(), func() bool { return note().Pinned }),
 			glyph(lucide.Star(), func() bool { return note().Starred }),
+			glyph(lucide.PencilOff(), func() bool { return note().ReadOnly }),
 			core.Text{ContentFunc: func() string {
 				var b strings.Builder
 				for _, t := range note().Tags {

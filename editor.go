@@ -34,8 +34,8 @@ func remoteImage(cx *core.Scope, p richeditor.NodeProps) core.Node {
 
 func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 	colors := ui.ColorsOf(cx)
-	trashed := !d.note.Trashed.IsZero()
-	session, err := richeditor.NewSession(richeditor.SessionConfig{Extensions: notedoc.Extensions(notedoc.Options{OpenLink: func(href string) { s.openLink(cx, href) }, EditLink: func() { s.editLink(d.session) }, LinkNote: func(l notedoc.Linked) { s.linkTyped(d.session, l) }, NoMarkdown: d.as.NoMarkdown}), JSON: d.note.Doc, ReadOnly: trashed})
+	trashed, locked := !d.note.Trashed.IsZero(), locked(d.note)
+	session, err := richeditor.NewSession(richeditor.SessionConfig{Extensions: notedoc.Extensions(notedoc.Options{OpenLink: func(href string) { s.openLink(cx, href) }, EditLink: func() { s.editLink(d.session) }, LinkNote: func(l notedoc.Linked) { s.linkTyped(d.session, l) }, NoMarkdown: d.as.NoMarkdown}), JSON: d.note.Doc, ReadOnly: locked})
 	if err != nil {
 		// Showing an empty editor would invite writing over the note.
 		return core.View{Style: core.Style{Padding: core.All(24)}, Children: []core.Node{
@@ -68,11 +68,18 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 		}, Children: children}
 	}
 	top := bar(core.Edges{Bottom: 1}, s.formatting(cx, session, rev), s.actions(d))
-	if trashed {
+	switch {
+	case trashed:
 		top = bar(core.Edges{Bottom: 1},
 			core.Text{Content: "This note is in the trash.", Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, Padding: core.Symmetric(0, 6), Color: core.ColorTextMuted})},
 			ui.Button{Text: "Restore", Icon: lucide.RotateCcw, TestID: "restore", Variant: ui.ButtonSecondary, OnPress: func() { s.restore(d.note.ID) }},
 			ui.Button{Text: "Delete forever", TestID: "delete-forever", Variant: ui.ButtonDanger, OnPress: func() { s.erasing.Set([]string{d.note.ID}) }})
+	case locked:
+		top = bar(core.Edges{Bottom: 1},
+			core.Icon{SVG: lucide.PencilOff(), Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), Margin: core.Edges{Left: 6}, FlexShrink: core.NoShrink, Color: core.ColorTextMuted}},
+			core.Text{TestID: "is-read-only", Content: "This note is read-only.", MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Padding: core.Symmetric(0, 4), Color: core.ColorTextMuted})},
+			ui.Button{Text: "Allow editing", TestID: "allow-editing", Variant: ui.ButtonGhost, OnPress: func() { s.protect(false, d.note.ID) }},
+			s.actions(d))
 	}
 	plain := core.Style{Background: core.Transparent, BorderColor: core.Transparent, Padding: core.All(core.Zero)}
 
@@ -83,7 +90,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 			core.Show{When: func() bool { return s.notebooksOf(d) != "" }, Then: func(*core.Scope) core.Node {
 				return core.Text{TestID: "notebooks-of", MaxLines: 1, ContentFunc: func() string { return s.notebooksOf(d) }, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}
 			}},
-			ui.Input{Ref: name, Label: "Title", Placeholder: "Note title", TestID: "title", Value: title.Get, Readonly: trashed,
+			ui.Input{Ref: name, Label: "Title", Placeholder: "Note title", TestID: "title", Value: title.Get, Readonly: locked,
 				Style: plain.Merge(core.Style{Height: core.Pt(42), FontSize: 28, FontWeight: core.FontWeightSemibold}),
 				OnChange: func(t string) {
 					title.Set(t)
@@ -139,10 +146,13 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 	}}
 }
 
-// notebooksOf names the notebooks a note is in.
+// notebooksOf names the notebooks a note is in, after the archive.
 func (s *state) notebooksOf(d *draft) string {
 	s.marks.Get()
 	var out []string
+	if d.note.Archived {
+		out = append(out, "Archived")
+	}
 	for _, id := range d.note.Notebooks {
 		if name := notebookPath(id, s.notebooks.Get()); name != "" {
 			out = append(out, name)

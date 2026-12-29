@@ -212,6 +212,9 @@ func (s *state) linkPanel(cx *core.Scope) core.Node {
 
 // where says in which notebook a note is, else when it changed.
 func (s *state) where(n vault.Note) string {
+	if n.Archived {
+		return sectionTitle(sectionArchive, nil)
+	}
 	for _, id := range n.Notebooks {
 		if name := notebookPath(id, s.notebooks.Get()); name != "" {
 			return name

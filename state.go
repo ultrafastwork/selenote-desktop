@@ -535,7 +535,7 @@ func (s *state) newNote() {
 	n := s.vault.NewNote()
 	n.Title = s.prefs.GetUntracked().title(time.Now())
 	switch section := s.section.GetUntracked(); {
-	case section == sectionTrash:
+	case section == sectionTrash || section == sectionArchive:
 		s.goTo(sectionNotes)
 	case section == sectionStarred:
 		n.Starred = true
@@ -799,7 +799,7 @@ func (s *state) reopen() {
 	switch {
 	case !ok:
 		s.dropTab(d.note.ID)
-	case n.Doc != d.note.Doc || n.Title != d.note.Title || n.Trashed.IsZero() != d.note.Trashed.IsZero():
+	case n.Doc != d.note.Doc || n.Title != d.note.Title || locked(n) != locked(d.note) || n.Trashed.IsZero() != d.note.Trashed.IsZero():
 		s.edit(n, true, false)
 	default:
 		d.note = n

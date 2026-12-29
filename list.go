@@ -13,6 +13,7 @@ import (
 const (
 	sectionNotes   = "notes"
 	sectionStarred = "starred"
+	sectionArchive = "archive"
 	sectionTrash   = "trash"
 	tagPrefix      = "tag:"
 	colorPrefix    = "color:"
@@ -36,6 +37,8 @@ func sectionTitle(section string, notebooks []vault.Notebook) string {
 		return "Notes"
 	case sectionStarred:
 		return "Favorites"
+	case sectionArchive:
+		return "Archive"
 	case sectionTrash:
 		return "Trash"
 	}
@@ -114,6 +117,9 @@ func inSection(n vault.Note, section string) bool {
 	if !n.Trashed.IsZero() || section == sectionTrash {
 		return !n.Trashed.IsZero() && section == sectionTrash
 	}
+	if n.Archived || section == sectionArchive { // out of the way of all other sections
+		return n.Archived && section == sectionArchive
+	}
 	switch section {
 	case sectionNotes:
 		return true
@@ -189,9 +195,9 @@ type tagCount struct {
 
 // counts is how many notes each section has.
 type counts struct {
-	notes, starred, trash int
-	tags                  []tagCount
-	colors, notebooks     map[string]int
+	notes, starred, archived, trash int
+	tags                            []tagCount
+	colors, notebooks               map[string]int
 }
 
 func (c counts) tagged(name string) int {
@@ -209,6 +215,10 @@ func count(notes []vault.Note) counts {
 	for _, n := range notes {
 		if !n.Trashed.IsZero() {
 			c.trash++
+			continue
+		}
+		if n.Archived {
+			c.archived++
 			continue
 		}
 		c.notes++

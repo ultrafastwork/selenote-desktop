@@ -101,10 +101,11 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 	formats.Doc = formatsDoc
 	meeting := note("Meeting notes", "Agree on the sync protocol. Decide who runs the backups and how often.", 0, "projects")
 	meeting.Doc = `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Agree on the sync protocol. Decide who runs the backups and how often. See the "},{"type":"text","marks":[{"type":"link","attrs":{"href":"` + vault.NotePrefix + plan.ID + `"}}],"text":"release plan"},{"type":"text","text":"."}]}]}`
-	notes := []vault.Note{plan, recipe, old, meeting,
+	router, budget := note("Router settings", "Channel 36, WPA3, guest network off.", 5, "home"), note("Budget 2025", "What was planned and what it came to.", 300, "home")
+	router.ReadOnly, budget.Archived, budget.ReadOnly = true, true, true
+	notes := []vault.Note{plan, recipe, old, meeting, router, budget,
 		note("Books to read", "The Code Book. A Philosophy of Software Design.", 4),
 		formats,
-		note("Router settings", "Channel 36, WPA3, guest network off.", 5, "home"),
 		note("Trip to Lombok", "Ferry in the morning, Senggigi before sunset. Bring the small tent.", 40, "travel")}
 
 	var s *state
@@ -260,6 +261,15 @@ func drawNotes(app *nsgotest.App, s *state, name string, _ time.Time, _, _ vault
 	app.Advance(time.Second)
 	app.Screenshot(name + "/linked-from")
 	app.Key("escape")
+	app.Advance(time.Second)
+	app.Press("id:go-archive")
+	app.Press("id:notes >> text:Budget 2025")
+	app.WaitFor("id:is-read-only", patience)
+	app.Press("id:note-menu")
+	app.Advance(time.Second)
+	app.Screenshot(name + "/archive")
+	app.Key("escape")
+	app.Press("id:go-notes")
 	app.Advance(time.Second)
 }
 

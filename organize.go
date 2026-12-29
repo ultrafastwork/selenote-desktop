@@ -176,6 +176,7 @@ func (s *state) organize(ids func() []string) []core.Node {
 		})},
 		ui.Submenu{Text: "Tags", Key: "tags", Back: "Back", Icon: lucide.Hash, TestID: "menu-tags", Children: []core.Node{s.tagItems(ids)}},
 		ui.MenuItem{Text: "Duplicate", Icon: lucide.Copy, TestID: "duplicate", OnSelect: func() { s.duplicate(ids()...) }},
+		s.flagItems(ids),
 		core.Show{When: func() bool { return len(ids()) == 1 }, Then: func(*core.Scope) core.Node {
 			return ui.MenuItem{Text: "Version history…", Icon: lucide.ClockArrowLeft, TestID: "history", OnSelect: func() { s.openHistory(ids()[0]) }}
 		}},
@@ -255,7 +256,12 @@ func (s *state) historyPanel(cx *core.Scope) core.Node {
 			uirich.View{Editor: session, TestID: "version-text", Label: "Version", NodeViews: s.nodeViews(), LinkHint: s.linkHint, Styles: richeditor.Styles{Marks: noteMarks, Nodes: noteNodes}, Style: fill},
 		}}
 	})
-	return ui.Dialog{Open: func() bool { return true }, Title: "Version history", Description: "Versions are kept on this device only, up to 50 for each note.", TestID: "dialog",
+	about := "Versions are kept on this device only, up to 50 for each note."
+	now, _ := s.vault.Get(h.note)
+	if now.ReadOnly {
+		about += " This note is read-only: allow editing to restore one."
+	}
+	return ui.Dialog{Open: func() bool { return true }, Title: "Version history", Description: about, TestID: "dialog",
 		OnOpenChange: func(open bool, _ base.Reason) {
 			if !open {
 				s.openPanel(panelNone)
@@ -271,6 +277,6 @@ func (s *state) historyPanel(cx *core.Scope) core.Node {
 		},
 		Footer: []core.Node{
 			ui.Button{Text: "Close", Variant: ui.ButtonSecondary, OnPress: func() { s.openPanel(panelNone) }},
-			ui.Button{Text: "Restore this version", TestID: "restore-version", OnPress: func() { s.restoreVersion(h.note, h.versions[chosen.GetUntracked()]) }},
+			ui.Button{Text: "Restore this version", TestID: "restore-version", Disabled: func() bool { return now.ReadOnly }, OnPress: func() { s.restoreVersion(h.note, h.versions[chosen.GetUntracked()]) }},
 		}}
 }

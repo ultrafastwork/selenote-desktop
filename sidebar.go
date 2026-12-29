@@ -181,6 +181,7 @@ var places = []struct {
 }{
 	{sectionNotes, lucide.StickyNote, func(c counts) int { return c.notes }},
 	{sectionStarred, lucide.Star, func(c counts) int { return c.starred }},
+	{sectionArchive, lucide.Archive, func(c counts) int { return c.archived }},
 	{sectionTrash, lucide.Trash, func(c counts) int { return c.trash }},
 }
 

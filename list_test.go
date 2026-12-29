@@ -18,7 +18,9 @@ func TestRows(t *testing.T) {
 	pinned.Pinned, pinned.Tags = true, []string{"work"}
 	starred.Starred = true
 	trashed.Trashed, trashed.Starred, trashed.Tags = now, true, []string{"work"}
-	notes := []vault.Note{ago("a", 0), trashed, ago("b", 0), starred, pinned, ago("c", 5), ago("d", 60)}
+	archived := ago("archived", 0)
+	archived.Archived, archived.Starred, archived.Pinned, archived.Tags = true, true, true, []string{"work", "past"}
+	notes := []vault.Note{ago("a", 0), trashed, archived, ago("b", 0), starred, pinned, ago("c", 5), ago("d", 60)}
 
 	show := func(section string) []string {
 		var out []string
@@ -30,6 +32,7 @@ func TestRows(t *testing.T) {
 	for section, want := range map[string][]string{
 		sectionNotes:       {"Pinned/pinned", "Today/a", "/b", "Yesterday/starred", "Last 7 days/c", "October 2026/d"},
 		sectionStarred:     {"Yesterday/starred"},
+		sectionArchive:     {"Pinned/archived"},
 		sectionTrash:       {"/trashed"},
 		tagPrefix + "work": {"Pinned/pinned"},
 	} {
@@ -38,7 +41,7 @@ func TestRows(t *testing.T) {
 		}
 	}
 	c := count(notes)
-	if c.notes != 6 || c.starred != 1 || c.trash != 1 || !slices.Equal(c.tags, []tagCount{{"work", 1}}) {
+	if c.notes != 6 || c.starred != 1 || c.archived != 1 || c.trash != 1 || !slices.Equal(c.tags, []tagCount{{"work", 1}}) {
 		t.Errorf("counts are %+v", c)
 	}
 }
