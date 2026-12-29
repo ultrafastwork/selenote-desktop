@@ -1,8 +1,13 @@
 package main
 
 import (
+	"maps"
+	"math"
+
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
+
+	"github.com/ultrafastwork/selenote-desktop/internal/notedoc"
 )
 
 // theme is neutral grays with a green accent.
@@ -29,6 +34,10 @@ func theme() *core.Theme {
 		t.Light.SetColor(name, colors.light)
 		t.Dark.SetColor(name, colors.dark)
 	}
+	for name, c := range notedoc.Inks {
+		t.Light.SetColor(notedoc.MarkName(notedoc.Ink, name), core.RGB(c.Light))
+		t.Dark.SetColor(notedoc.MarkName(notedoc.Ink, name), core.RGB(c.Dark))
+	}
 	return t
 }
 
@@ -46,11 +55,35 @@ var pageColors = map[string]struct{ light, dark core.Color }{
 	"code-removed": {core.RGB(0xb3261e), core.RGB(0xf2938c)},
 }
 
-// noteMarks set highlighted text apart from selected text, which is green, and move raised and lowered text off the line.
-var noteMarks = map[string]core.Style{
+// plainMarks set highlighted text apart from selected text, which is green, and move raised and lowered text off the line.
+var plainMarks = map[string]core.Style{
 	"highlight":   {Background: core.ThemeColor("highlight")},
 	"superscript": {VerticalAlign: core.VerticalAlignSuper},
 	"subscript":   {VerticalAlign: core.VerticalAlignSub},
+}
+
+// families are the fonts to choose from, by their names in the preferences and in notes. The usual one, sans, is that of the app.
+var families = map[string]string{"sans": "Segoe UI", "serif": "Georgia", "mono": core.FontMonospace}
+
+// noteMarks are the looks of text in a note whose plain text looks like base.
+func noteMarks(base core.Style) map[string]core.Style {
+	marks := maps.Clone(plainMarks)
+	for _, name := range notedoc.Styles[notedoc.Ink] {
+		mark := notedoc.MarkName(notedoc.Ink, name)
+		marks[mark] = core.Style{Color: core.ThemeColor(mark)}
+	}
+	for _, name := range notedoc.Styles[notedoc.Font] {
+		marks[notedoc.MarkName(notedoc.Font, name)] = core.Style{FontFamily: families[name]}
+	}
+	for name, scale := range notedoc.Scales {
+		size := core.Points(math.Round(float64(base.FontSize) * scale))
+		st := core.Style{FontSize: size}
+		if line := core.Points(math.Round(float64(size) * 1.3)); line > base.LineHeight {
+			st.LineHeight = line
+		}
+		marks[notedoc.MarkName(notedoc.Size, name)] = st
+	}
+	return marks
 }
 
 // swatches are the note colors, by their names in vault.Colors.

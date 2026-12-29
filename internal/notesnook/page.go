@@ -1,6 +1,7 @@
 package notesnook
 
 import (
+	"cmp"
 	"encoding/base64"
 	"regexp"
 	"slices"
@@ -109,6 +110,7 @@ func (p *page) body(root *html.Node, title string) (*richeditor.Node, error) {
 	if h := firstChildElement(body); h != nil && h.Data == "h1" && strings.TrimSpace(text(h)) == strings.TrimSpace(title) {
 		body.RemoveChild(h)
 	}
+	mark(body)
 	var kept attributes
 	for n := range all(body) {
 		if n.Parent == nil {
@@ -141,7 +143,7 @@ func (p *page) body(root *html.Node, title string) (*richeditor.Node, error) {
 		case "h1", "h2", "h3", "h4", "h5", "h6":
 			kept.align(n)
 		case "span":
-			// The only way Notesnook highlights. The color is not kept.
+			// The only way Notesnook highlights. The color is not kept. mark has seen to the rest of the style.
 			if c := style(n, "background-color"); c != "" && c != "transparent" && c != "inherit" && !inside(n, "pre") {
 				n.Data, n.DataAtom, n.Attr = "mark", 0, nil
 			}
@@ -169,7 +171,82 @@ func (p *page) body(root *html.Node, title string) (*richeditor.Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	return kept.restore(doc)
+	if doc, err = kept.restore(doc); err != nil {
+		return nil, err
+	}
+	return notedoc.UnwrapLooks(doc), nil
+}
+
+// mark writes the color, font and size of text into the text, as the editor's reader drops them. The spaces around it stay outside, where the reader looks for them.
+func mark(body *html.Node) {
+	for n := range body.Descendants() {
+		if n.Type != html.TextNode || inside(n, "pre") || inside(n, "code") || inside(n, "math") {
+			continue
+		}
+		inner := strings.TrimSpace(n.Data)
+		if inner == "" {
+			continue
+		}
+		var ink, font, size string
+		for a := n.Parent; a != nil && a != body; a = a.Parent { // the innermost has its way
+			if a.Data != "span" {
+				continue
+			}
+			ink, font, size = cmp.Or(ink, style(a, "color")), cmp.Or(font, style(a, "font-family")), cmp.Or(size, style(a, "font-size"))
+		}
+		var looks []string
+		add := func(f notedoc.Family, name string) {
+			if name != "" {
+				looks = append(looks, notedoc.MarkName(f, name))
+			}
+		}
+		if r, g, b, ok := color(ink); ok {
+			add(notedoc.Ink, notedoc.NearestInk(r, g, b))
+		}
+		switch {
+		case strings.Contains(font, "mono"), strings.Contains(font, "courier"), strings.Contains(font, "consolas"):
+			add(notedoc.Font, "mono")
+		case strings.Contains(strings.ReplaceAll(font, "sans-serif", ""), "serif"), strings.Contains(font, "georgia"), strings.Contains(font, "times"):
+			add(notedoc.Font, "serif")
+		}
+		if px, ok := strings.CutSuffix(size, "px"); ok {
+			if to, err := strconv.ParseFloat(strings.TrimSpace(px), 64); err == nil && to > 0 {
+				add(notedoc.Size, notedoc.NearestSize(to/usualSize))
+			}
+		}
+		before, after, _ := strings.Cut(n.Data, inner)
+		n.Data = before + notedoc.Wrap(inner, looks) + after
+	}
+}
+
+// usualSize is that of text in Notesnook, in pixels.
+const usualSize = 16
+
+var (
+	hexColor = regexp.MustCompile(`^#([0-9a-f]{3}|[0-9a-f]{6})(?:[0-9a-f]{2})?$`)
+	rgbColor = regexp.MustCompile(`^rgba?\(\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\b`)
+	named    = map[string]uint64{"red": 0xff0000, "orange": 0xffa500, "yellow": 0xffff00, "green": 0x008000, "blue": 0x0000ff, "purple": 0x800080, "gray": 0x808080, "grey": 0x808080}
+)
+
+// color reads a color of a style sheet, in the ways an editor writes them.
+func color(css string) (r, g, b uint8, ok bool) {
+	v, ok := named[css]
+	if m := hexColor.FindStringSubmatch(css); m != nil {
+		digits := m[1]
+		if len(digits) == 3 {
+			digits = string([]byte{digits[0], digits[0], digits[1], digits[1], digits[2], digits[2]})
+		}
+		v, _ = strconv.ParseUint(digits, 16, 32)
+		ok = true
+	}
+	if m := rgbColor.FindStringSubmatch(css); m != nil {
+		ok = true
+		for _, part := range m[1:] {
+			n, _ := strconv.ParseUint(part, 10, 16)
+			v = v<<8 | min(n, 255)
+		}
+	}
+	return uint8(v >> 16), uint8(v >> 8), uint8(v), ok
 }
 
 // attributes are what the editor's reader would drop. The text of a block that has one starts with a mark, until it is read.

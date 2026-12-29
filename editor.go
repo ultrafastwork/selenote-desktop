@@ -115,7 +115,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 					TestID: "editor", Label: "Note", Placeholder: "Start writing…",
 					NodeViews: s.nodeViews(), LinkHint: s.linkHint(!locked),
 					OnChange: func(int) { s.changed() }, OnPasteFiles: s.pasteFiles,
-					Styles: richeditor.Styles{Marks: noteMarks, Nodes: noteNodes, Content: d.as.text().Merge(core.Style{Gap: 10, Width: core.Pct(100), MaxWidth: core.Pt(pageWidth), AlignSelf: core.AlignCenter, Padding: core.Edges{Top: 10, Bottom: 48, Left: pageInset, Right: pageInset}})},
+					Styles: richeditor.Styles{Marks: noteMarks(d.as.text()), Nodes: noteNodes, Content: d.as.text().Merge(core.Style{Gap: 10, Width: core.Pct(100), MaxWidth: core.Pt(pageWidth), AlignSelf: core.AlignCenter, Padding: core.Edges{Top: 10, Bottom: 48, Left: pageInset, Right: pageInset}})},
 					Style:  fill}}},
 			}},
 			s.outlinePanel(cx, toc),

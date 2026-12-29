@@ -1,6 +1,8 @@
 package main
 
 import (
+	"slices"
+
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/base/richeditor"
 	"github.com/nsgo-dev/nsgo/core"
@@ -49,6 +51,8 @@ type tool struct {
 	run                 richeditor.Command
 	mark                string
 	active              func(*richeditor.Session) bool
+	// choices, in place of run, are what a menu of it holds.
+	choices []core.Node
 	// keep says how long the button stays as the window narrows: 0 is the first to go.
 	keep int
 }
@@ -94,6 +98,12 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 			return true
 		}},
 	}
+	// run leaves the keyboard with the note, once the menu that asked is gone.
+	run := func(c richeditor.Command) {
+		session.Run(c)
+		s.app.Post(session.Focus)
+	}
+	marks = slices.Insert(marks, len(marks)-1, tool{label: "Text color", id: "text-color", icon: lucide.Baseline, keep: 3, choices: styleItems(session, rev, run, notedoc.Ink)})
 	all := append(append([]tool{}, history...), marks...)
 	inTable := core.NewMemo(cx, func() bool { rev.Get(); return session.IsActive("table", nil) })
 	// from is the first keep that has a button.
@@ -119,8 +129,20 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 		return alwaysKept
 	})
 	shown := func(keep int) func() bool { return func() bool { return keep >= from.Get() } }
+	// closed gives the keyboard back to the note when Escape closes a menu. On Windows it would be nowhere.
+	closed := func(open bool, why base.Reason) {
+		if !open && why == base.ReasonCancel {
+			s.app.Post(session.Focus)
+		}
+	}
+	menu := func(id, label string, icon func() *core.SVG, items ...core.Node) core.Node {
+		return ui.Menu{TestID: id, OnOpenChange: closed, Trigger: ui.Button{Icon: icon, Label: label, Variant: ui.ButtonGhost, Side: toolSide, IconSize: 16}, Children: items}
+	}
 	button := func(t tool) core.Node {
 		return core.Show{When: shown(t.keep), Then: func(*core.Scope) core.Node {
+			if t.choices != nil {
+				return menu(t.id, t.label, t.icon, t.choices...)
+			}
 			return uirich.ToolbarButton{Run: t.run, Active: t.mark, Icon: t.icon, Label: t.label, Shortcut: t.shortcut, TestID: t.id, Style: core.Style{Width: core.Pt(toolSide), Height: core.Pt(toolSide)}}
 		}}
 	}
@@ -129,11 +151,6 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 			out = append(out, button(t))
 		}
 		return out
-	}
-	// run leaves the keyboard with the note, once the menu that asked is gone.
-	run := func(c richeditor.Command) {
-		session.Run(c)
-		s.app.Post(session.Focus)
 	}
 	item := func(t tool) ui.MenuItem {
 		it := ui.MenuItem{Text: t.label, Icon: t.icon, Shortcut: t.shortcut, TestID: t.id,
@@ -149,19 +166,15 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 	collapsed := func(tools []tool) (out []core.Node) {
 		for _, t := range tools {
 			if t.keep < alwaysKept {
-				out = append(out, core.Show{When: func() bool { return !shown(t.keep)() }, Then: func(*core.Scope) core.Node { return item(t) }})
+				out = append(out, core.Show{When: func() bool { return !shown(t.keep)() }, Then: func(*core.Scope) core.Node {
+					if t.choices != nil {
+						return ui.Submenu{Text: t.label, Key: t.id, Back: "Back", Icon: t.icon, TestID: t.id, Children: t.choices}
+					}
+					return item(t)
+				}})
 			}
 		}
 		return out
-	}
-	// closed gives the keyboard back to the note when Escape closes a menu. On Windows it would be nowhere.
-	closed := func(open bool, why base.Reason) {
-		if !open && why == base.ReasonCancel {
-			s.app.Post(session.Focus)
-		}
-	}
-	menu := func(id, label string, icon func() *core.SVG, items ...core.Node) core.Node {
-		return ui.Menu{TestID: id, OnOpenChange: closed, Trigger: ui.Button{Icon: icon, Label: label, Variant: ui.ButtonGhost, Side: toolSide, IconSize: 16}, Children: items}
 	}
 
 	insert := menu("insert-menu", "Insert", lucide.Plus,
@@ -182,6 +195,9 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 	more = append(more, collapsed(marks)...)
 	more = append(more,
 		core.Show{When: func() bool { return from.Get() > 1 }, Then: func(*core.Scope) core.Node { return ui.MenuSeparator{} }},
+		ui.Submenu{Text: "Font", Key: "font", Back: "Back", Icon: lucide.Type, TestID: "text-font", Children: styleItems(session, rev, run, notedoc.Font)},
+		ui.Submenu{Text: "Size", Key: "size", Back: "Back", Icon: lucide.AArrowUp, TestID: "text-size", Children: styleItems(session, rev, run, notedoc.Size)},
+		ui.MenuSeparator{},
 		align("Align left", "left", "mod+shift+l", lucide.TextAlignStart),
 		align("Center", "center", "mod+shift+e", lucide.TextAlignCenter),
 		align("Align right", "right", "mod+shift+r", lucide.TextAlignEnd),
@@ -230,6 +246,32 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 	return core.View{Style: core.Style{Direction: core.Row, FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(0), MinWidth: core.Pt(0)}, OnLayout: func(b core.Bounds) { s.toolRoom.Set(b.Size.Width) }, Children: []core.Node{
 		uirich.Toolbar{Editor: session, Label: "Formatting", TestID: "toolbar", Style: core.Style{Background: core.Transparent, Padding: core.All(core.Zero), FlexShrink: core.NoShrink}, Children: tools},
 	}}
+}
+
+// styleNames are what the menus call the looks of text.
+var styleNames = map[string]string{"sans": "Sans-serif", "serif": "Serif", "mono": "Monospace", "small": "Small", "large": "Large", "larger": "Larger", "huge": "Huge"}
+
+// styleItems are the looks of a family to choose from, after the usual one.
+func styleItems(session *richeditor.Session, rev *core.Signal[int], run func(richeditor.Command), f notedoc.Family) (out []core.Node) {
+	for _, name := range append([]string{""}, notedoc.Styles[f]...) {
+		set := notedoc.SetStyle(f, name)
+		it := ui.MenuItem{Text: styleNames[name], TestID: "text-" + notedoc.MarkName(f, name), OnSelect: func() { run(set) },
+			Checked:  func() bool { rev.Get(); return notedoc.StyleOf(session.State(), f) == name },
+			Disabled: func() bool { rev.Get(); return !session.Can(set) }}
+		if name == "" {
+			it.Text = "Default"
+		}
+		if f == notedoc.Ink {
+			color := core.ColorText
+			if name != "" {
+				it.Text = colorName(name)
+				color = core.ThemeColor(notedoc.MarkName(f, name))
+			}
+			it.Leading = core.View{Style: core.Style{Width: core.Pt(12), Height: core.Pt(12), CornerRadius: 6, FlexShrink: core.NoShrink, Background: color}}
+		}
+		out = append(out, it)
+	}
+	return out
 }
 
 // blockMenu says what the block the caret is in is, and turns it into something else.

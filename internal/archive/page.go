@@ -2,6 +2,7 @@ package archive
 
 import (
 	"cmp"
+	"fmt"
 	"html/template"
 	"io"
 	"net/url"
@@ -16,7 +17,7 @@ import (
 	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
-const look = `
+var look = `
 :root { color-scheme: light dark }
 body { font: 16px/1.6 "Segoe UI", system-ui, sans-serif; max-width: 46rem; margin: 2.5rem auto; padding: 0 1.25rem }
 h1 { line-height: 1.25; margin: 0 0 .25rem }
@@ -32,7 +33,24 @@ td p, th p, li p { margin: 0 }
 ul[data-type="taskList"] { list-style: none; padding-left: 1.6rem }
 li[data-checked]::before { content: "\2610"; float: left; margin-left: -1.6rem }
 li[data-checked="true"]::before { content: "\2611" }
-`
+.font-sans { font-family: "Segoe UI", system-ui, sans-serif }
+.font-serif { font-family: Georgia, serif }
+.font-mono { font-family: Consolas, "Cascadia Mono", monospace }
+` + looks()
+
+// looks are the classes for the colors and sizes of text.
+func looks() string {
+	var light, dark strings.Builder
+	for _, name := range notedoc.Styles[notedoc.Ink] {
+		c := notedoc.Inks[name]
+		fmt.Fprintf(&light, ".%s { color: #%06x }\n", notedoc.MarkName(notedoc.Ink, name), c.Light)
+		fmt.Fprintf(&dark, ".%s { color: #%06x }\n", notedoc.MarkName(notedoc.Ink, name), c.Dark)
+	}
+	for _, name := range notedoc.Styles[notedoc.Size] {
+		fmt.Fprintf(&light, ".%s { font-size: %gem; line-height: 1.3 }\n", notedoc.MarkName(notedoc.Size, name), notedoc.Scales[name])
+	}
+	return light.String() + "@media (prefers-color-scheme: dark) {\n" + dark.String() + "}\n"
+}
 
 // The pages allow no scripts and load nothing from the web: opening one must not tell anybody.
 var pages = template.Must(template.New("").Parse(`{{define "head"}}<!DOCTYPE html>
@@ -90,11 +108,11 @@ func writePage(w io.Writer, n vault.Note, notebooks []string, body string) error
 	if n.ReadOnly {
 		about = append(about, "Read-only")
 	}
-	return pages.ExecuteTemplate(w, "note", view{Title: cmp.Or(n.Title, "Untitled"), Look: look, About: about, Body: template.HTML(body)})
+	return pages.ExecuteTemplate(w, "note", view{Title: cmp.Or(n.Title, "Untitled"), Look: template.CSS(look), About: about, Body: template.HTML(body)})
 }
 
 func writeIndex(w io.Writer, notes []note, now time.Time) error {
-	v := view{Title: "Notes from Selenote", Look: look, About: []string{"Exported " + now.Format(when), "These files are not encrypted: anyone who has them can read them."}}
+	v := view{Title: "Notes from Selenote", Look: template.CSS(look), About: []string{"Exported " + now.Format(when), "These files are not encrypted: anyone who has them can read them."}}
 	for _, n := range notes {
 		v.Notes = append(v.Notes, entry{template.URL(link("index.html", n.Page)), strings.TrimSuffix(n.Page, ".html")})
 	}
@@ -110,19 +128,19 @@ func link(from, to string) string {
 	return "./" + strings.Repeat("../", strings.Count(from, "/")) + strings.Join(parts, "/")
 }
 
-// render is what a note says as HTML. file puts an attachment into the zip and returns its name there, "" for one that is missing. pageOf has the names of the notes there, by ID.
-func render(schema *richeditor.Schema, n vault.Note, page string, file func(id, name string) (string, error), pageOf map[string]string) (string, error) {
+// render is what a note says as HTML, and if it holds what earlier versions cannot read. file puts an attachment into the zip and returns its name there, "" for one that is missing. pageOf has the names of the notes there, by ID.
+func render(schema *richeditor.Schema, n vault.Note, page string, file func(id, name string) (string, error), pageOf map[string]string) (string, bool, error) {
 	doc, err := richeditor.DocFromJSONString(schema, n.Doc)
 	if err != nil || doc == nil {
 		var b strings.Builder
 		for line := range strings.SplitSeq(n.Text, "\n") {
 			b.WriteString("<p>" + html.EscapeString(line) + "</p>\n")
 		}
-		return b.String(), nil
+		return b.String(), true, nil // it may be from a later version
 	}
-	root, err := html.Parse(strings.NewReader(richeditor.WriteHTML(doc)))
+	root, err := html.Parse(strings.NewReader(richeditor.WriteHTML(notedoc.WrapLooks(doc))))
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	body := body(root)
 	dress(doc, body)
@@ -151,7 +169,7 @@ func render(schema *richeditor.Schema, n vault.Note, page string, file func(id, 
 		p, err := file(id, cmp.Or(name, "attachment"))
 		switch {
 		case err != nil:
-			return "", err
+			return "", false, err
 		case p == "":
 			replace(img, &html.Node{Type: html.TextNode, Data: "[Missing attachment: " + name + "]"})
 		case picture:
@@ -163,14 +181,14 @@ func render(schema *richeditor.Schema, n vault.Note, page string, file func(id, 
 	var b strings.Builder
 	for c := body.FirstChild; c != nil; c = c.NextSibling {
 		if err := html.Render(&b, c); err != nil {
-			return "", err
+			return "", false, err
 		}
 		b.WriteByte('\n')
 	}
-	return b.String(), nil
+	return b.String(), notedoc.Later(doc), nil
 }
 
-// dress adds what the editor's writer leaves out: the languages of code blocks, and alignment.
+// dress adds what the editor's writer leaves out: the looks of text, the languages of code blocks, and alignment.
 func dress(doc *richeditor.Node, body *html.Node) {
 	var code, lines []*richeditor.Node
 	doc.Descendants(func(n *richeditor.Node, _ int, _ *richeditor.Node, _ int) bool {
@@ -183,7 +201,20 @@ func dress(doc *richeditor.Node, body *html.Node) {
 		return true
 	})
 	var pres, blocks []*html.Node
-	for n := range body.Descendants() {
+	for _, n := range slices.Collect(body.Descendants()) {
+		if n.Type == html.TextNode {
+			for _, p := range notedoc.Unwrap(n.Data) {
+				piece := &html.Node{Type: html.TextNode, Data: p.Text}
+				if len(p.Looks) > 0 {
+					span := &html.Node{Type: html.ElementNode, Data: "span", Attr: []html.Attribute{{Key: "class", Val: strings.Join(p.Looks, " ")}}}
+					span.AppendChild(piece)
+					piece = span
+				}
+				n.Parent.InsertBefore(piece, n)
+			}
+			n.Parent.RemoveChild(n)
+			continue
+		}
 		if n.Type != html.ElementNode {
 			continue
 		}

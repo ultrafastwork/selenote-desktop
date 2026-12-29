@@ -224,7 +224,7 @@ func TestFormatting(t *testing.T) {
 	defer v.Close()
 	page := `<html><head><title>Look</title></head><body>
 <h2 style="text-align: center">Mid</h2><p style="text-align:right;">a <strong>b</strong> <u>under</u></p><p style="text-align: left">left</p>
-<p>say <span style="background-color: #ffff00">bright</span> <span style="color: red">red</span> <s>gone</s> x<sup>2</sup></p>
+<p>say <span style="background-color: #ffff00">bright</span> <span style="color: red">red</span> <span style="font-size: 24px; font-family: monospace"><span style="color: rgb(0, 80, 200); font-size: 32px">both </span>one</span> <span style="color: #000000; font-size: 16px">plain</span> <s>gone</s> x<sup>2</sup></p>
 <pre class="codeblock language-js"><code><span class="token">let</span> a<br>  b</code></pre><pre class="codeblock language-plaintext"><code>plain</code></pre><pre class="language-go"></pre>
 <ul><li><p style="text-align:center">item</p></li></ul>
 <details><summary>More</summary><p>inside</p></details></body></html>`
@@ -234,13 +234,15 @@ func TestFormatting(t *testing.T) {
 	schema, err := notedoc.Schema()
 	must(t, err)
 	notes := map[string]string{}
+	looks := strings.NewReplacer("\uFDD0", "{", "\uFDD1", ":", "\uFDD2", "}")
 	for _, n := range v.Notes("") {
 		doc, err := richeditor.DocFromJSONString(schema, n.Doc)
 		must(t, err)
 		var b strings.Builder
 		doc.Descendants(func(c *richeditor.Node, _ int, _ *richeditor.Node, _ int) bool {
 			if c.IsTextblock() {
-				fmt.Fprintf(&b, "%s %s%s:%s\n", c.Type.Name, c.AttrStr("textAlign"), c.AttrStr("language"), richeditor.WriteHTML(schema.TopNode.Create(nil, c.Content, nil)))
+				line := schema.TopNode.Create(nil, c.Content, nil)
+				fmt.Fprintf(&b, "%s %s%s:%s\n", c.Type.Name, c.AttrStr("textAlign"), c.AttrStr("language"), looks.Replace(richeditor.WriteHTML(notedoc.WrapLooks(line))))
 			}
 			return true
 		})
@@ -249,7 +251,7 @@ func TestFormatting(t *testing.T) {
 	if want := `heading center:Mid
 paragraph right:a <strong>b </strong><u>under</u>
 paragraph :left
-paragraph :say <mark>bright </mark>red <s>gone</s> x<sup>2</sup>
+paragraph :say <mark>bright </mark>{color-red:red} {size-huge font-mono color-blue:both} {size-larger font-mono:one} plain <s>gone</s> x<sup>2</sup>
 codeBlock javascript:let a
   b
 codeBlock :plain

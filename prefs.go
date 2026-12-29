@@ -168,9 +168,8 @@ func (p prefs) title(now time.Time) string {
 
 // text is the type of a note's text.
 func (p prefs) text() core.Style {
-	family := map[string]string{"serif": "Georgia", "mono": core.FontMonospace}[p.Font]
 	ratio := map[string]float64{"compact": 1.4, "": 1.65, "wide": 2}[p.LineHeight]
-	return core.Style{FontFamily: family, FontSize: core.Points(p.FontSize), LineHeight: core.Points(math.Round(float64(p.FontSize) * ratio))}
+	return core.Style{FontFamily: families[p.Font], FontSize: core.Points(p.FontSize), LineHeight: core.Points(math.Round(float64(p.FontSize) * ratio))}
 }
 
 // written is what an open editor was built with and cannot follow.

@@ -49,6 +49,19 @@ All of it is in `internal/notedoc`, tested without a window.
 - The caption, language and copy button of a code block are drawn, not in the document. Colors are found again at each change, up to 40,000 characters.
 - `toolbar.go` measures its room and moves buttons into "More formatting" by their `keep`. `TestToolbarOnOneLine` guards it.
 
+What a note can hold, and older versions:
+
+- A note with a mark or node type that a version does not know is refused by it as a whole: "This note cannot be shown". It then never writes the document, so nothing is lost. Tried with the code of 0.1.1 and 0.2.0, on the marks and nodes added after 0.2.1: opening, tagging, copying and exporting such a note keep it as it was.
+- An unknown attribute of a known type is dropped in silence, and the next save loses it. So new things are new types, never new attributes.
+- An export that holds such notes says version 2 in its `data.json`. Older versions refuse it, where they would have imported those notes as plain text. `notedoc.Later` decides.
+
+Text colors, fonts and sizes (`style.go` in `internal/notedoc`):
+
+- Each choice is a mark of its own, such as `color-red`, as NSGo styles marks by their names and not by attributes.
+- Unlike Notesnook's, the colors are a fixed set with a light and a dark form each. A test holds them to a contrast of 4.5 on the page and on a highlight. Sizes are steps relative to the size in the settings.
+- NSGo's HTML writer and reader know none of this. `Wrap` puts the names into the text for the way through, for the export and the import.
+- The import takes the nearest color and size. Black and white become no color: they were only the text of a light or dark page.
+
 Finding (`find.go`, and `find.go` in `internal/notedoc`):
 
 - NSGo's `Search` finds and marks. What is found is drawn, not in the document. It opens a folded section by itself.
@@ -87,9 +100,8 @@ The archive and read-only notes (`flags.go`; how they are stored: [sync.md](sync
 
 The default notebook gets the notes that are not started in a notebook, also those started in favorites, a tag or a color. It lives in the vault, not in the preferences, so all devices use the same one.
 
-Left out on purpose at first. The user now wants text colors, fonts, sizes, formulas and embeds: [features.md](features.md).
+Left out on purpose at first. The user now wants formulas and embeds: [features.md](features.md).
 
-- Text colors, fonts and sizes: they fight with light and dark, and headings and highlight cover most of it.
 - Highlight colors: one color, so an import keeps the highlight and not its color.
 - Formulas, embedded pages, callouts and mentions: each needs a document type of its own, and embeds load from the web.
 - A bubble menu, a slash menu and dragging blocks: a second way to do what the toolbar and typing do.
@@ -130,7 +142,7 @@ $env:SELENOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 - Links to attachments look wrong for notes in folders, so they are found by the hash in their name.
 - A link to a note that is not in the export becomes plain text, a color with a name of its own becomes a tag, and the notes of `_archive` go to the archive.
 - Importing again skips the notes that are unchanged.
-- Languages of code blocks, alignment and highlights are kept, though NSGo's HTML reader drops the first two: `page.go` marks the blocks and puts them back.
+- Languages of code blocks, alignment, highlights, and the color, font and size of text are kept, though NSGo's HTML reader drops the first two: `page.go` marks the blocks and puts them back.
 
 ## Backups
 

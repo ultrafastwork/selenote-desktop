@@ -39,6 +39,7 @@ func Extensions(o Options) []richeditor.Extension {
 		highlighting(),
 		finding(),
 	)
+	kit = append(kit, looks()...)
 	if !o.NoMarkdown {
 		kit = append(kit, markdown(o.LinkNote))
 	}

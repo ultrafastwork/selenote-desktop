@@ -26,9 +26,11 @@ var ErrNewer = errors.New("archive: made by a newer version")
 
 const (
 	dataName = "data.json"
-	version  = 1
-	maxData  = 1 << 30
-	maxName  = 80 // characters, so that paths stay short enough for Windows
+	version  = 2
+	// firstVersion is what an archive is as long as versions up to 0.2.1 can read all of its notes. They would take the others as plain text.
+	firstVersion = 1
+	maxData      = 1 << 30
+	maxName      = 80 // characters, so that paths stay short enough for Windows
 )
 
 // data is data.json.
@@ -124,7 +126,7 @@ func Export(ctx context.Context, v *vault.Vault, w io.Writer, progress func(done
 		return z.CreateHeader(&zip.FileHeader{Name: name, Method: method, Modified: at})
 	}
 	taken := names{"index.html": true, dataName: true, "attachments": true}
-	out := data{Selenote: version, Tags: v.PinnedTags(), Files: map[string]string{}, Notes: []note{}}
+	out := data{Selenote: firstVersion, Tags: v.PinnedTags(), Files: map[string]string{}, Notes: []note{}}
 	books := newShelf(v.Notebooks())
 	usual := v.DefaultNotebook()
 	for _, b := range books.all {
@@ -188,9 +190,12 @@ func Export(ctx context.Context, v *vault.Vault, w io.Writer, progress func(done
 			progress(i, len(all))
 		}
 		page := pageOf[n.ID]
-		body, err := render(schema, n, page, file, pageOf)
+		body, later, err := render(schema, n, page, file, pageOf)
 		if err != nil {
 			return rep, err
+		}
+		if later {
+			out.Selenote = version
 		}
 		f, err := create(page, n.Updated, zip.Deflate)
 		if err != nil {

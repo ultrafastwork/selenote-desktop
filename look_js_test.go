@@ -37,6 +37,14 @@ const formatsDoc = `{"type":"doc","content":[
 {"type":"horizontalRule"},
 {"type":"paragraph","attrs":{"textAlign":"center"},"content":[{"type":"text","text":"Checked in December"}]}]}`
 
+// stylesDoc has every color, font and size, also where they meet other formatting.
+const stylesDoc = `{"type":"doc","content":[
+{"type":"paragraph","content":[{"type":"text","marks":[{"type":"color-red"}],"text":"Red "},{"type":"text","marks":[{"type":"color-orange"}],"text":"orange "},{"type":"text","marks":[{"type":"color-yellow"}],"text":"yellow "},{"type":"text","marks":[{"type":"color-green"}],"text":"green "},{"type":"text","marks":[{"type":"color-blue"}],"text":"blue "},{"type":"text","marks":[{"type":"color-purple"}],"text":"purple "},{"type":"text","marks":[{"type":"color-gray"}],"text":"gray "},{"type":"text","text":"and plain text. "},{"type":"text","marks":[{"type":"highlight"},{"type":"color-red"}],"text":"Red "},{"type":"text","marks":[{"type":"highlight"},{"type":"color-green"}],"text":"green "},{"type":"text","marks":[{"type":"highlight"},{"type":"color-blue"}],"text":"blue "},{"type":"text","marks":[{"type":"highlight"},{"type":"color-purple"}],"text":"purple "},{"type":"text","marks":[{"type":"highlight"},{"type":"color-gray"}],"text":"gray"},{"type":"text","text":" on a highlight."}]},
+{"type":"paragraph","content":[{"type":"text","marks":[{"type":"size-small"}],"text":"Small, "},{"type":"text","text":"plain, "},{"type":"text","marks":[{"type":"size-large"}],"text":"large, "},{"type":"text","marks":[{"type":"size-larger"}],"text":"larger, "},{"type":"text","marks":[{"type":"size-huge"}],"text":"huge"},{"type":"text","text":" and plain text again, long enough to go on in a second line under the huge word and a third one after it."}]},
+{"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"A heading "},{"type":"text","marks":[{"type":"color-blue"}],"text":"in blue"}]},
+{"type":"paragraph","content":[{"type":"text","marks":[{"type":"font-serif"}],"text":"The Code Book"},{"type":"text","text":" in a serif font, "},{"type":"text","marks":[{"type":"font-mono"}],"text":"monospace"},{"type":"text","text":" and "},{"type":"text","marks":[{"type":"link","attrs":{"href":"https://example.com"}},{"type":"color-purple"}],"text":"a purple link"},{"type":"text","text":"."}]},
+{"type":"blockquote","content":[{"type":"paragraph","content":[{"type":"text","text":"Quoted, "},{"type":"text","marks":[{"type":"color-orange"}],"text":"with a warning"}]}]}]}`
+
 // These draw the main screens in a headless browser, with sample notes: nsgo test -target web -run TestLook .
 func TestLookDark(t *testing.T)       { drawLook(t, "dark", core.AppearanceDark, 1240, nil) }
 func TestLookDarkNotes(t *testing.T)  { drawLook(t, "dark", core.AppearanceDark, 1240, drawNotes) }
@@ -103,9 +111,11 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 	meeting := note("Meeting notes", "Agree on the sync protocol. Decide who runs the backups and how often.", 0, "projects")
 	meeting.Doc = `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Agree on the sync protocol. Decide who runs the backups and how often. See the "},{"type":"text","marks":[{"type":"link","attrs":{"href":"` + vault.NotePrefix + plan.ID + `"}}],"text":"release plan"},{"type":"text","text":"."}]}]}`
 	router, budget := note("Router settings", "Channel 36, WPA3, guest network off.", 5, "home"), note("Budget 2025", "What was planned and what it came to.", 300, "home")
+	books := note("Books to read", "The Code Book. A Philosophy of Software Design.", 4)
+	books.Doc = stylesDoc
 	router.ReadOnly, budget.Archived, budget.ReadOnly = true, true, true
 	notes := []vault.Note{plan, recipe, old, meeting, router, budget,
-		note("Books to read", "The Code Book. A Philosophy of Software Design.", 4),
+		books,
 		formats,
 		note("Trip to Lombok", "Ferry in the morning, Senggigi before sunset. Bring the small tent.", 40, "travel")}
 
@@ -226,6 +236,31 @@ func drawNotes(app *nsgotest.App, s *state, name string, _ time.Time, _, _ vault
 	app.Advance(time.Second)
 	app.Screenshot(name + "/block-menu")
 	app.Key("escape")
+	app.Press("text:Books to read")
+	app.WaitFor("text:a purple link", patience)
+	app.Press("text:Quoted, ")
+	app.Advance(time.Second)
+	app.Screenshot(name + "/styles")
+	if app.Exists("id:text-color") {
+		app.Press("id:text-color")
+		app.WaitFor("id:text-color-red", patience)
+		app.Advance(time.Second)
+		app.Screenshot(name + "/text-color")
+		app.Key("escape")
+		app.Advance(time.Second)
+	}
+	app.Press("id:more-menu")
+	app.WaitFor("id:text-size", patience)
+	app.Press("id:text-size")
+	app.WaitFor("id:text-size-huge", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/text-size")
+	for range 2 {
+		if app.Exists("id:text-size") {
+			app.Key("escape")
+			app.Advance(time.Second)
+		}
+	}
 	app.Press("text:Backups")
 	app.WaitFor("id:copy-code", patience)
 	app.Advance(time.Second)

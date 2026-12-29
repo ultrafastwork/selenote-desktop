@@ -36,7 +36,7 @@ func blockType(app *nsgotest.App) string { return app.Find("id:block-type").Text
 // everything is a note with all that the editor can write. Older notes have a part of it, so it must open for good.
 const everything = `{"type":"doc","content":[
 {"type":"heading","attrs":{"level":1,"textAlign":"center"},"content":[{"type":"text","text":"Everything"}]},
-{"type":"paragraph","content":[{"type":"text","marks":[{"type":"bold"}],"text":"bold"},{"type":"text","marks":[{"type":"italic"}],"text":"italic"},{"type":"text","marks":[{"type":"underline"}],"text":"under"},{"type":"text","marks":[{"type":"strike"}],"text":"strike"},{"type":"text","marks":[{"type":"code"}],"text":"code"},{"type":"text","marks":[{"type":"highlight"}],"text":"bright"},{"type":"text","marks":[{"type":"superscript"}],"text":"up"},{"type":"text","marks":[{"type":"subscript"}],"text":"down"},{"type":"text","marks":[{"type":"link","attrs":{"href":"https://example.com"}}],"text":"site"},{"type":"hardBreak"},{"type":"text","text":"second line"}]},
+{"type":"paragraph","content":[{"type":"text","marks":[{"type":"bold"}],"text":"bold"},{"type":"text","marks":[{"type":"italic"}],"text":"italic"},{"type":"text","marks":[{"type":"underline"}],"text":"under"},{"type":"text","marks":[{"type":"strike"}],"text":"strike"},{"type":"text","marks":[{"type":"code"}],"text":"code"},{"type":"text","marks":[{"type":"highlight"}],"text":"bright"},{"type":"text","marks":[{"type":"superscript"}],"text":"up"},{"type":"text","marks":[{"type":"subscript"}],"text":"down"},{"type":"text","marks":[{"type":"size-large"},{"type":"font-serif"},{"type":"color-red"}],"text":"loud"},{"type":"text","marks":[{"type":"link","attrs":{"href":"https://example.com"}}],"text":"site"},{"type":"hardBreak"},{"type":"text","text":"second line"}]},
 {"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"dot"}]}]}]},
 {"type":"orderedList","attrs":{"start":4},"content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"four"}]}]}]},
 {"type":"taskList","content":[{"type":"taskItem","attrs":{"checked":true},"content":[{"type":"paragraph","content":[{"type":"text","text":"done"}]}]}]},
@@ -204,7 +204,7 @@ func TestToolbarOnOneLine(t *testing.T) {
 			t.Errorf("%s: the toolbar is %v and the note's buttons start at %v", what, bar, first.Origin)
 		}
 	}
-	tools := []string{"cmd-undo", "cmd-redo", "cmd-toggleBold", "cmd-toggleItalic", "cmd-toggleUnderline", "cmd-toggleStrike", "cmd-toggleCode", "cmd-toggleHighlight", "cmd-link"}
+	tools := []string{"cmd-undo", "cmd-redo", "cmd-toggleBold", "cmd-toggleItalic", "cmd-toggleUnderline", "cmd-toggleStrike", "cmd-toggleCode", "cmd-toggleHighlight", "text-color", "cmd-link"}
 	reachable := func(what string) {
 		t.Helper()
 		app.Press("id:more-menu")
@@ -236,6 +236,38 @@ func TestToolbarOnOneLine(t *testing.T) {
 		t.Error("the table is still there")
 	}
 	lockApp(app)
+}
+
+// TestTextStyles colors text from the toolbar and the menu of more formatting, in a wide window and a narrow one.
+func TestTextStyles(t *testing.T) {
+	app, path := openVault(t, func(v *vault.Vault) {
+		n := v.NewNote()
+		n.Title, n.Text, n.Doc = "Bar", "", ""
+		save(t, v, n)
+	})
+	app.Press("text:Bar")
+	app.WaitFor("id:editor", patience)
+	app.Press("id:rich-editor-content")
+	app.Type(textbox, "a")
+	choose(app, "text-color", "text-color-red")
+	app.Type(textbox, "b")
+	app.Press("id:more-menu")
+	app.WaitFor("id:text-size", patience)
+	choose(app, "text-size", "text-size-large")
+	app.Type(textbox, "c")
+	app.Resize(800, 780)
+	app.Advance(time.Second)
+	app.Press("id:more-menu")
+	app.WaitFor("id:text-color", patience)
+	choose(app, "text-color", "text-color-")
+	app.Type(textbox, "d")
+	app.Advance(time.Second)
+	v := reopen(t, app, path)
+	defer v.Close()
+	want := `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"a"},{"type":"text","marks":[{"type":"color-red"}],"text":"b"},{"type":"text","marks":[{"type":"size-large"},{"type":"color-red"}],"text":"c"},{"type":"text","marks":[{"type":"size-large"}],"text":"d"}]}]}`
+	if got := v.Notes("")[0].Doc; !same(t, got, want) {
+		t.Errorf("the note is\n%s\nwant\n%s", got, want)
+	}
 }
 
 // TestEverythingTravels opens a note with every format, changes it, and finds the same on another device and in the version history.
