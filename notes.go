@@ -62,14 +62,22 @@ func (s *state) list(cx *core.Scope) core.Node {
 		}
 		return row{}
 	}
+	notes := new(core.Ref)
+	// A press in the list leaves the keyboard where it was. Delete would then change the open note, not the notes just selected.
+	picked := func(*ui.Selection) {
+		if !notes.HoldsFocus() {
+			core.FocusedRef(cx).Blur()
+		}
+		s.picked()
+	}
 	return core.View{Style: fill, Children: []core.Node{
 		s.listTop(cx),
 		s.selectionBar(),
-		ui.List{Label: "Notes", TestID: "notes", Style: fill,
+		core.View{Ref: notes, Style: fill, Children: []core.Node{ui.List{Label: "Notes", TestID: "notes", Style: fill,
 			Count: func() int { return len(s.rows.Get()) }, EstimatedSize: 84,
 			Key:       func(i int) any { return at(i).note.ID },
 			RowLabel:  func(i int) string { return heading(at(i).note) },
-			Selection: s.selected, OnSelectionChange: func(*ui.Selection) { s.picked() },
+			Selection: s.selected, OnSelectionChange: picked,
 			ListStyle: core.Style{Padding: core.Edges{Bottom: 12}},
 			// The group's name is part of its first row, so the row's own content shows the selection.
 			RowStyle: core.Style{Padding: core.All(core.Zero), CornerRadius: core.Zero, Selected: &core.Style{Background: core.Transparent}},
@@ -91,7 +99,7 @@ func (s *state) list(cx *core.Scope) core.Node {
 				}
 				return "No notes yet. Press + to write one."
 			}},
-		},
+		}}},
 	}}
 }
 

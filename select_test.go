@@ -253,3 +253,29 @@ func TestDuplicateNotes(t *testing.T) {
 		t.Errorf("the vault has %q", got)
 	}
 }
+
+// TestKeysFollowTheSelection: with several notes selected, keys must not reach the open note, where the caret was.
+func TestKeysFollowTheSelection(t *testing.T) {
+	app, path := fruit(t)
+	app.Press(inList("Apples"))
+	app.WaitFor("id:editor", patience)
+	app.Press("id:rich-editor-content")
+	app.PressWith(inList("Pears"), ctrl)
+	selectedIs(t, app, "Ctrl and a press", "2 selected")
+	app.Key("delete")
+	app.Key("backspace")
+	app.Key("mod+a")
+	app.Advance(time.Second)
+	selectedIs(t, app, "Ctrl+A", "4 selected")
+
+	// The same from the title and the search, with one note.
+	for _, from := range []string{"id:title", "id:search"} {
+		app.Focus(from)
+		app.Press(inList("Figs"))
+		app.Key("delete")
+		app.Key("shift+up")
+		app.Advance(time.Second)
+		selectedIs(t, app, from, "2 selected")
+	}
+	whole(t, reopen(t, app, path))
+}
