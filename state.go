@@ -363,6 +363,7 @@ func (s *state) lock() {
 	s.history.Set(history{})
 	s.report.Set("")
 	s.naming = naming{}
+	s.linking = linking{}
 	s.tagging = nil
 	s.query.Set("")
 	s.backTo = panelNone

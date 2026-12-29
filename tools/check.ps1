@@ -9,11 +9,13 @@ $parts = [ordered]@{
   light = 'nsgo test -target web -run "TestLookLight$" .'
   darknotes  = 'nsgo test -target web -run TestLookDarkNotes .'
   lightnotes = 'nsgo test -target web -run TestLookLightNotes .'
+  darkmenus  = 'nsgo test -target web -run TestLookDarkMenus .'
+  lightmenus = 'nsgo test -target web -run TestLookLightMenus .'
 }
 $jobs = foreach ($name in $parts.Keys) {
   if ($Only -and $name -notin $Only) { continue }
   $script = "Set-Location '$root'; & { $($parts[$name]) } 2>&1 | Out-String; `"exit `$LASTEXITCODE`""
-  Start-ThreadJob -Name $name -ThrottleLimit 7 -ScriptBlock ([scriptblock]::Create($script))
+  Start-ThreadJob -Name $name -ThrottleLimit 9 -ScriptBlock ([scriptblock]::Create($script))
 }
 foreach ($job in $jobs) {
   "== $($job.Name)"

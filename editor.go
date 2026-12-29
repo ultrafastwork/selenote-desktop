@@ -22,17 +22,6 @@ const (
 	barInset = 4
 )
 
-// openLink opens web and mail links only: a note may come from elsewhere, and other schemes can start programs.
-func openLink(cx *core.Scope, href string) {
-	low := strings.ToLower(href)
-	for _, scheme := range []string{"https://", "http://", "mailto:"} {
-		if strings.HasPrefix(low, scheme) {
-			cx.OpenURL(href, nil)
-			return
-		}
-	}
-}
-
 // remoteImage stands in for a picture on the web, which showing would tell its server that the note was read.
 func remoteImage(cx *core.Scope, p richeditor.NodeProps) core.Node {
 	return core.Text{Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted}), ContentFunc: func() string {
@@ -46,7 +35,7 @@ func remoteImage(cx *core.Scope, p richeditor.NodeProps) core.Node {
 func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 	colors := ui.ColorsOf(cx)
 	trashed := !d.note.Trashed.IsZero()
-	session, err := richeditor.NewSession(richeditor.SessionConfig{Extensions: notedoc.Extensions(notedoc.Options{OpenLink: func(href string) { openLink(cx, href) }, EditLink: func() { s.editLink(d.session) }, NoMarkdown: d.as.NoMarkdown}), JSON: d.note.Doc, ReadOnly: trashed})
+	session, err := richeditor.NewSession(richeditor.SessionConfig{Extensions: notedoc.Extensions(notedoc.Options{OpenLink: func(href string) { s.openLink(cx, href) }, EditLink: func() { s.editLink(d.session) }, LinkNote: func(l notedoc.Linked) { s.linkTyped(d.session, l) }, NoMarkdown: d.as.NoMarkdown}), JSON: d.note.Doc, ReadOnly: trashed})
 	if err != nil {
 		// Showing an empty editor would invite writing over the note.
 		return core.View{Style: core.Style{Padding: core.All(24)}, Children: []core.Node{
@@ -111,8 +100,8 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 			}},
 		),
 		core.View{Ref: text, Style: fill, OnFileDrop: s.dropFiles, Children: []core.Node{uirich.View{Editor: session, TestID: "editor", Label: "Note", Placeholder: "Start writing…",
-			NodeViews: s.nodeViews(),
-			OnChange:  func(int) { s.changed() }, OnPasteFiles: s.pasteFiles,
+			NodeViews: s.nodeViews(), LinkHint: s.linkHint,
+			OnChange: func(int) { s.changed() }, OnPasteFiles: s.pasteFiles,
 			Styles: richeditor.Styles{Marks: noteMarks, Nodes: noteNodes, Content: d.as.text().Merge(core.Style{Gap: 10, Width: core.Pct(100), MaxWidth: core.Pt(pageWidth), AlignSelf: core.AlignCenter, Padding: core.Edges{Top: 10, Bottom: 48, Left: pageInset, Right: pageInset}})},
 			Style:  fill}}},
 		core.Show{When: func() bool { return s.notice.Get() != "" }, Then: func(*core.Scope) core.Node {
@@ -130,6 +119,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 				}
 				return fmt.Sprintf("%d words", n)
 			}},
+			s.linkedFrom(d),
 			core.Text{TestID: "saved", Style: ui.TypeCaption.Merge(core.Style{Padding: core.Symmetric(0, 6), Color: core.ColorTextMuted}), ContentFunc: func() string {
 				s.marks.Get()
 				switch {

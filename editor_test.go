@@ -14,7 +14,10 @@ import (
 	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
-const textbox = "id:editor >> role:textbox"
+const (
+	textbox   = "id:editor >> role:textbox"
+	linkField = "id:link-address >> role:textbox"
+)
 
 func paragraph(text string) string {
 	return `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"` + text + `"}]}]}`
@@ -148,11 +151,11 @@ func TestLinkDialog(t *testing.T) {
 	app.Key("mod+k")
 	app.WaitFor("id:link-address", patience)
 	app.Advance(time.Second)
-	app.Type("id:link-address", "javascript:alert(1)")
+	app.Type(linkField, "javascript:alert(1)")
 	app.Press("id:save-link")
 	app.WaitFor("id:problem", patience)
-	app.Clear("id:link-address")
-	app.Type("id:link-address", "example.com/a")
+	app.Clear(linkField)
+	app.Type(linkField, "example.com/a")
 	app.Press("id:save-link")
 	app.WaitForGone("id:link-address", patience)
 	app.Advance(time.Second)

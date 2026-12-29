@@ -29,8 +29,17 @@ const (
 
 func startApp(t *testing.T, path string) *nsgotest.App {
 	t.Helper()
+	return startState(t, path, nil)
+}
+
+// startState is startApp for a test that looks inside: it puts the app's state in to.
+func startState(t *testing.T, path string, to **state) *nsgotest.App {
+	t.Helper()
 	return nsgotest.StartApp(t, func(app *core.Scope) {
 		s := start(app, path)
+		if to != nil {
+			*to = s
+		}
 		// A test that stops halfway, or is skipped in a real window, leaves the vault open.
 		app.Cleanup(func() {
 			if s.vault != nil {
@@ -278,6 +287,11 @@ func TestTabsAndMarks(t *testing.T) {
 // openVault starts the app on a vault that prepare has filled and unlocks it.
 func openVault(t *testing.T, prepare func(v *vault.Vault)) (*nsgotest.App, string) {
 	t.Helper()
+	return openVaultState(t, nil, prepare)
+}
+
+func openVaultState(t *testing.T, to **state, prepare func(v *vault.Vault)) (*nsgotest.App, string) {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "vault.db")
 	v, _, err := vault.Create(path, testPassword)
 	if err != nil {
@@ -285,7 +299,7 @@ func openVault(t *testing.T, prepare func(v *vault.Vault)) (*nsgotest.App, strin
 	}
 	prepare(v)
 	v.Close()
-	app := startApp(t, path)
+	app := startState(t, path, to)
 	app.Type("id:password", testPassword)
 	app.Press("id:unlock")
 	app.WaitFor("id:search", patience)
