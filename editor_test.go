@@ -199,9 +199,9 @@ func TestToolbarOnOneLine(t *testing.T) {
 	app.Press("id:rich-editor-content")
 	check := func(what string) {
 		t.Helper()
-		bar, pin := app.Find("id:toolbar").Bounds(), app.Find("id:pin").Bounds()
-		if bar.Size.Height > 40 || bar.Origin.X+bar.Size.Width > pin.Origin.X {
-			t.Errorf("%s: the toolbar is %v and the note's buttons start at %v", what, bar, pin.Origin)
+		bar, first := app.Find("id:toolbar").Bounds(), app.Find("id:open-find").Bounds()
+		if bar.Size.Height > 40 || bar.Origin.X+bar.Size.Width > first.Origin.X {
+			t.Errorf("%s: the toolbar is %v and the note's buttons start at %v", what, bar, first.Origin)
 		}
 	}
 	tools := []string{"cmd-undo", "cmd-redo", "cmd-toggleBold", "cmd-toggleItalic", "cmd-toggleUnderline", "cmd-toggleStrike", "cmd-toggleCode", "cmd-toggleHighlight", "cmd-link"}

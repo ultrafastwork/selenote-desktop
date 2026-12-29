@@ -79,7 +79,7 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 	}
 	marks := []tool{
 		mark("Bold", "bold", "toggleBold", "mod+b", lucide.Bold, alwaysKept),
-		mark("Italic", "italic", "toggleItalic", "mod+i", lucide.Italic, alwaysKept),
+		mark("Italic", "italic", "toggleItalic", "mod+i", lucide.Italic, 8), // goes only in a table, in the smallest window
 		mark("Underline", "underline", "toggleUnderline", "mod+u", lucide.Underline, 2),
 		mark("Strikethrough", "strike", "toggleStrike", "mod+shift+s", lucide.Strikethrough, 1),
 		mark("Inline code", "code", "toggleCode", "mod+e", lucide.Code, 4),

@@ -24,7 +24,7 @@ func TestMoveNotebook(t *testing.T) {
 	app.Press("id:tab-notebooks")
 	depths := func() (out []int) {
 		app.Advance(time.Second)
-		for _, b := range shelve(s.notebooks.Get()) {
+		for _, b := range ask(app, func() []shelved { return shelve(s.notebooks.Get()) }) {
 			out = append(out, b.depth)
 		}
 		return out

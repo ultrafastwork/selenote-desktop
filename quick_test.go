@@ -38,7 +38,7 @@ func TestQuick(t *testing.T) {
 	})
 	labels := func(query string) map[string][]string {
 		out := map[string][]string{}
-		for _, q := range s.quickRows(query) {
+		for _, q := range ask(app, func() []quick { return s.quickRows(query) }) {
 			out[q.Group] = append(out[q.Group], q.Label)
 		}
 		return out
@@ -112,7 +112,7 @@ func TestQuick(t *testing.T) {
 	app.Press("id:save-notebook")
 	app.WaitForGone("id:notebook-name", patience)
 	run("lock selenote")
-	if s.vault != nil {
+	if ask(app, func() bool { return s.vault != nil }) {
 		t.Error("it did not lock")
 	}
 	v, err := vault.Unlock(path, testPassword)

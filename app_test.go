@@ -306,6 +306,13 @@ func openVaultState(t *testing.T, to **state, prepare func(v *vault.Vault)) (*ns
 	return app, path
 }
 
+// ask reads the app's state on the goroutine it belongs to, which in a real window is not the test's.
+func ask[T any](app *nsgotest.App, read func() T) (out T) {
+	app.Post(func() { out = read() })
+	app.Advance(time.Millisecond)
+	return out
+}
+
 func save(t *testing.T, v *vault.Vault, n vault.Note) vault.Note {
 	t.Helper()
 	n, err := v.Save(n)
