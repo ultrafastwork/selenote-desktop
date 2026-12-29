@@ -41,6 +41,7 @@ NSGo is young and its API changes between releases. Read the version in use rath
 | `internal/remote/` | HTTP client of the server |
 | `internal/servertest/` | Runs the real server for tests |
 | `.agents/docs/status.md` | **Read first:** current state, next task, to-dos |
+| `.agents/docs/features.md` | What Notesnook has and Sealnote has not, with a suggested order |
 | `.agents/docs/encryption.md` | The key design |
 | `.agents/docs/sync.md` | How conflicts are settled |
 | `.agents/docs/development.md` | NSGo findings, known gaps |
@@ -55,6 +56,7 @@ go vet ./...
 go test ./...                 # headless; sync tests need ../sealnote-server
 nsgo test -target windows .   # the same UI tests in real windows, with screenshots in .nsgo/test
 nsgo test -target web -run TestLook .   # screenshots from a headless browser, in .nsgo/test
+.\tools\check.ps1             # every windowless check at once, side by side
 nsgo build -target windows_x64
 ```
 
