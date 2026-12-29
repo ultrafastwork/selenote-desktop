@@ -19,7 +19,7 @@ An installed copy asks `https://github.com/ultrafastwork/selenote-desktop/releas
 
 The user's own installed copy gets new versions from the updater, never from a setup run by hand.
 
-If publishing itself fails, look at what is on GitHub (`gh release list`) before trying again. It failed once for 0.2.0, leaving nothing there, and worked the second time.
+If publishing itself fails, look at what is on GitHub (`gh release list`) before trying again. It failed once for 0.2.0 and once for 0.4.0, leaving nothing there, and worked the second time.
 
 It refuses a tree with changes, a commit that is not on GitHub, and a version released before.
 
