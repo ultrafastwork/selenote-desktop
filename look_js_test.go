@@ -131,7 +131,7 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 		if err != nil {
 			t.Error(err)
 		}
-		if err := errors.Join(v.PinNotebook(clients.ID, true), v.PinTag("recipes", true)); err != nil {
+		if err := errors.Join(v.PinNotebook(clients.ID, true), v.PinTag("recipes", true), v.SetDefaultNotebook(home.ID)); err != nil {
 			t.Error(err)
 		}
 		bill, err := v.AddFile(make([]byte, 48_000))
@@ -200,6 +200,20 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 		app.Press("id:open-sidebar")
 		app.Advance(time.Second)
 	}
+	app.RightClick("id:notebook >> nth=2")
+	app.WaitFor("id:move-notebook", patience)
+	app.Advance(time.Second)
+	app.Press("id:move-notebook")
+	app.WaitFor("id:move-to-top", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/move-notebook")
+	for range 2 { // the submenu, then the menu
+		if app.Exists("id:move-notebook") {
+			app.Key("Escape")
+			app.Advance(time.Second)
+		}
+	}
+	app.WaitForGone("id:move-notebook", patience)
 	app.Press("id:tab-home")
 	app.Press("id:go-notes")
 	app.Advance(time.Second)

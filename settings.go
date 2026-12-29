@@ -71,6 +71,11 @@ func (s *state) settings(cx *core.Scope) []ui.SettingsCategory {
 		days = append(days, choice[string]{d.name, now.Format(d.long)})
 	}
 
+	places := []choice[string]{{"", "None"}}
+	for _, b := range shelve(s.notebooks.GetUntracked()) {
+		places = append(places, choice[string]{b.ID, notebookPath(b.ID, s.notebooks.GetUntracked())})
+	}
+
 	account := []ui.SettingsItem{{ID: "account", Title: "Sync account", Description: "Keep your notes on more than one device. Your server stores only encrypted notes.", Control: button("Turn on sync…", "connect-sync", open(panelConnect))}}
 	if s.server.GetUntracked() != "" {
 		account = []ui.SettingsItem{
@@ -132,6 +137,8 @@ func (s *state) settings(cx *core.Scope) []ui.SettingsCategory {
 			{Title: "Writing", Items: []ui.SettingsItem{
 				{ID: "new-title", Title: "Title of a new note", Description: "What a note is called until you name it.",
 					Control: pick("Title of a new note", "new-title", newTitles, func() string { return s.prefs.Get().NewTitle }, func(v string) { s.prefer(func(p *prefs) { p.NewTitle = v }) })},
+				{ID: "new-notebook", Title: "Notebook for new notes", Description: "Where a note goes that you do not start in a notebook. All your devices use the same one.", Keywords: []string{"default"},
+					Control: pick("Notebook for new notes", "default-notebook", places, s.usual.Get, s.useNotebook)},
 				{ID: "markdown", Title: "Markdown shortcuts", Description: "Turns what you type, such as # or **bold**, into formatting.",
 					Control: toggle("Markdown shortcuts", "markdown", func(p prefs) bool { return !p.NoMarkdown }, func(p *prefs, on bool) { p.NoMarkdown = !on })},
 			}},

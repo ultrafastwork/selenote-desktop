@@ -79,6 +79,61 @@ func (s *state) editNotebook(id string) {
 	}
 }
 
+// moveNotebook puts a notebook into another, which unfolds to show it, or at the top.
+func (s *state) moveNotebook(id, parent string) {
+	if s.vault == nil {
+		return
+	}
+	if err := s.vault.MoveNotebook(id, parent); err != nil {
+		s.saveErr.Set(explain(err))
+		return
+	}
+	s.fold(parent, false)
+	s.refresh()
+	s.syncIn(syncDelay)
+}
+
+// useNotebook has new notes go to a notebook, or to none.
+func (s *state) useNotebook(id string) {
+	if s.vault == nil {
+		return
+	}
+	if err := s.vault.SetDefaultNotebook(id); err != nil {
+		s.saveErr.Set(explain(err))
+		return
+	}
+	s.refresh()
+	s.syncIn(syncDelay)
+}
+
+// notebookItems are the menu items about a notebook's place.
+func (s *state) notebookItems(id string) core.Node {
+	return core.Group{
+		ui.Submenu{Text: "Move to", Key: "move", Back: "Back", Icon: lucide.FolderInput, TestID: "move-notebook", Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node {
+			all := s.notebooks.Get()
+			in := notebookByID(notebookByID(id, all).Parent, all).ID // "" too if that one is gone
+			out := core.Group{ui.MenuItem{Text: "Top level", TestID: "move-to-top", Checked: func() bool { return in == "" }, OnSelect: func() { s.moveNotebook(id, "") }}}
+			first := true
+			for _, b := range shelve(all) {
+				if !vault.CanMove(id, b.ID, all) {
+					continue
+				}
+				if first {
+					out, first = append(out, ui.MenuSeparator{}), false
+				}
+				out = append(out, ui.MenuItem{Text: strings.Repeat("   ", b.depth) + b.Name, TestID: "move-into", Checked: func() bool { return in == b.ID }, OnSelect: func() { s.moveNotebook(id, b.ID) }})
+			}
+			return out
+		})}},
+		core.Dynamic(func(*core.Scope) core.Node {
+			if s.usual.Get() == id {
+				return ui.MenuItem{Text: "Stop using for new notes", Icon: lucide.NotebookPen, TestID: "use-notebook", OnSelect: func() { s.useNotebook("") }}
+			}
+			return ui.MenuItem{Text: "Use for new notes", Icon: lucide.NotebookPen, TestID: "use-notebook", OnSelect: func() { s.useNotebook(id) }}
+		}),
+	}
+}
+
 // notebookHeader is what stands above the notes of a notebook.
 func (s *state) notebookHeader(cx *core.Scope, id string) core.Node {
 	colors := ui.ColorsOf(cx)
@@ -107,6 +162,9 @@ func (s *state) notebookHeader(cx *core.Scope, id string) core.Node {
 		core.Text{TestID: "section", Role: core.RoleHeader, MaxLines: 3, ContentFunc: func() string { return now().Name }, Style: ui.TypeHeading},
 		core.Show{When: func() bool { return now().Description != "" }, Then: func(*core.Scope) core.Node {
 			return core.Text{TestID: "notebook-about", MaxLines: 5, ContentFunc: func() string { return now().Description }, Style: ui.TypeBody}
+		}},
+		core.Show{When: func() bool { return s.usual.Get() == id }, Then: func(*core.Scope) core.Node {
+			return core.Text{TestID: "notebook-usual", Content: "New notes go here", MaxLines: 1, Style: muted}
 		}},
 		core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10}, Children: []core.Node{
 			core.Text{ContentFunc: func() string { return s.prefs.Get().day(now().Updated.Local()) }, Style: muted},

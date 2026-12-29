@@ -55,6 +55,13 @@ func TestCleanTags(t *testing.T) {
 func TestBranches(t *testing.T) {
 	notebooks := []vault.Notebook{{ID: "a", Name: "alpha"}, {ID: "b", Name: "Beta"}, {ID: "b1", Name: "inner", Parent: "b"}, {ID: "b2", Name: "deep", Parent: "b1"}, {ID: "c", Name: "gamma", Parent: "gone"}}
 	notes := map[string]int{"c": 3, "b": 1}
+	var loop []string
+	for _, b := range shelve([]vault.Notebook{{ID: "x", Parent: "y"}, {ID: "y", Parent: "x"}, {ID: "in", Parent: "y"}, {ID: "self", Parent: "self"}}) {
+		loop = append(loop, strings.Repeat(">", b.depth)+b.ID)
+	}
+	if got := strings.Join(loop, " "); got != "x >y >>in self" {
+		t.Errorf("notebooks in each other show as %q", got)
+	}
 	for _, c := range []struct {
 		name, filter, order string
 		folded              []string

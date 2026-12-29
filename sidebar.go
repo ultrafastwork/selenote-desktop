@@ -323,7 +323,12 @@ func (s *state) notebookItem(id string, tree func() []branch) ui.SidebarItem {
 				}, OnPress: func() { s.fold(id, !s.folded.GetUntracked()[id]) }}
 			}, Else: func(*core.Scope) core.Node {
 				color := tint(s.in(notebookPrefix + id))
-				return core.Icon{SVG: lucide.Notebook(), Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), FlexShrink: core.NoShrink}, StyleFunc: func() core.Style { return core.Style{Color: color()} }}
+				return core.Icon{SVGFunc: func() *core.SVG {
+					if s.usual.Get() == id {
+						return lucide.NotebookPen()
+					}
+					return lucide.Notebook()
+				}, Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), FlexShrink: core.NoShrink}, StyleFunc: func() core.Style { return core.Style{Color: color()} }}
 			}},
 		}},
 		core.Text{ContentFunc: name, MaxLines: 1, Style: core.Style{FontSize: 13, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: core.ColorText}},
@@ -332,6 +337,7 @@ func (s *state) notebookItem(id string, tree func() []branch) ui.SidebarItem {
 	return ui.SidebarItem{ID: notebookPrefix + id, LabelFunc: name, TextFunc: name, Content: content, TestID: "notebook", Menu: []core.Node{
 		s.pinItem(notebookPrefix+id, func() bool { return now().Pinned }),
 		ui.MenuItem{Text: "New notebook inside…", Icon: lucide.Plus, TestID: "new-inside", OnSelect: func() { s.nameNotebook(naming{parent: id}) }},
+		s.notebookItems(id),
 		ui.MenuItem{Text: "Edit…", Icon: lucide.Pencil, OnSelect: func() { s.editNotebook(id) }},
 		ui.MenuSeparator{},
 		ui.MenuItem{Text: "Delete…", Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: func() { s.removing.Set(id) }},

@@ -113,6 +113,7 @@ type state struct {
 	folded                    *core.Signal[map[string]bool] // the notebooks whose own are hidden, by ID
 	notebookFilter, tagFilter *core.Signal[string]
 	pinnedTags                *core.Signal[[]string]
+	usual                     *core.Signal[string]      // the notebook that new notes go to, by ID
 	narrow                    *core.Signal[bool]        // whether the window has room for only a strip of the sidebar
 	peek                      *core.Signal[bool]        // whether the sidebar is open over the list
 	naming                    naming                    // what the notebook dialog is about
@@ -176,6 +177,7 @@ func start(app *core.Scope, path string) *state {
 		notebookFilter: core.NewSignal(app, ""),
 		tagFilter:      core.NewSignal(app, ""),
 		pinnedTags:     core.NewSignalFunc(app, []string(nil), slices.Equal[[]string]),
+		usual:          core.NewSignal(app, ""),
 		narrow:         core.NewSignal(app, false),
 		peek:           core.NewSignal(app, false),
 		history:        core.NewSignalFunc(app, history{}, nil),
@@ -356,6 +358,7 @@ func (s *state) lock() {
 	s.counts.Set(counts{})
 	s.notebooks.Set(nil)
 	s.pinnedTags.Set(nil)
+	s.usual.Set("")
 	s.notebookFilter.Set("")
 	s.tagFilter.Set("")
 	s.peek.Set(false)
@@ -394,6 +397,7 @@ func (s *state) refresh() {
 	notebooks := s.vault.Notebooks()
 	s.notebooks.Set(notebooks)
 	s.pinnedTags.Set(s.vault.PinnedTags())
+	s.usual.Set(s.vault.DefaultNotebook())
 	gone := false
 	if tag, ok := strings.CutPrefix(section, tagPrefix); ok {
 		gone = !slices.ContainsFunc(c.tags, func(t tagCount) bool { return t.name == tag })
@@ -524,7 +528,7 @@ func (s *state) tabTitle(id string) string {
 	return ""
 }
 
-// newNote starts a note that belongs in the section shown.
+// newNote starts a note that belongs in the section shown, and in the default notebook unless that is another.
 func (s *state) newNote() {
 	if s.vault == nil || s.screen.GetUntracked() != screenNotes {
 		return
@@ -534,6 +538,9 @@ func (s *state) newNote() {
 	}
 	n := s.vault.NewNote()
 	n.Title = s.prefs.GetUntracked().title(time.Now())
+	if usual := s.vault.DefaultNotebook(); usual != "" {
+		n.Notebooks = []string{usual}
+	}
 	switch section := s.section.GetUntracked(); {
 	case section == sectionTrash || section == sectionArchive:
 		s.goTo(sectionNotes)

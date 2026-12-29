@@ -58,7 +58,7 @@ type shelved struct {
 	depth int
 }
 
-// shelve puts each notebook after the one it is in. One whose own is gone goes to the top.
+// shelve puts each notebook after the one it is in. One whose own is gone goes to the top, as does the first of those that are in each other.
 func shelve(notebooks []vault.Notebook) []shelved {
 	in := map[string][]vault.Notebook{}
 	for _, b := range notebooks {
@@ -68,14 +68,24 @@ func shelve(notebooks []vault.Notebook) []shelved {
 		in[b.Parent] = append(in[b.Parent], b)
 	}
 	var out []shelved
-	var add func(parent string, depth int)
-	add = func(parent string, depth int) {
-		for _, b := range in[parent] {
-			out = append(out, shelved{b, depth})
-			add(b.ID, depth+1)
+	put := map[string]bool{}
+	var add func(b vault.Notebook, depth int)
+	add = func(b vault.Notebook, depth int) {
+		if put[b.ID] {
+			return
+		}
+		put[b.ID] = true
+		out = append(out, shelved{b, depth})
+		for _, c := range in[b.ID] {
+			add(c, depth+1)
 		}
 	}
-	add("", 0)
+	for _, b := range in[""] {
+		add(b, 0)
+	}
+	for _, b := range notebooks {
+		add(b, 0)
+	}
 	return out
 }
 
