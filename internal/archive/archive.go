@@ -47,6 +47,7 @@ type notebook struct {
 	Description string    `json:"description,omitempty"`
 	Parent      string    `json:"parent,omitempty"`
 	Shortcut    bool      `json:"shortcut,omitempty"`
+	Default     bool      `json:"default,omitempty"`
 	Updated     time.Time `json:"updated,omitzero"`
 }
 
@@ -125,8 +126,9 @@ func Export(ctx context.Context, v *vault.Vault, w io.Writer, progress func(done
 	taken := names{"index.html": true, dataName: true, "attachments": true}
 	out := data{Selenote: version, Tags: v.PinnedTags(), Files: map[string]string{}, Notes: []note{}}
 	books := newShelf(v.Notebooks())
+	usual := v.DefaultNotebook()
 	for _, b := range books.all {
-		out.Notebooks = append(out.Notebooks, notebook{b.ID, b.Name, b.Description, b.Parent, b.Pinned, b.Updated})
+		out.Notebooks = append(out.Notebooks, notebook{b.ID, b.Name, b.Description, b.Parent, b.Pinned, b.ID == usual, b.Updated})
 	}
 	rep.Notebooks = len(out.Notebooks)
 
@@ -441,6 +443,13 @@ func Import(ctx context.Context, v *vault.Vault, r *zip.Reader, progress func(do
 	for _, id := range shortcuts {
 		if err := v.PinNotebook(id, true); err != nil {
 			return rep, err
+		}
+	}
+	for _, b := range in.Notebooks {
+		if b.Default && ids[b.ID] != "" && v.DefaultNotebook() == "" {
+			if err := v.SetDefaultNotebook(ids[b.ID]); err != nil {
+				return rep, err
+			}
 		}
 	}
 	for _, t := range in.Tags {

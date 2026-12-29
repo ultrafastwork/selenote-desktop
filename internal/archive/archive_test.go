@@ -219,12 +219,15 @@ func TestLinkedNotes(t *testing.T) {
 	}
 }
 
-// TestFlags takes the archive and read-only notes through an export.
+// TestFlags takes the archive, read-only notes and the default notebook through an export.
 func TestFlags(t *testing.T) {
 	v, to := newVault(t), newVault(t)
 	at := time.Date(2025, 2, 3, 4, 5, 6, 0, time.UTC)
 	_, err := v.Import(nil, []vault.Note{{ID: vault.NewID(), Title: "Old", Text: "a", Created: at, Archived: true, ReadOnly: true}, {ID: vault.NewID(), Title: "New", Text: "b", Created: at}})
 	must(t, err)
+	work, err := v.AddNotebook("Work", "", "")
+	must(t, err)
+	must(t, v.SetDefaultNotebook(work.ID))
 	r, _ := export(t, v)
 	if p := content(t, r, "Archive/Old.html"); !strings.Contains(p, "Archived<br>Read-only") {
 		t.Errorf("the page does not say so:\n%s", p)
@@ -235,6 +238,9 @@ func TestFlags(t *testing.T) {
 		if old := n.Title == "Old"; n.Archived != old || n.ReadOnly != old {
 			t.Errorf("a note came back as %+v", n)
 		}
+	}
+	if b := to.Notebooks(); len(b) != 1 || to.DefaultNotebook() != b[0].ID {
+		t.Errorf("the default is %q of %+v", to.DefaultNotebook(), b)
 	}
 }
 
