@@ -109,7 +109,6 @@ $env:SEALNOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 
 - The recovery key cannot be shown again, only replaced.
 - Preferences belong to one device and do not sync.
-- There are no automatic backups.
 - A notebook cannot be moved into another one.
 - An attachment can be saved as a copy, not opened directly: that would leave it unencrypted in a temporary folder.
 - Tabs are forgotten when the vault locks.
