@@ -95,7 +95,7 @@ type Note struct {
 	Color   string    `json:"color,omitempty"`
 	// Notebooks are the IDs of those the note is in. One that no longer exists counts for nothing.
 	Notebooks []string `json:"notebooks,omitempty"`
-	// Kind is empty for a note, kindNotebook for a notebook, whose name is Title and whose description is Text, kindTag for the shortcut of the tag in Title, kindArchived or kindReadOnly for what is so of the note in Parent, and kindRecovery for the wrapped vault key in Doc.
+	// Kind is empty for a note, kindNotebook for a notebook, whose name is Title and whose description is Text, kindTag for the shortcut of the tag in Title, kindArchived or kindReadOnly for what is so of the note in Parent, kindDefault for the choice of the notebook in Parent, and kindRecovery for the wrapped vault key in Doc.
 	Kind   string `json:"kind,omitempty"`
 	Parent string `json:"parent,omitempty"` // the notebook a notebook is in, or the note an item is about
 	// Trashed is when the note went to the trash, zero for one that is not there.

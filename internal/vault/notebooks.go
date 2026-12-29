@@ -2,6 +2,7 @@ package vault
 
 import (
 	"cmp"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -11,6 +12,7 @@ const (
 	kindNotebook = "notebook"
 	kindTag      = "tag"
 	kindRecovery = "recovery" // see ReplaceRecovery
+	kindDefault  = "default"  // see DefaultNotebook
 )
 
 // Colors are what a note's Color can be. Notesnook uses the same names.
@@ -61,6 +63,80 @@ func (v *Vault) PinNotebook(id string, pinned bool) error {
 	return v.changeNotebook(id, func(n *Note) { n.Pinned = pinned })
 }
 
+// inside are the IDs of a notebook and all those in it. Two devices can put two notebooks into each other, which must not go on forever.
+func inside(id string, all []Notebook) []string {
+	out := []string{id}
+	for i := 0; i < len(out); i++ { // it grows
+		for _, b := range all {
+			if b.Parent == out[i] && !slices.Contains(out, b.ID) {
+				out = append(out, b.ID)
+			}
+		}
+	}
+	return out
+}
+
+// CanMove says whether a notebook can go into parent, which is "" for the top: not into itself or one that is in it.
+func CanMove(id, parent string, all []Notebook) bool {
+	return !slices.Contains(inside(id, all), parent)
+}
+
+// MoveNotebook puts a notebook, with those in it, into parent, or at the top for "".
+func (v *Vault) MoveNotebook(id, parent string) error {
+	if !CanMove(id, parent, v.Notebooks()) {
+		return errors.New("vault: a notebook cannot go into itself")
+	}
+	return v.changeNotebook(id, func(n *Note) { n.Parent = parent })
+}
+
+// defaultItems are the items that name the default notebook, always in the same order. Two devices can each make one, and then the first counts on both. The caller holds mu.
+func (v *Vault) defaultItems() []Note {
+	var out []Note
+	for _, e := range v.notes {
+		if e.note.Kind == kindDefault && !e.note.Deleted {
+			out = append(out, e.note)
+		}
+	}
+	slices.SortFunc(out, func(a, b Note) int { return cmp.Compare(a.ID, b.ID) })
+	return out
+}
+
+// DefaultNotebook is the ID of the notebook that new notes go to, "" for none.
+func (v *Vault) DefaultNotebook() string {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	items := v.defaultItems()
+	if len(items) == 0 {
+		return ""
+	}
+	if e := v.notes[items[0].Parent]; e == nil || e.note.Deleted || e.note.Kind != kindNotebook {
+		return ""
+	}
+	return items[0].Parent
+}
+
+// SetDefaultNotebook has new notes go to a notebook, or to none for "".
+func (v *Vault) SetDefaultNotebook(id string) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	items := v.defaultItems()
+	if len(items) == 0 {
+		if id == "" {
+			return nil
+		}
+		n := v.NewNote()
+		n.Kind = kindDefault
+		items = []Note{n}
+	}
+	for _, n := range items {
+		n.Parent = id
+		if _, err := v.save(n, false); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (v *Vault) changeNotebook(id string, change func(*Note)) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
@@ -76,14 +152,12 @@ func (v *Vault) changeNotebook(id string, change func(*Note)) error {
 
 // DeleteNotebook removes a notebook and those inside it. Their notes stay.
 func (v *Vault) DeleteNotebook(id string) error {
-	for _, b := range v.Notebooks() {
-		if b.Parent == id && b.ID != id {
-			if err := v.DeleteNotebook(b.ID); err != nil {
-				return err
-			}
+	for _, b := range slices.Backward(inside(id, v.Notebooks())) {
+		if err := v.Delete(b); err != nil {
+			return err
 		}
 	}
-	return v.Delete(id)
+	return nil
 }
 
 // tagItems are the items that make shortcuts of tags. A tag is only a word in its notes, so its shortcut is an item of its own, with the tag as its title. Two devices can each make one for the same tag.

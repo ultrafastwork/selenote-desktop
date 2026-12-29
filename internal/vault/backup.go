@@ -284,6 +284,7 @@ func (v *Vault) RestoreFrom(ctx context.Context, path, backup string, sec Secret
 			tags[e.note.Title] = tags[e.note.Title] || !e.note.Deleted
 		}
 	}
+	chosen := len(v.defaultItems()) > 0
 	next := map[string]*entry{}
 	var n Restored
 	err = inTx(v.db, func(tx *sql.Tx) error {
@@ -292,7 +293,7 @@ func (v *Vault) RestoreFrom(ctx context.Context, path, backup string, sec Secret
 				return err
 			}
 			note, cur := e.note, v.notes[id]
-			if note.Deleted || note.Kind == kindRecovery || note.Kind == kindTag && tags[note.Title] {
+			if note.Deleted || note.Kind == kindRecovery || note.Kind == kindTag && tags[note.Title] || note.Kind == kindDefault && chosen {
 				continue
 			}
 			if about := v.notes[note.Parent]; isFlag(note) && about != nil && !about.note.Deleted {
