@@ -49,12 +49,13 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 	rev := core.NewSignal(cx, 0)
 	name, text := new(core.Ref), new(core.Ref)
 	toc := newContents(cx, session, rev)
+	d.toc = toc
 	if !d.kept {
 		// Not the title's AutoFocus: the field may be the last note's, which is not mounted again.
 		s.app.Post(name.Focus)
 	}
 	// The editor takes every key with Ctrl while it has the focus, so the menu does not hear its own.
-	for key, do := range map[string]func(){keyNew: s.newNote, keySync: s.sync, keyLock: s.lock, keySettings: s.openSettings, keyFind: func() { s.openFind(false) }, keyReplace: func() { s.openFind(true) }} {
+	for key, do := range map[string]func(){keyNew: s.newNote, keyQuick: s.openQuick, keySync: s.sync, keyLock: s.lock, keySettings: s.openSettings, keyFind: func() { s.openFind(false) }, keyReplace: func() { s.openFind(true) }} {
 		cx.OnKeyWith(key, core.KeyOptions{When: core.KeyAlways, FocusWithin: text}, do)
 	}
 	cx.Cleanup(session.Subscribe(func(*richeditor.State, []*richeditor.Transaction) { rev.Update(func(n int) int { return n + 1 }) }))
@@ -191,12 +192,15 @@ func (s *state) actions(d *draft) core.Node {
 		ui.IconButton{Icon: lucide.Star, LabelFunc: label(starred, "Remove from favorites", "Add to favorites"), Selected: starred, TestID: "star", OnPress: func() { s.mark(d.note.ID, toggleStar) }},
 		ui.Menu{TestID: "note-menu", Align: core.AlignEnd, Trigger: ui.Button{Icon: lucide.Ellipsis, Label: "Notebooks, color and history", Variant: ui.ButtonGhost, Side: 28},
 			Children: s.organize(func() []string { return []string{d.note.ID} })},
-		ui.IconButton{Icon: lucide.Trash, Label: "Move to trash", TestID: "delete", OnPress: func() {
-			if !d.kept && !d.dirty {
-				s.dropTab(d.note.ID) // nothing was written
-				return
-			}
-			s.trash(d.note.ID)
-		}},
+		ui.IconButton{Icon: lucide.Trash, Label: "Move to trash", TestID: "delete", OnPress: func() { s.trashOpen(d) }},
 	}}
+}
+
+// trashOpen moves the open note to the trash, or only closes it if nothing was written.
+func (s *state) trashOpen(d *draft) {
+	if !d.kept && !d.dirty {
+		s.dropTab(d.note.ID)
+		return
+	}
+	s.trash(d.note.ID)
 }

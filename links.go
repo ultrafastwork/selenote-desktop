@@ -168,10 +168,10 @@ func (s *state) linkPanel(cx *core.Scope) core.Node {
 		q := query.Get()
 		var out []base.CommandItem
 		if to := notedoc.Address(q); to != "" {
-			out = append(out, base.CommandItem{ID: web, Label: to, Description: "Link to this address", Icon: lucide.Globe()})
+			out = append(out, base.CommandItem{ID: web, Label: to, Description: "Link to this address", Leading: quietIcon(lucide.Globe)})
 		}
 		for _, n := range s.notesToLink(q, own) {
-			out = append(out, base.CommandItem{ID: n.ID, Label: heading(n), Description: s.where(n), Icon: lucide.FileText(), Checked: n.ID == linked})
+			out = append(out, base.CommandItem{ID: n.ID, Label: heading(n), Description: s.where(n), Leading: quietIcon(lucide.StickyNote), Checked: n.ID == linked})
 		}
 		return out
 	}

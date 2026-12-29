@@ -224,6 +224,8 @@ func (s *state) panels(cx *core.Scope) core.Node {
 			return s.restorePanel(cx)
 		case panelSettings:
 			return s.settingsPanel(cx)
+		case panelQuick:
+			return s.quickPanel(cx)
 		}
 		return core.View{}
 	})

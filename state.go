@@ -62,12 +62,14 @@ const (
 	panelRecovery
 	panelSettings
 	panelRestore
+	panelQuick
 )
 
 // draft is the note in the editor.
 type draft struct {
 	note    vault.Note
 	session *richeditor.Session
+	toc     *contents
 	dirty   bool
 	// kept says that the vault has the note, so that its absence means it was deleted.
 	kept bool
@@ -243,6 +245,7 @@ func (s *state) menu() []desktop.MenuItem {
 	return []desktop.MenuItem{
 		{Label: "File", Items: []desktop.MenuItem{
 			{Label: "New Note", Shortcut: keyNew, Disabled: locked, OnSelect: s.newNote},
+			{Label: "Quick Search…", Shortcut: keyQuick, Disabled: locked, OnSelect: s.openQuick},
 			{Label: "Import Notes…", Disabled: locked, OnSelect: s.openImport},
 			{Label: "Export Notes…", Disabled: locked, OnSelect: s.openExport},
 			{Separator: true},

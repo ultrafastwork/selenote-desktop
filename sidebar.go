@@ -100,6 +100,7 @@ func (s *state) navigation(cx *core.Scope) core.Node {
 	return core.View{Style: fill, Children: []core.Node{
 		core.View{Style: bar, StyleFunc: line, Children: []core.Node{
 			core.Text{Content: "Selenote", MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FontWeight: core.FontWeightSemibold, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Padding: core.Edges{Left: 6}})},
+			s.quickButton(),
 			s.lockButton(),
 			s.settingsButton(),
 			ui.IconButton{Icon: lucide.PanelLeft, Label: "Fold the sidebar", TestID: "fold-sidebar", OnPress: func() {
@@ -479,7 +480,7 @@ func (s *state) strip(cx *core.Scope) core.Node {
 			core.Show{When: func() bool { return s.backupIssue.Get() != "" }, Then: func(*core.Scope) core.Node {
 				return ui.IconButton{Icon: lucide.TriangleAlert, Label: failedBackup, TestID: "backup-failed", OnPress: s.openBackups}
 			}},
-			s.syncButton(), s.settingsButton(), s.lockButton(),
+			s.quickButton(), s.syncButton(), s.settingsButton(), s.lockButton(),
 		}},
 	}}
 }
