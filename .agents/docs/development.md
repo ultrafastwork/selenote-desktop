@@ -65,6 +65,13 @@ Links between notes (`links.go`, and `links.go` in `internal/vault`):
 - Which notes link here is searched for in the documents (`LinksTo`), not stored.
 - An export and an import give notes other names and IDs, so both write the links anew. Notesnook's export is assumed to name a note by its path, which a real export has not shown yet.
 
+The table of contents (`outline.go`, `internal/notedoc/outline.go`):
+
+- It is read from the headings and never written into the note, so it needs no document type.
+- Its button is in the bottom bar: the toolbar has no room for one more at the smallest window width.
+- Beside the text it stays open for all notes, which the preferences keep. Where a note is narrower than `outlineBelow` it goes over the text and closes after a choice.
+- The heading that stands out is the caret's while the caret shows, else the one at the top of the text.
+
 The archive and read-only notes (`flags.go`; how they are stored: [sync.md](sync.md)):
 
 - An archived note shows only in the archive, not under its notebooks, tags, colors or favorites. It can still be edited, linked to and found from the link dialog.
