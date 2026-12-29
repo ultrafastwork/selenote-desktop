@@ -8,7 +8,6 @@ Only learn from Notesnook's behavior. Its code, texts and assets are never copie
 
 Chosen by the user on 2026-12-29, in this order.
 
-3. Moving a notebook into another one, and a default notebook.
 4. Table of contents of a note.
 5. Command palette: a quick search for notes and actions.
 

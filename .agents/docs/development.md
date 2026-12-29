@@ -71,6 +71,8 @@ The archive and read-only notes (`flags.go`; how they are stored: [sync.md](sync
 - Read-only covers the title and the text. Tags, color, notebooks, pin, archive and trash can still change. A version cannot be restored into it.
 - A copy and a conflict copy are neither archived nor read-only.
 
+The default notebook gets the notes that are not started in a notebook, also those started in favorites, a tag or a color. It lives in the vault, not in the preferences, so all devices use the same one.
+
 Left out on purpose at first. The user now wants text colors, fonts, sizes, formulas and embeds: [features.md](features.md).
 
 - Text colors, fonts and sizes: they fight with light and dark, and headings and highlight cover most of it.
@@ -140,7 +142,6 @@ $env:SELENOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 
 - The recovery key cannot be shown again, only replaced.
 - Preferences belong to one device and do not sync.
-- A notebook cannot be moved into another one.
 - An attachment can be saved as a copy, not opened directly: that would leave it unencrypted in a temporary folder.
 - Tabs are forgotten when the vault locks.
 - A pasted picture is kept as a PNG of up to 48 MB, NSGo's limit for the clipboard. A photo copied as a picture can be larger than its JPEG file.

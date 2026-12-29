@@ -19,6 +19,10 @@ Tags, notebooks, the color, the pin, the star and the trash count as content: pi
 
 A notebook is an item too, with `kind` `notebook`, its name as the title and its description as the text. Of two changes to one the server's stays, without a copy. Deleting a notebook leaves its id in its notes, where it counts for nothing.
 
+Two devices can put two notebooks into each other. All code that walks notebooks must end there: `shelve` shows the first of them at the top, from where one can be moved out again.
+
+The default notebook, where new notes go, is an item with `kind` `default` and the notebook's id as its `parent`. If two devices each made one, the one with the lower id counts, and a change goes into both. 0.1.1 keeps the item and does not use it.
+
 A shortcut to a notebook is the notebook's pin. A tag exists only in notes, so a shortcut to one is an item with `kind` `tag` and the tag as its title. Two devices can each make one for the same tag: they show as one, and removing the shortcut deletes both.
 
 Whether a note is archived or read-only is an item beside it (`internal/vault/flags.go`), with `kind` `archived` or `readonly`, the note's id as its `parent`, and `pinned` for yes. It is not a field of the note: 0.1.1 drops fields it does not know when it saves a note. That version was tried with such items and keeps them through edits, syncs and backups. It shows archived notes among the others and lets read-only ones be changed. An item that says no stays, so that changing back and forth makes no new ones. As with notebooks, the server's side of two changes stays. Marking a note this way never makes a conflict copy of it.
