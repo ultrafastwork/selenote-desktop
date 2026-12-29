@@ -4,15 +4,9 @@ Compared on 2026-12-29 from Notesnook's public source and this repository's code
 
 Only learn from Notesnook's behavior. Its code, texts and assets are never copied: see the rules in `AGENTS.md`.
 
-## First
+## First: once left out, now wanted
 
-Chosen by the user on 2026-12-29, in this order.
-
-5. Command palette: a quick search for notes and actions.
-
-## Second: once left out, now wanted
-
-The user asked for these on 2026-12-29, after the first group. [development.md](development.md) says why they were left out: solve those problems, do not ignore them.
+The user asked for these on 2026-12-29. The group before them is built. [development.md](development.md) says why they were left out: solve those problems, do not ignore them.
 
 6. Text colors, fonts and sizes inside a note. They must stay readable in light and dark.
 7. Formulas.

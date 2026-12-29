@@ -72,6 +72,13 @@ The table of contents (`outline.go`, `internal/notedoc/outline.go`):
 - Beside the text it stays open for all notes, which the preferences keep. Where a note is narrower than `outlineBelow` it goes over the text and closes after a choice.
 - The heading that stands out is the caret's while the caret shows, else the one at the top of the text.
 
+The quick search (`quick.go`, Ctrl+P):
+
+- One field finds notes, places and actions. A note is found by its title first, and by its text after everything else.
+- `quickActions` is the list of what can be done. Add a new action of the app there too. It has nothing that deletes for good.
+- What is typed or found is never kept. The trash is not searched.
+- An action runs through `Post`, after the dialog has given the keyboard back, or the dialog would take it from what the action opens.
+
 The archive and read-only notes (`flags.go`; how they are stored: [sync.md](sync.md)):
 
 - An archived note shows only in the archive, not under its notebooks, tags, colors or favorites. It can still be edited, linked to and found from the link dialog.
