@@ -23,6 +23,8 @@ type Version struct {
 	Doc   string    `json:"doc,omitempty"`
 	Text  string    `json:"text,omitempty"`
 	Saved time.Time `json:"saved"` // when it was last edited
+	// Hidden says that the lock of the note is closed, so that only the title is here.
+	Hidden bool `json:"-"`
 }
 
 func versionName(note string) string { return "version/" + note }
@@ -72,6 +74,30 @@ func dropVersions(x execer, note string) error {
 
 // Versions returns what a note said before, the last edited first.
 func (v *Vault) Versions(note string) ([]Version, error) {
+	all, err := v.rawVersions(note)
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	now := ""
+	if e := v.notes[note]; e != nil {
+		now = e.lock
+	}
+	for i := range all {
+		ver := &all[i]
+		if _, _, sealed := Sealed(ver.Doc); sealed {
+			doc, text, err := v.openDoc(ver.Doc)
+			if err != nil && !errors.Is(err, ErrLockClosed) {
+				return nil, err
+			}
+			ver.Doc, ver.Text, ver.Hidden = doc, text, err != nil
+		} else if now != "" && v.locks[now] == nil { // from before the note was locked on another device
+			ver.Doc, ver.Text, ver.Hidden = "", "", true
+		}
+	}
+	return all, err
+}
+
+// rawVersions is Versions with what is under a lock left there.
+func (v *Vault) rawVersions(note string) ([]Version, error) {
 	rows, err := v.db.Query(`SELECT blob FROM versions WHERE note_id = ? ORDER BY seq DESC`, note)
 	if err != nil {
 		return nil, err
@@ -102,10 +128,13 @@ func (v *Vault) Restore(note string, ver Version) (Note, error) {
 	if e == nil || e.note.Deleted {
 		return Note{}, errors.New("vault: the note is gone")
 	}
-	n := e.note
+	if ver.Hidden {
+		return Note{}, ErrLockClosed
+	}
+	n := v.whole(e.note)
 	n.Title, n.Doc, n.Text = ver.Title, ver.Doc, ver.Text
-	n, err := v.save(n, true)
-	return v.whole(n), err
+	n.Open = n.Locked != "" // a note stays under its lock
+	return v.saveAs(n, true)
 }
 
 // Import adds notes and notebooks in one step, as they are: their times stay. It returns the titles of the notes that were too large to keep.

@@ -281,7 +281,7 @@ func (v *Vault) RestoreFrom(ctx context.Context, path, backup string, sec Secret
 		if err := ctx.Err(); err != nil {
 			return r, err
 		}
-		data, err := b.File(id)
+		data, err := b.RawFile(id)
 		if err != nil {
 			return r, err
 		}
@@ -297,10 +297,10 @@ func (v *Vault) RestoreFrom(ctx context.Context, path, backup string, sec Secret
 		if e.note.Kind != "" || e.note.Deleted {
 			continue
 		}
-		if old[id], err = b.Versions(id); err != nil {
+		if old[id], err = b.rawVersions(id); err != nil {
 			return r, err
 		}
-		if mine[id], err = v.Versions(id); err != nil {
+		if mine[id], err = v.rawVersions(id); err != nil {
 			return r, err
 		}
 	}
@@ -393,5 +393,5 @@ func (v *Vault) RestoreFrom(ctx context.Context, path, backup string, sec Secret
 		v.hold(e)
 	}
 	v.stale = true
-	return n, nil
+	return n, v.sealVersions() // the backup may be from before a note was locked
 }

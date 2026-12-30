@@ -55,6 +55,9 @@ func (v *Vault) flagged(kind, note string) bool {
 func (v *Vault) whole(n Note) Note {
 	n.Archived, n.ReadOnly = v.flagged(kindArchived, n.ID), v.flagged(kindReadOnly, n.ID)
 	n.Reminder, n.Expires = readReminder(v.said(kindReminder, n.ID)), readReminder(v.said(kindExpires, n.ID)).At
+	if !n.Open {
+		n.Locked, _, _ = Sealed(n.Doc)
+	}
 	return n
 }
 

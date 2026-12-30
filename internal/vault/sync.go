@@ -150,6 +150,9 @@ func (v *Vault) ChangePassword(ctx context.Context, current, password string) er
 	if err != nil {
 		return err
 	}
+	if taken, err := v.opensLock(password); err != nil || taken {
+		return cmp.Or(err, ErrSamePassword)
+	}
 	return v.setPassword(password, func(c *remote.Client, p remote.NewPassword) (remote.Session, error) {
 		p.AuthKey = keys.Auth
 		return c.ChangePassword(ctx, p)

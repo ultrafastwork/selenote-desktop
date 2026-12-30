@@ -86,6 +86,15 @@ func NewRecoveryKey() string {
 }
 
 func RecoveryKeys(recovery string) (Keys, error) {
+	raw, err := readRecovery(recovery)
+	if err != nil {
+		return Keys{}, err
+	}
+	return Keys{Auth: derive(raw, "selenote/v1/recovery/auth"), Wrap: derive(raw, "selenote/v1/recovery/wrap")}, nil
+}
+
+// readRecovery reads a recovery key as people write it.
+func readRecovery(recovery string) ([]byte, error) {
 	clean := strings.Map(func(r rune) rune {
 		switch r {
 		case '-', ' ', '\t', '\r', '\n':
@@ -102,9 +111,9 @@ func RecoveryKeys(recovery string) (Keys, error) {
 	raw, err := recoveryEncoding.DecodeString(clean)
 	// The decoder lets a stray last character pass, so the length is checked too.
 	if err != nil || len(raw) != recoverySize || len(clean) != recoveryEncoding.EncodedLen(recoverySize) {
-		return Keys{}, ErrRecovery
+		return nil, ErrRecovery
 	}
-	return Keys{Auth: derive(raw, "selenote/v1/recovery/auth"), Wrap: derive(raw, "selenote/v1/recovery/wrap")}, nil
+	return raw, nil
 }
 
 func NewVaultKey() []byte { return random(KeySize) }

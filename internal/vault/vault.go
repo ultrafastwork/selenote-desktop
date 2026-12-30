@@ -97,7 +97,7 @@ type Note struct {
 	Color   string    `json:"color,omitempty"`
 	// Notebooks are the IDs of those the note is in. One that no longer exists counts for nothing.
 	Notebooks []string `json:"notebooks,omitempty"`
-	// Kind is empty for a note, kindNotebook for a notebook, whose name is Title and whose description is Text, kindTag for the shortcut of the tag in Title, kindArchived, kindReadOnly, kindReminder or kindExpires for what is so of the note in Parent, kindDefault for the choice of the notebook in Parent, kindColor for a color the user made, kindWord for a word of the user's own in Title, and kindRecovery for the wrapped vault key in Doc.
+	// Kind is empty for a note, kindNotebook for a notebook, whose name is Title and whose description is Text, kindTag for the shortcut of the tag in Title, kindArchived, kindReadOnly, kindReminder or kindExpires for what is so of the note in Parent, kindDefault for the choice of the notebook in Parent, kindColor for a color the user made, kindWord for a word of the user's own in Title, kindRecovery for the wrapped vault key in Doc, and kindLock for a lock, whose parts are in Doc.
 	Kind   string `json:"kind,omitempty"`
 	Parent string `json:"parent,omitempty"` // the notebook a notebook is in, or the note an item is about
 	// Trashed is when the note went to the trash, zero for one that is not there.
@@ -111,6 +111,10 @@ type Note struct {
 	// Reminder and Expires are kept there too, by Remind and Expire. Expires is when the note goes to the trash, zero for never.
 	Reminder Reminder  `json:"-"`
 	Expires  time.Time `json:"-"`
+
+	// Locked is the ID of the lock that the note is under, and then Doc is sealed and Text empty, unless Open says that they are as they read. Only Reveal opens a note, and Save seals it again.
+	Locked string `json:"-"`
+	Open   bool   `json:"-"`
 
 	// gen tells an editor's copy from before a sync replaced the note.
 	gen int
@@ -139,6 +143,7 @@ type entry struct {
 	note  Note
 	low   string
 	files []string // the attachments it holds, by ID
+	lock  string   // the lock it is under
 	base  int64
 	edits int
 }
@@ -166,6 +171,9 @@ type Vault struct {
 	now     func() time.Time
 	last    map[string]time.Time // when each note's newest version was kept, since the vault opened
 	stale   bool                 // files here and on the server may differ
+	locks   map[string]*openLock // the open ones, by ID
+	freed   map[string]string    // the attachments copied out from under a lock, by the locked ones
+	shut    bool                 // the vault is closed
 }
 
 // Exists reports whether there is a vault at path.
@@ -436,7 +444,7 @@ func load(db *sql.DB, key []byte) (_ *Vault, err error) {
 			db.Close()
 		}
 	}()
-	v := &Vault{db: db, key: key, box: crypt.NewBox(key), notes: map[string]*entry{}, now: time.Now, last: map[string]time.Time{}, stale: true}
+	v := &Vault{db: db, key: key, box: crypt.NewBox(key), notes: map[string]*entry{}, now: time.Now, last: map[string]time.Time{}, stale: true, locks: map[string]*openLock{}, freed: map[string]string{}}
 	if raw, err := getMeta(db, metaAccount); err != nil {
 		return nil, err
 	} else if raw != nil {
@@ -477,10 +485,12 @@ func (v *Vault) Close() error {
 	defer v.syncing.Unlock()
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	v.shut = true
+	err := v.closeLocks()
 	clear(v.key)
 	clear(v.notes)
 	sweep(v.db)
-	return v.db.Close()
+	return errors.Join(err, v.db.Close())
 }
 
 // sweep writes the file anew, once, if a version of Selenote that left replaced blobs in it has used it. One that fails changes nothing and is tried again the next time.
@@ -497,6 +507,7 @@ func (e *entry) set(n Note) {
 	e.note = n
 	e.low = strings.ToLower(n.Title + "\n" + n.Text)
 	e.files = fileRefs(n.Doc)
+	e.lock, _, _ = Sealed(n.Doc)
 }
 
 func (v *Vault) open(id string, rev int64, blob []byte) (Note, error) {
@@ -510,6 +521,9 @@ func (v *Vault) open(id string, rev int64, blob []byte) (Note, error) {
 
 // put writes e's note as it stands, sealed. The caller holds mu.
 func (v *Vault) put(x execer, e *entry) error {
+	if e.note.Open {
+		return errOpenNote
+	}
 	plain, err := json.Marshal(e.note)
 	if err != nil {
 		return err
@@ -545,15 +559,31 @@ func (v *Vault) NewNote() Note {
 func (v *Vault) Save(n Note) (Note, error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	n, err := v.save(n, false)
-	return v.whole(n), err
+	return v.saveAs(n, false)
 }
 
 // SaveKeeping is Save that always keeps the text n replaces as a version, for a change of much at once.
 func (v *Vault) SaveKeeping(n Note) (Note, error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	n, err := v.save(n, true)
+	return v.saveAs(n, true)
+}
+
+// saveAs saves a note as the app has it. The caller holds mu.
+func (v *Vault) saveAs(n Note, keep bool) (Note, error) {
+	if n.Open {
+		return v.saveOpen(n, keep)
+	}
+	if old := v.notes[n.ID]; n.Kind == "" && (old == nil || old.note.Doc != n.Doc) {
+		if _, _, sealed := Sealed(n.Doc); !sealed {
+			doc, err := v.freeFiles(n.Doc)
+			if err != nil {
+				return n, err
+			}
+			n.Doc = doc
+		}
+	}
+	n, err := v.save(n, keep)
 	return v.whole(n), err
 }
 

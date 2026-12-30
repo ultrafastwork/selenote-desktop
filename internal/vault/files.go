@@ -48,7 +48,7 @@ func MapFiles(doc string, to func(id string) string) string {
 
 // AddFile keeps an attachment and returns its ID. One that no note names is removed after a while.
 func (v *Vault) AddFile(data []byte) (string, error) {
-	if len(data) > MaxFile {
+	if _, _, _, locked := splitLocked(data); len(data) > MaxFile && (!locked || len(data) > MaxFile+lockedExtra) {
 		return "", ErrFileTooLarge
 	}
 	id := NewID()
@@ -75,8 +75,27 @@ func (v *Vault) sealedFile(id string) ([]byte, error) {
 	return blob, err
 }
 
-// File returns an attachment's content.
+// File returns an attachment's content. That of a locked note needs the lock open.
 func (v *Vault) File(id string) ([]byte, error) {
+	data, err := v.RawFile(id)
+	if err != nil {
+		return nil, err
+	}
+	lock, name, sealed, ok := splitLocked(data)
+	if !ok {
+		return data, nil
+	}
+	v.mu.Lock()
+	l := v.locks[lock]
+	v.mu.Unlock()
+	if l == nil {
+		return nil, ErrLockClosed
+	}
+	return l.box.OpenFile(name, sealed)
+}
+
+// RawFile is File that leaves what is under a lock there.
+func (v *Vault) RawFile(id string) ([]byte, error) {
 	blob, err := v.sealedFile(id)
 	if err != nil {
 		return nil, err
@@ -104,6 +123,26 @@ func (v *Vault) used() map[string]bool {
 	return out
 }
 
+// usedAnywhere are those that the notes or their versions name. The caller holds mu.
+func (v *Vault) usedAnywhere() (map[string]bool, error) {
+	used := v.used()
+	rows, err := v.db.Query(`SELECT files FROM versions WHERE files != ''`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ids string
+		if err := rows.Scan(&ids); err != nil {
+			return nil, err
+		}
+		for id := range strings.FieldsSeq(ids) {
+			used[id] = true
+		}
+	}
+	return used, errors.Join(rows.Err(), rows.Close())
+}
+
 func (v *Vault) localFiles(where string, args ...any) (map[string]bool, error) {
 	rows, err := v.db.Query(`SELECT id FROM files `+where, args...)
 	if err != nil {
@@ -129,22 +168,8 @@ func (v *Vault) Tidy() error {
 	if err != nil || len(old) == 0 {
 		return err
 	}
-	used := v.used()
-	rows, err := v.db.Query(`SELECT files FROM versions WHERE files != ''`)
+	used, err := v.usedAnywhere()
 	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var ids string
-		if err := rows.Scan(&ids); err != nil {
-			return err
-		}
-		for id := range strings.FieldsSeq(ids) {
-			used[id] = true
-		}
-	}
-	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return err
 	}
 	return inTx(v.db, func(tx *sql.Tx) error {
