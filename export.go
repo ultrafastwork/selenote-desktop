@@ -24,7 +24,7 @@ func (s *state) openExport() {
 }
 
 // writeExport puts the notes of v into a new file in dir and returns its path. It has its name only once it is whole.
-func writeExport(ctx context.Context, v *vault.Vault, dir string, progress func(done, all int)) (name string, rep archive.Report, err error) {
+func writeExport(ctx context.Context, v *vault.Vault, dir string, opened bool, progress func(done, all int)) (name string, rep archive.Report, err error) {
 	stem := filepath.Join(dir, "Selenote export "+time.Now().Format("2006-01-02"))
 	name = stem + ".zip"
 	for i := 2; ; i++ {
@@ -39,7 +39,7 @@ func writeExport(ctx context.Context, v *vault.Vault, dir string, progress func(
 	if err != nil {
 		return "", rep, err
 	}
-	rep, err = archive.Export(ctx, v, f, progress)
+	rep, err = archive.Export(ctx, v, f, opened, progress)
 	if err == nil {
 		err = f.Sync()
 	}
@@ -53,15 +53,18 @@ func writeExport(ctx context.Context, v *vault.Vault, dir string, progress func(
 }
 
 func (s *state) exportPanel(cx *core.Scope) core.Node {
-	password, step, saved, report := core.NewSignal(cx, ""), core.NewSignal(cx, ""), core.NewSignal(cx, ""), core.NewSignal(cx, "")
+	password, lock, step, saved, report := core.NewSignal(cx, ""), core.NewSignal(cx, ""), core.NewSignal(cx, ""), core.NewSignal(cx, ""), core.NewSignal(cx, "")
 	write := func(dir string) {
-		v := s.vault
+		v, l := s.vault, lock.GetUntracked()
 		s.flush()
 		var name string
 		var rep archive.Report
 		step.Set(say("Starting…"))
 		s.work(func(ctx context.Context) (err error) {
-			name, rep, err = writeExport(ctx, v, dir, func(done, all int) {
+			if err := openLocks(v, l); err != nil { // here, as they may have closed since
+				return err
+			}
+			name, rep, err = writeExport(ctx, v, dir, strings.TrimSpace(l) != "", func(done, all int) {
 				s.app.Post(func() { step.Set(sayf("Note %d of %d", done+1, all)) })
 			})
 			return err
@@ -71,14 +74,21 @@ func (s *state) exportPanel(cx *core.Scope) core.Node {
 				text += "\n\n" + say("Not everything is in it:") + "\n" + firstOf(rep.Problems)
 			}
 			s.backTo = panelNone
+			s.lockOpened()
 			report.Set(text)
 			saved.Set(name)
 		})
 	}
 	choose := func() {
-		p, v := password.GetUntracked(), s.vault
+		p, l, v := password.GetUntracked(), lock.GetUntracked(), s.vault
 		step.Set("")
-		s.work(func(context.Context) error { return v.CheckPassword(p) }, func() {
+		s.work(func(context.Context) error {
+			if err := v.CheckPassword(p); err != nil || strings.TrimSpace(l) == "" {
+				return err
+			}
+			_, err := v.LockFor(l)
+			return err
+		}, func() {
 			s.window.PickDirectories(core.PickDirectoriesOptions{Title: say("Choose a folder for the export"), Button: say("Export here"), Write: true}, func(dirs []core.Directory, err error) {
 				switch {
 				case err != nil:
@@ -100,6 +110,10 @@ func (s *state) exportPanel(cx *core.Scope) core.Node {
 			[]core.Node{s.cancel(), s.submit(say("Choose folder…"), "choose-folder", choose)},
 			core.Text{Content: say("The file will not be encrypted. Anyone who has it can read your notes, so keep it somewhere safe or delete it when you are done."), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})},
 			s.field(say("Vault password"), "password", password, true, true, choose),
+			core.Show{When: func() bool { return s.counts.Get().locked > 0 }, Then: func(*core.Scope) core.Node {
+				return core.Group{s.field(say("Password of locked notes (optional)"), "lock-password", lock, true, false, choose),
+					explanation(say("Without it your locked notes stay locked in the file, and open with this password once imported. With it, anyone who has the file can read them too."))}
+			}},
 			core.Show{When: func() bool { return s.busy.Get() && step.Get() != "" }, Then: func(*core.Scope) core.Node {
 				return core.Text{TestID: "export-step", ContentFunc: step.Get, Style: ui.TypeBody}
 			}},

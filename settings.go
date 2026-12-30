@@ -177,6 +177,7 @@ func (s *state) settings(cx *core.Scope) []ui.SettingsCategory {
 				{ID: "lock", Title: say("Lock when you are away"), Description: say("How long the computer may go unused before Selenote asks for your password."), Keywords: []string{"timeout", "idle"},
 					Control: pick(say("Lock when you are away"), "lock-after", translated(lockTimes), func() int { return s.prefs.Get().LockAfter }, func(v int) { s.prefer(func(p *prefs) { p.LockAfter = v }) })},
 			}},
+			{Title: say("Locked notes"), Items: s.lockSettings(button)},
 			{Title: say("Privacy"), Items: []ui.SettingsItem{hide,
 				{ID: "reminder-titles", Title: say("Titles in reminders"), Description: say("Shows the note's title in the notification. Others may see it on your screen, and Windows keeps it in its list of notifications. While Selenote is locked, a notification never has a title."), Keywords: []string{"notification", "reminder"},
 					Control: toggle(say("Titles in reminders"), "reminder-titles", func(p prefs) bool { return p.ReminderTitles }, func(p *prefs, on bool) { p.ReminderTitles = on })},

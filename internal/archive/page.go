@@ -115,6 +115,9 @@ func writePage(w io.Writer, n vault.Note, notebooks []string, color, body string
 	if n.Archived {
 		about = append(about, Say("Archived"))
 	}
+	if n.Locked != "" && !n.Open {
+		about = append(about, Say("Locked"))
+	}
 	if n.ReadOnly {
 		about = append(about, Say("Read-only"))
 	}
@@ -140,6 +143,9 @@ func link(from, to string) string {
 
 // render is what a note says as HTML, and if it holds what earlier versions cannot read. file returns the address of an attachment, "" for one that is missing, or errLeftOut. pageOf has the names of the notes there, by ID.
 func render(schema *richeditor.Schema, n vault.Note, page string, file func(id, name string) (string, error), pageOf map[string]string) (string, bool, error) {
+	if _, _, sealed := vault.Sealed(n.Doc); sealed {
+		return "<p>" + html.EscapeString(Say("This note is locked. Import the file into Selenote to open it there with the password of its lock.")) + "</p>\n", false, nil
+	}
 	doc, err := richeditor.DocFromJSONString(schema, n.Doc)
 	if err != nil || doc == nil {
 		var b strings.Builder

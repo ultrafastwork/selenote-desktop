@@ -87,6 +87,12 @@ func TestLookLight(t *testing.T)           { drawLook(t, "light", core.Appearanc
 func TestLookLightNotes(t *testing.T)      { drawLook(t, "light", core.AppearanceLight, 940, drawNotes) }
 func TestLookLightMenus(t *testing.T)      { drawLook(t, "light", core.AppearanceLight, 940, drawMenus) }
 
+func TestLookDarkLocks(t *testing.T)  { drawLook(t, "dark", core.AppearanceDark, 1240, drawLocks) }
+func TestLookLightLocks(t *testing.T) { drawLook(t, "light", core.AppearanceLight, 940, drawLocks) }
+func TestLookIndonesianLocks(t *testing.T) {
+	drawLook(t, "dark-id", core.AppearanceDark, 1240, drawLocks)
+}
+
 func init() {
 	decodeImage = func(_ context.Context, data []byte, _ core.DecodeImageOptions) (core.DecodedImage, error) {
 		img, err := png.Decode(bytes.NewReader(data))
@@ -686,4 +692,57 @@ func drawExtras(app *nsgotest.App, s *state, name string, _ time.Time, _, _ vaul
 	set(func(p *prefs) { p.Zoom = 80 })
 	app.Screenshot(name + "/zoom-80")
 	set(func(p *prefs) { p.Zoom = 0 })
+}
+
+// drawLocks draws the dialogs about locked notes, and such a note closed and open.
+func drawLocks(app *nsgotest.App, s *state, name string, _ time.Time, plan, _ vault.Note) {
+	picture := func(as string) {
+		app.Advance(time.Second)
+		app.Screenshot(name + "/" + as)
+	}
+	at := func(id string, do func()) {
+		app.Post(do)
+		app.WaitFor(id, patience)
+	}
+	at("id:lock-repeat", func() { s.lockNotes(true, plan.ID) })
+	picture("lock-first")
+	at("id:recovery-key", func() {
+		s.openPanel(panelNone)
+		s.showLockKey("ABCD-EFGH-JKLM-NPQR-STUV-WXYZ-2345-6789", nil)
+	})
+	picture("lock-key")
+	app.Post(func() {
+		s.recovery.Set("")
+		s.show(screenNotes)
+		s.refresh()
+		recipe := s.vault.Notes("rendang")[0]
+		if err := s.vault.PreviewLock("a second horse", plan.ID, recipe.ID); err != nil {
+			s.saveErr.Set(err.Error()) // which the picture shows
+		}
+		s.relocked(locking{ids: []string{plan.ID, recipe.ID}})
+	})
+	app.WaitFor("id:close-locked", patience)
+	picture("lock-open")
+	at("id:confirm-lock", func() { s.lockNotes(false, plan.ID) })
+	picture("lock-remove-open")
+	app.Post(func() { s.openPanel(panelNone) })
+	app.WaitForGone("id:confirm-lock", patience)
+	app.Press("id:close-locked")
+	app.WaitFor("id:is-locked", patience)
+	picture("lock-closed")
+	app.Press("id:note-menu")
+	picture("lock-menu")
+	app.Key("Escape")
+	app.Advance(time.Second)
+	at("id:confirm-lock", func() { s.lockNotes(false, plan.ID) })
+	app.Post(func() { s.problem.Set(explain(vault.ErrLockPassword)) })
+	picture("lock-remove")
+	at("id:recover-lock", func() { s.locking = locking{lock: s.vault.Locks()[0].ID}; s.openPanel(panelRecoverLock) })
+	picture("lock-recover")
+	at("id:dialog >> id:open-lock", func() { s.openPanel(panelNone); s.exportNote(plan.ID) })
+	picture("lock-before-export")
+	at("id:choose-folder", func() { s.openPanel(panelNone); s.openExport() })
+	picture("lock-export")
+	at("id:page-"+pagePrivacy, func() { s.openPanel(panelNone); s.page.Set(pagePrivacy); s.openSettings() })
+	picture("lock-settings")
 }

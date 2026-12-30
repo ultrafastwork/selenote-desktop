@@ -19,6 +19,8 @@ const prefsKey = "preferences"
 type prefs struct {
 	// LockAfter is how many minutes the computer may be left alone before the vault locks.
 	LockAfter int `json:"lockAfter,omitempty"`
+	// CloseLocks is how many minutes the app may go unused before the locked notes close.
+	CloseLocks int `json:"closeLocks,omitempty"`
 	// Hidden keeps the window out of screenshots.
 	Hidden bool `json:"hidden,omitempty"`
 
@@ -64,6 +66,7 @@ type choice[T comparable] struct {
 const (
 	minFont, maxFont, usualFont = 12, 24, 15
 	usualLock                   = 10
+	usualClose                  = 5
 )
 
 var (
@@ -98,6 +101,7 @@ func known[T comparable](v, usual T, of []choice[T]) T {
 // checked replaces what no list offers, as after an older version ran or the file was changed.
 func (p prefs) checked() prefs {
 	p.LockAfter = known(p.LockAfter, usualLock, lockTimes)
+	p.CloseLocks = known(p.CloseLocks, usualClose, lockTimes)
 	p.Font = known(p.Font, "", fonts)
 	if p.FontSize < minFont || p.FontSize > maxFont {
 		p.FontSize = usualFont

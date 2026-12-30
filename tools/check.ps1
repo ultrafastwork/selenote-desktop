@@ -14,6 +14,7 @@ $parts = [ordered]@{
   lightnotes = 'nsgo test -target web -run "TestLookLightNotes$" .'
   menus  = 'nsgo test -target web -run "TestLook(Dark|Light)Menus$" .'
   sides  = 'nsgo test -target web -run "TestLook(Dark|Light)(Sidebar|Dates)$" .'
+  locks  = 'nsgo test -target web -run "TestLook(Dark|Light|Indonesian)Locks$" .'
   extras = 'nsgo test -target web -run "TestLook(Dark|Light)(Share|Extras)$" .'
 }
 $jobs = foreach ($name in $parts.Keys) {

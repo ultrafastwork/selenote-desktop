@@ -101,13 +101,21 @@ func (s *state) ring() {
 	}
 	rang := slices.ContainsFunc(r.alarms, rings)
 	if rang {
+		quiet := false // whether to say only that there is one
 		if s.vault != nil && s.prefs.GetUntracked().ReminderTitles {
 			for _, n := range s.vault.Notes("") {
 				if n.Trashed.IsZero() && !n.Reminder.IsZero() && rings(n.Reminder) {
+					if underLock(n) {
+						quiet = true
+						continue
+					}
 					s.notify(n)
 				}
 			}
 		} else {
+			quiet = true
+		}
+		if quiet {
 			s.app.ShowNotification(core.Notification{ID: quietNotice, Title: say("You have a reminder"), Body: say("Open Selenote to see it.")}, nil)
 		}
 	}

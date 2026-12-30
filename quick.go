@@ -69,6 +69,7 @@ func (s *state) quickActions() []quick {
 			})
 			add(say("Duplicate this note"), lucide.Copy, "", "copy", func() { s.duplicate(id...) })
 			add(either(n.ReadOnly, say("Allow editing this note"), say("Make this note read-only")), either(n.ReadOnly, lucide.Pencil, lucide.PencilOff), "", "lock,protect,read-only", func() { s.protect(!n.ReadOnly, id...) })
+			add(either(underLock(n), say("Remove the lock of this note"), say("Lock this note with a password")), either(underLock(n), lucide.LockKeyholeOpen, lucide.LockKeyhole), "", "protect,private,secret,encrypt", func() { s.lockNotes(!underLock(n), id...) })
 			add(either(n.Archived, say("Take this note out of the archive"), say("Archive this note")), either(n.Archived, lucide.ArchiveRestore, lucide.Archive), "", "hide", func() { s.archive(!n.Archived, id...) })
 			add(say("Set a reminder for this note"), lucide.Bell, "", "remind,notification,alarm", func() { s.planFor(panelRemind, id...) })
 			add(say("Have this note expire"), lucide.Hourglass, "", "trash,delete,date", func() { s.planFor(panelExpire, id...) })
@@ -103,6 +104,9 @@ func (s *state) quickActions() []quick {
 	add(say("Check for updates"), lucide.CloudDownload, "", "version,upgrade,newer", s.openUpdate)
 	add(say("What's new"), lucide.Sparkles, "", "changes,changelog,version,release notes", s.openNews)
 	add(say("Settings"), lucide.Settings, keySettings, "preferences,options,font,password,recovery key", s.openSettings)
+	if s.lockOpen() {
+		add(say("Close locked notes"), lucide.LockKeyhole, keyCloseLocks, "lock,private,secret,password", s.closeLocks)
+	}
 	add(say("Lock Selenote"), lucide.Lock, keyLock, "close,sign out,password", s.lock)
 	return out
 }

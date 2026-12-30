@@ -194,6 +194,8 @@ func (s *state) noteRow(cx *core.Scope, at func() row) core.Node {
 			core.Show{When: func() bool { _, ok := s.swatch(note().Color); return ok }, Then: func(*core.Scope) core.Node { return s.dot(func() string { return note().Color }, 9) }},
 			glyph(lucide.Pin(), func() bool { return note().Pinned }),
 			glyph(lucide.Star(), func() bool { return note().Starred }),
+			glyph(lucide.LockKeyhole(), func() bool { return underLock(note()) && !s.openNow(note()) }),
+			glyph(lucide.LockKeyholeOpen(), func() bool { return underLock(note()) && s.openNow(note()) }),
 			glyph(lucide.PencilOff(), func() bool { return note().ReadOnly }),
 			glyph(lucide.Bell(), func() bool { return !note().Reminder.IsZero() }),
 			glyph(lucide.Hourglass(), func() bool { return !note().Expires.IsZero() }),

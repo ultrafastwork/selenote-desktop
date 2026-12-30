@@ -221,9 +221,9 @@ type tagCount struct {
 
 // counts is how many notes each section has.
 type counts struct {
-	notes, starred, archived, trash, reminders int
-	tags                                       []tagCount
-	colors, notebooks                          map[string]int
+	notes, starred, archived, trash, reminders, locked int
+	tags                                               []tagCount
+	colors, notebooks                                  map[string]int
 }
 
 func (c counts) tagged(name string) int {
@@ -239,6 +239,9 @@ func count(notes []vault.Note) counts {
 	c := counts{colors: map[string]int{}, notebooks: map[string]int{}}
 	tags := map[string]int{}
 	for _, n := range notes {
+		if underLock(n) {
+			c.locked++
+		}
 		if !n.Trashed.IsZero() {
 			c.trash++
 			continue

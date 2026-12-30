@@ -399,3 +399,43 @@ func TestLockTravels(t *testing.T) {
 	noTrace(t, a, "secret")
 	must(t, a.Close())
 }
+
+// TestAttachLocked attaches a picture to an open locked note: the copy without a lock goes as the lock closes, but not one another note has.
+func TestAttachLocked(t *testing.T) {
+	t.Parallel()
+	v, _, _ := newVault(t)
+	lock, _ := newLock(t, v)
+	n := v.NewNote()
+	n.Title, n.Doc, n.Text = "Bank", textDoc("x"), "x"
+	n, err := v.Save(n)
+	must(t, err)
+	must(t, v.LockNote(n.ID, lock))
+	alone, err := v.AddFile([]byte("a secret scan"))
+	must(t, err)
+	shared, err := v.AddFile([]byte("a shared scan"))
+	must(t, err)
+	other := v.NewNote()
+	other.Title, other.Doc = "Other", withFile(shared)
+	_, err = v.Save(other)
+	must(t, err)
+	open := revealed(t, v, n.ID)
+	for _, id := range []string{alone, shared} {
+		open.Doc = withFile(id)
+		open, err = v.Save(open)
+		must(t, err)
+		if _, err := v.RawFile(id); err != nil {
+			t.Fatalf("gone while the editor may still show it: %v", err)
+		}
+	}
+	must(t, v.CloseLocks())
+	noTrace(t, v, "secret")
+	if data, err := v.File(shared); err != nil || string(data) != "a shared scan" {
+		t.Errorf("the other note's attachment is %q, %v", data, err)
+	}
+	if id, err := v.LockFor(lockPassword); err != nil || id != lock {
+		t.Errorf("the password is of %q, %v", id, err)
+	}
+	if _, err := v.LockFor("another password"); !errors.Is(err, ErrLockPassword) {
+		t.Errorf("a password of no lock gives %v", err)
+	}
+}

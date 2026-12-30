@@ -117,7 +117,7 @@ func (s *state) attachedRow(a vault.Attachment, colors ui.Colors) core.Node {
 			s.openLinked(n.ID)
 		}
 	}
-	name := cmp.Or(strings.TrimSpace(a.Name), say("Unnamed"))
+	name := cmp.Or(strings.TrimSpace(a.Name), either(a.Locked, say("Locked attachment"), say("Unnamed")))
 	size := say("Not on this device yet")
 	if a.Size >= 0 {
 		size = sizeText(a.Size)
@@ -145,13 +145,13 @@ func (s *state) attachedRow(a vault.Attachment, colors ui.Colors) core.Node {
 			Face: attachedFace(label, lucide.Files), Children: items}
 	}
 	return core.View{TestID: "attachment", Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, Height: core.Pt(52), Padding: core.Symmetric(0, 8), Borders: core.Edges{Bottom: 1}}, StyleFunc: func() core.Style { return core.Style{BorderColor: colors.Line()} }, Children: []core.Node{
-		quietIcon(either(a.Picture, lucide.Image, lucide.Paperclip)),
+		quietIcon(either(a.Locked, lucide.LockKeyhole, either(a.Picture, lucide.Image, lucide.Paperclip))),
 		core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{
 			core.Text{Content: name, MaxLines: 1, Style: ui.TypeBody},
 			core.Text{Content: size, MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
 		}},
 		notes,
-		ui.IconButton{Icon: lucide.Download, Label: say("Save a copy"), TestID: "copy-attachment", Disabled: func() bool { return a.Size < 0 }, OnPress: func() { s.saveCopy(a.ID, a.Name) }},
+		ui.IconButton{Icon: lucide.Download, Label: say("Save a copy"), TestID: "copy-attachment", Disabled: func() bool { return a.Size < 0 || a.Locked }, OnPress: func() { s.saveCopy(a.ID, a.Name) }},
 	}}
 }
 

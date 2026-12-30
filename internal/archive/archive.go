@@ -26,11 +26,12 @@ var ErrNewer = errors.New("archive: made by a newer version")
 
 const (
 	dataName = "data.json"
-	version  = 3
-	// An archive says the first version that can read all of its notes. Selenote up to 0.2.1 reads only firstVersion, and would take notes with later marks or nodes as plain text. Up to 0.3.1 it does not know colors of the user's own, and would drop them.
+	version  = 4
+	// An archive says the first version that can read all of its notes. Selenote up to 0.2.1 reads only firstVersion, and would take notes with later marks or nodes as plain text. Up to 0.3.1 it does not know colors of the user's own, and would drop them. Up to 0.7.0 it knows no locks, and would bring in a locked note empty.
 	firstVersion = 1
 	markVersion  = 2
 	colorVersion = 3
+	lockVersion  = 4
 	maxData      = 1 << 30
 	maxName      = 80 // characters, so that paths stay short enough for Windows
 )
@@ -42,6 +43,8 @@ type data struct {
 	Tags      []string   `json:"tag_shortcuts,omitempty"`
 	Colors    []color    `json:"colors,omitempty"`
 	Notes     []note     `json:"notes"`
+	// Locks are those of the locked notes, which open with the same password as they did.
+	Locks []vault.LockItem `json:"locks,omitempty"`
 	// Files are the attachments' names in the zip, by ID.
 	Files map[string]string `json:"files,omitempty"`
 }
@@ -131,12 +134,23 @@ func safe(name string) string {
 	return name
 }
 
-// Export writes all notes of v to w, those in the trash too. Old versions stay behind. progress, which may be nil, hears how many notes are written.
-func Export(ctx context.Context, v *vault.Vault, w io.Writer, progress func(done, all int)) (Report, error) {
-	return writeNotes(ctx, v, v.Notes(""), false, w, progress)
+// Export writes all notes of v to w, those in the trash too. Old versions stay behind. Locked notes stay locked, unless opened has those written as they read whose lock is open. progress, which may be nil, hears how many notes are written.
+func Export(ctx context.Context, v *vault.Vault, w io.Writer, opened bool, progress func(done, all int)) (Report, error) {
+	all := v.Notes("")
+	for i, n := range all {
+		if !opened || n.Locked == "" {
+			continue
+		}
+		open, err := v.Reveal(n)
+		if err != nil && !errors.Is(err, vault.ErrLockClosed) {
+			return Report{}, err
+		}
+		all[i] = open
+	}
+	return writeNotes(ctx, v, all, false, w, progress)
 }
 
-// ExportNote writes one note as Export does. It may be for somebody else, so nothing is in it about the rest of the vault but the names of the note's notebooks.
+// ExportNote writes one note as Export does, as it is given: one from Reveal can be read by anyone. It may be for somebody else, so nothing is in it about the rest of the vault but the names of the note's notebooks.
 func ExportNote(ctx context.Context, v *vault.Vault, n vault.Note, w io.Writer) (Report, error) {
 	return writeNotes(ctx, v, []vault.Note{n}, true, w, nil)
 }
@@ -187,11 +201,18 @@ func writeNotes(ctx context.Context, v *vault.Vault, all []vault.Note, alone boo
 
 	// file writes an attachment the first time a note names it.
 	missing := map[string]bool{}
-	file := func(id, name string) (string, error) {
+	file := func(id, name string, sealed bool) (string, error) {
 		if p, ok := out.Files[id]; ok || missing[id] {
 			return p, nil
 		}
-		content, err := v.File(id)
+		read := v.File
+		if sealed {
+			read = v.RawFile
+		}
+		content, err := read(id)
+		if errors.Is(err, vault.ErrLockClosed) { // copied out of a locked note on another device
+			content, err = v.RawFile(id)
+		}
 		if errors.Is(err, vault.ErrNoFile) {
 			missing[id] = true
 			rep.problem("The attachment %q is not on this device yet.", name)
@@ -240,8 +261,20 @@ func writeNotes(ctx context.Context, v *vault.Vault, all []vault.Note, alone boo
 			progress(i, len(all))
 		}
 		page := pageOf[n.ID]
+		_, _, sealed := vault.Sealed(n.Doc)
+		if sealed {
+			out.Selenote = lockVersion
+			vault.MapFiles(n.Doc, func(id string) string {
+				_, fileErr := file(id, Say("Locked attachment"), true)
+				err = cmp.Or(err, fileErr)
+				return id
+			})
+			if err != nil {
+				return rep, err
+			}
+		}
 		body, later, err := render(schema, n, page, func(id, name string) (string, error) {
-			p, err := file(id, name)
+			p, err := file(id, name, false)
 			if p != "" {
 				p = link(page, p)
 			}
@@ -270,6 +303,9 @@ func writeNotes(ctx context.Context, v *vault.Vault, all []vault.Note, alone boo
 		rep.Notes++
 	}
 
+	if out.Selenote >= lockVersion {
+		out.Locks = v.ExportLocks()
+	}
 	f, err := create("index.html", now, zip.Deflate)
 	if err == nil {
 		err = writeIndex(f, out.Notes, now)
@@ -417,7 +453,10 @@ func Import(ctx context.Context, v *vault.Vault, r *zip.Reader, progress func(do
 		title, text string
 		created     int64
 	}
-	keyOf := func(n vault.Note) key { return key{n.Title, n.Text, n.Created.Unix()} }
+	keyOf := func(n vault.Note) key {
+		_, seal, _ := vault.Sealed(n.Doc) // in place of the text of a locked one
+		return key{n.Title, n.Text + seal, n.Created.Unix()}
+	}
 	known := map[key]string{} // the notes here, by ID
 	for _, n := range v.Notes("") {
 		known[keyOf(n)] = n.ID
@@ -426,6 +465,15 @@ func Import(ctx context.Context, v *vault.Vault, r *zip.Reader, progress func(do
 	colors, err := placeColors(v, in.Colors)
 	if err != nil {
 		return rep, err
+	}
+	locks := map[string]bool{}
+	for _, l := range in.Locks {
+		if err := v.ImportLock(l); err != nil && !errors.Is(err, vault.ErrNoLock) {
+			return rep, err
+		}
+	}
+	for _, l := range v.Locks() {
+		locks[l.ID] = true
 	}
 	files := map[string]string{} // the IDs here, by those in the archive
 	entries := map[string]*zip.File{}
@@ -461,7 +509,11 @@ func Import(ctx context.Context, v *vault.Vault, r *zip.Reader, progress func(do
 		if !slices.Contains(vault.Colors, n.Color) {
 			n.Color = colors[n.Color]
 		}
-		if n.Doc != "" {
+		if lock, _, sealed := vault.Sealed(n.Doc); sealed {
+			if !locks[lock] {
+				rep.problem("%s: its lock is not in the file, so it cannot be opened here", n.Title)
+			}
+		} else if n.Doc != "" {
 			if _, err := richeditor.DocFromJSONString(schema, n.Doc); err != nil {
 				rep.problem("%s: imported as plain text", n.Title)
 				n.Doc = plain(schema, n.Text)
@@ -483,7 +535,7 @@ func Import(ctx context.Context, v *vault.Vault, r *zip.Reader, progress func(do
 				files[id] = ""
 				return id
 			}
-			content, err := read(f, vault.MaxFile)
+			content, err := read(f, vault.MaxFile+1<<12) // a locked one is a little larger, and AddFile knows
 			if err == nil {
 				files[id], err = v.AddFile(content)
 			}

@@ -31,7 +31,7 @@ func newVault(t *testing.T) *vault.Vault {
 func export(t *testing.T, v *vault.Vault) (*zip.Reader, Report) {
 	t.Helper()
 	var b bytes.Buffer
-	rep, err := Export(t.Context(), v, &b, nil)
+	rep, err := Export(t.Context(), v, &b, false, nil)
 	must(t, err)
 	r, err := zip.NewReader(bytes.NewReader(b.Bytes()), int64(b.Len()))
 	must(t, err)

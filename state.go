@@ -43,6 +43,7 @@ const (
 	screenRecoveryKey
 	screenNotes
 	screenRestore
+	screenLockKey
 )
 
 // panel is the dialog open over the notes.
@@ -78,6 +79,11 @@ const (
 	panelRemind
 	panelExpire
 	panelDue
+	panelLock
+	panelOpenLock
+	panelRecoverLock
+	panelLockPassword
+	panelLockRecovery
 )
 
 // draft is the note in the editor.
@@ -108,6 +114,7 @@ type state struct {
 	problem *core.Signal[string]
 	// recovery is a new recovery key while it is shown.
 	recovery *core.Signal[string]
+	keyNoted func() // goes on once the recovery key of the locked notes is noted
 
 	vault   *vault.Vault
 	session context.Context // ends as the vault locks
@@ -141,13 +148,17 @@ type state struct {
 	renaming                  string                      // the tag the dialog for its name is about
 	asking                    *core.Signal[question]      // before something is changed or deleted
 	palette                   *core.Signal[[]vault.Color] // the user's own colors
-	coloring                  coloring                    // what the dialog for a color is about
-	inMenu                    *core.Signal[bool]          // a menu of notes is open, and Escape closes that alone
-	toolRoom                  *core.Signal[core.Points]   // the width the toolbar has
-	removing                  *core.Signal[string]        // the notebook a dialog asks about deleting
-	history                   *core.Signal[history]       // of the note its dialog is about
-	report                    *core.Signal[string]        // of the last import
-	files                     *core.Signal[int]           // counts the times attachments arrived
+	locks                     *core.Signal[[]vault.Lock]
+	locking                   locking   // what the dialogs about locked notes are about
+	lockUsed                  time.Time // when the app was last used while a lock was open, zero when none is
+	stopLocks                 func() bool
+	coloring                  coloring                  // what the dialog for a color is about
+	inMenu                    *core.Signal[bool]        // a menu of notes is open, and Escape closes that alone
+	toolRoom                  *core.Signal[core.Points] // the width the toolbar has
+	removing                  *core.Signal[string]      // the notebook a dialog asks about deleting
+	history                   *core.Signal[history]     // of the note its dialog is about
+	report                    *core.Signal[string]      // of the last import
+	files                     *core.Signal[int]         // counts the times attachments arrived
 	attaching                 *core.Signal[bool]
 	notice                    *core.Signal[string] // what went wrong with an attachment
 
@@ -206,6 +217,7 @@ func start(app *core.Scope, path string) *state {
 		removing:       core.NewSignal(app, ""),
 		asking:         core.NewSignalFunc(app, question{}, nil),
 		palette:        core.NewSignalFunc(app, []vault.Color(nil), slices.Equal[[]vault.Color]),
+		locks:          core.NewSignalFunc(app, []vault.Lock(nil), slices.Equal[[]vault.Lock]),
 		tab:            core.NewSignal(app, tabHome),
 		folded:         core.NewSignalFunc(app, map[string]bool{}, nil),
 		notebookFilter: core.NewSignal(app, ""),
@@ -295,6 +307,7 @@ func (s *state) menu() []desktop.MenuItem {
 			{Separator: true},
 			{Label: say("Sync Now"), Shortcut: keySync, Disabled: locked || s.server.Get() == "", OnSelect: s.sync},
 			{Label: say("Lock"), Shortcut: keyLock, Disabled: locked, OnSelect: s.lock},
+			{Label: say("Close Locked Notes"), Shortcut: keyCloseLocks, Disabled: locked || !s.lockOpen(), OnSelect: s.closeLocks},
 			{Label: say("Settings…"), Shortcut: keySettings, Disabled: locked, OnSelect: s.openSettings},
 			{Separator: true},
 			{Label: say("Quit Selenote"), Role: desktop.MenuQuit},
@@ -384,6 +397,7 @@ func (s *state) enter(v *vault.Vault, next screen) {
 	s.show(next)
 	s.sync()
 	s.loadBackups()
+	s.watchLocks()
 	if next == screenNotes {
 		s.tellNews()
 		if s.panel.GetUntracked() == panelNone {
@@ -405,12 +419,15 @@ func (s *state) lock() {
 	v := s.vault
 	s.end()
 	s.vault, s.session, s.end = nil, nil, nil
-	for _, stop := range []func() bool{s.stopSave, s.stopSync, s.stopClean, s.stopBackup} {
+	for _, stop := range []func() bool{s.stopSave, s.stopSync, s.stopClean, s.stopBackup, s.stopLocks} {
 		if stop != nil {
 			stop()
 		}
 	}
-	s.stopSave, s.stopSync, s.stopClean, s.stopBackup = nil, nil, nil, nil
+	s.stopSave, s.stopSync, s.stopClean, s.stopBackup, s.stopLocks = nil, nil, nil, nil, nil
+	s.locks.Set(nil)
+	s.locking = locking{}
+	s.lockUsed = time.Time{}
 	s.hushTitles()
 	s.reminders.due.Set(nil)
 	s.reminders.about = nil
@@ -435,7 +452,7 @@ func (s *state) lock() {
 	s.history.Set(history{})
 	s.report.Set("")
 	s.naming = naming{}
-	s.linking = linking{}
+	s.linking, s.writing, s.carding = linking{}, writing{}, carding{}
 	s.tagging = nil
 	s.renaming = ""
 	s.sharing = vault.Note{}
@@ -476,6 +493,7 @@ func (s *state) refresh() {
 	palette := s.vault.Palette()
 	s.palette.Set(palette)
 	s.usual.Set(s.vault.DefaultNotebook())
+	s.locks.Set(s.vault.Locks())
 	gone := false
 	if tag, ok := strings.CutPrefix(section, tagPrefix); ok {
 		gone = !slices.ContainsFunc(c.tags, func(t tagCount) bool { return t.name == tag })
@@ -647,7 +665,8 @@ func (s *state) openNote(id string, fresh bool) {
 		s.selected.Set(s.draft.note.ID)
 		return
 	}
-	if n, ok := s.vault.Get(id); ok {
+	s.problem.Set("") // a locked note shows it
+	if n, ok := s.read(id); ok {
 		s.edit(n, true, fresh)
 	}
 }
@@ -689,7 +708,7 @@ func (s *state) markAll(ids []string, change func(*vault.Note)) []string {
 			break
 		}
 		if d := s.draft; d != nil && d.note.ID == id {
-			d.note = saved
+			d.note = s.reveal(saved)
 		}
 	}
 	s.marks.Update(func(i int) int { return i + 1 })
@@ -890,11 +909,11 @@ func (s *state) reopen() {
 	if d == nil || d.dirty || !d.kept {
 		return
 	}
-	n, ok := s.vault.Get(d.note.ID)
+	n, ok := s.read(d.note.ID)
 	switch {
 	case !ok:
 		s.dropTab(d.note.ID)
-	case n.Doc != d.note.Doc || n.Title != d.note.Title || locked(n) != locked(d.note) || n.Trashed.IsZero() != d.note.Trashed.IsZero():
+	case n.Doc != d.note.Doc || n.Locked != d.note.Locked || n.Open != d.note.Open || n.Title != d.note.Title || locked(n) != locked(d.note) || n.Trashed.IsZero() != d.note.Trashed.IsZero():
 		s.edit(n, true, false)
 	default:
 		d.note = n
@@ -910,6 +929,20 @@ func explain(err error) string {
 		return say("That password is not right.")
 	case errors.Is(err, vault.ErrWrongRecovery):
 		return say("That is not this vault's recovery key.")
+	case errors.Is(err, vault.ErrLockPassword):
+		return say("That is not the password of your locked notes.")
+	case errors.Is(err, vault.ErrLockRecovery):
+		return say("That is not the recovery key of your locked notes.")
+	case errors.Is(err, vault.ErrSamePassword):
+		return say("Locked notes and the vault cannot have the same password.")
+	case errors.Is(err, vault.ErrLockClosed):
+		return say("This note is locked.")
+	case errors.Is(err, vault.ErrNoLock):
+		return say("What opens this note is not on this device yet. Sync, and try again.")
+	case errors.Is(err, vault.ErrLockNewer):
+		return say("A newer version of Selenote locked this note. Update Selenote to open it.")
+	case errors.Is(err, vault.ErrFileAway):
+		return say("Some of its attachments are not on this device yet. Sync, and try again.")
 	case errors.Is(err, vault.ErrShortPassword):
 		return say("Use at least 10 characters.")
 	case errors.Is(err, vault.ErrTooLarge):

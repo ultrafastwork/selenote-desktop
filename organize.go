@@ -234,6 +234,7 @@ func (s *state) organize(ids func() []string) []core.Node {
 		ui.MenuItem{Text: say("Duplicate"), Icon: lucide.Copy, TestID: "duplicate", OnSelect: func() { s.duplicate(ids()...) }},
 		s.dateItems(ids),
 		s.flagItems(ids),
+		s.lockItem(ids),
 		core.Show{When: func() bool { return len(ids()) == 1 }, Then: func(*core.Scope) core.Node {
 			return core.Group{
 				ui.MenuItem{Text: say("Export…"), Icon: lucide.Upload, TestID: "export-note", OnSelect: func() { s.exportNote(ids()[0]) }},
@@ -250,6 +251,10 @@ func (s *state) openHistory(id string) {
 			return
 		}
 		id = s.draft.note.ID
+	}
+	if n, ok := s.vault.Get(id); ok && underLock(n) && !s.vault.LockOpen(n.Locked) {
+		s.withLock(n, func() { s.openHistory(id) })
+		return
 	}
 	versions, err := s.vault.Versions(id)
 	if err != nil {
@@ -295,6 +300,9 @@ func (s *state) historyPanel(cx *core.Scope) core.Node {
 	}
 	preview := core.Dynamic(func(cx *core.Scope) core.Node {
 		ver := h.versions[chosen.Get()]
+		if ver.Hidden { // under another lock than the note is now
+			return core.Text{Content: say("This version is locked."), Style: ui.TypeBody.Merge(core.Style{Padding: core.All(16), Color: core.ColorTextMuted})}
+		}
 		session, err := richeditor.NewSession(richeditor.SessionConfig{Extensions: notedoc.Extensions(notedoc.Options{OpenLink: func(href string) { s.openLink(cx, href) }}), JSON: ver.Doc, ReadOnly: true})
 		if err != nil {
 			return core.Text{Content: say("This version cannot be shown."), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})}
@@ -326,6 +334,6 @@ func (s *state) historyPanel(cx *core.Scope) core.Node {
 		},
 		Footer: []core.Node{
 			ui.Button{Text: say("Close"), Variant: ui.ButtonSecondary, OnPress: func() { s.openPanel(panelNone) }},
-			ui.Button{Text: say("Restore this version"), TestID: "restore-version", Disabled: func() bool { return now.ReadOnly }, OnPress: func() { s.restoreVersion(h.note, h.versions[chosen.GetUntracked()]) }},
+			ui.Button{Text: say("Restore this version"), TestID: "restore-version", Disabled: func() bool { return now.ReadOnly || h.versions[chosen.Get()].Hidden }, OnPress: func() { s.restoreVersion(h.note, h.versions[chosen.GetUntracked()]) }},
 		}}
 }

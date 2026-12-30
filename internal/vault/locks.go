@@ -324,25 +324,25 @@ func (v *Vault) ReplaceLockRecovery(id, password string) (recovery string, err e
 	return recovery, v.saveLock(id, p)
 }
 
-// opensLock says whether a password is one of a lock here.
-func (v *Vault) opensLock(password string) (bool, error) {
+// LockFor returns the first lock that a password opens, or ErrLockPassword.
+func (v *Vault) LockFor(password string) (id string, err error) {
 	for _, l := range v.Locks() {
 		p, err := v.lockParts(l.ID)
 		if errors.Is(err, ErrLockNewer) {
 			continue
 		}
 		if err != nil {
-			return false, err
+			return "", err
 		}
 		switch key, err := p.open(password, l.ID); {
 		case err == nil:
 			clear(key)
-			return true, nil
+			return l.ID, nil
 		case !errors.Is(err, ErrLockPassword):
-			return false, err
+			return "", err
 		}
 	}
-	return false, nil
+	return "", ErrLockPassword
 }
 
 // CloseLocks forgets the keys of all locks. What the app still shows of their notes is for it to forget.
@@ -357,11 +357,17 @@ func (v *Vault) closeLocks() error {
 		return nil
 	}
 	err := v.sealVersions()
+	var plain []string
 	for _, l := range v.locks {
+		for from, to := range l.copies {
+			if from != to { // what was attached while the lock was open
+				plain = append(plain, from)
+			}
+		}
 		clear(l.key)
 	}
 	clear(v.locks)
-	return err
+	return errors.Join(err, v.dropFiles(plain))
 }
 
 // Reveal returns a locked note as it reads, for as long as its lock is open. Save seals such a note again. One in the clear comes back as it is.

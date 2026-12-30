@@ -30,7 +30,9 @@ func (s *state) root(cx *core.Scope) core.Node {
 		case screenRecover:
 			return s.recoverScreen(cx)
 		case screenRecoveryKey:
-			return s.recoveryKeyScreen(cx)
+			return s.recoveryKeyScreen(cx, say("Write down your recovery key"), say("It is the only way back in if you forget your password. It is shown once, and any earlier key no longer works. Keep it on paper or in a password manager, away from this computer. If you lose it, make a new one in the settings while you still know your password."), nil)
+		case screenLockKey:
+			return s.recoveryKeyScreen(cx, say("Write down the recovery key of your locked notes"), say("It is the only way to open your locked notes if you forget their password: the recovery key of your vault does not. It is shown once, and any earlier one no longer works. Keep it on paper or in a password manager, away from this computer."), s.keyNoted)
 		case screenRestore:
 			return s.restoreScreen(cx)
 		case screenNotes:
@@ -113,10 +115,11 @@ func (s *state) createScreen(cx *core.Scope) core.Node {
 	)
 }
 
-func (s *state) recoveryKeyScreen(cx *core.Scope) core.Node {
+// recoveryKeyScreen shows a new recovery key, and goes on to the notes and then once it is noted.
+func (s *state) recoveryKeyScreen(cx *core.Scope, title, detail string, then func()) core.Node {
 	colors := ui.ColorsOf(cx)
 	noted := core.NewSignal(cx, false)
-	return s.card(cx, say("Write down your recovery key"), say("It is the only way back in if you forget your password. It is shown once, and any earlier key no longer works. Keep it on paper or in a password manager, away from this computer. If you lose it, make a new one in the settings while you still know your password."),
+	return s.card(cx, title, detail,
 		core.View{Style: core.Style{Padding: core.All(14), CornerRadius: ui.RadiusControl}, StyleFunc: func() core.Style {
 			return core.Style{Background: colors.Inset()}
 		}, Children: []core.Node{
@@ -128,7 +131,11 @@ func (s *state) recoveryKeyScreen(cx *core.Scope) core.Node {
 		ui.Checkbox{Text: say("I have saved my recovery key"), TestID: "noted", Checked: noted.Get, OnChange: noted.Set},
 		ui.Button{Text: say("Continue"), TestID: "continue", Disabled: func() bool { return !noted.Get() }, OnPress: func() {
 			s.recovery.Set("")
+			s.keyNoted = nil
 			s.show(screenNotes)
+			if then != nil {
+				then()
+			}
 		}},
 	)
 }
@@ -221,6 +228,16 @@ func (s *state) panels(cx *core.Scope) core.Node {
 			return s.expirePanel(cx)
 		case panelDue:
 			return s.duePanel(cx)
+		case panelLock:
+			return s.lockPanel(cx)
+		case panelOpenLock:
+			return s.openLockPanel(cx)
+		case panelRecoverLock:
+			return s.recoverLockPanel(cx)
+		case panelLockPassword:
+			return s.lockPasswordPanel(cx)
+		case panelLockRecovery:
+			return s.lockRecoveryPanel(cx)
 		case panelTools:
 			return s.toolsPanel(cx)
 		case panelColor:

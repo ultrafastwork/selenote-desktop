@@ -53,7 +53,11 @@ func (s *state) share(p panel, id string) {
 		s.notice.Set(say("There is nothing in this note yet."))
 		return
 	}
-	s.sharing = n
+	if shut(s.reveal(n)) {
+		s.withLock(n, func() { s.share(p, id) })
+		return
+	}
+	s.sharing = s.reveal(n)
 	s.openPanel(p)
 }
 

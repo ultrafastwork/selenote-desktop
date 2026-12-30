@@ -34,6 +34,28 @@ func NewPreview(notes ...Note) (*Vault, error) {
 	return v, nil
 }
 
+// PreviewLock puts notes under a lock with a password, and leaves it open. CreateLock would look for the vault's own password, which a preview has none of.
+func (v *Vault) PreviewLock(password string, notes ...string) error {
+	id, key := NewID(), crypt.NewLockKey()
+	p := lockParts{Version: lockVersion}
+	if err := p.setPassword(password, id, key); err != nil {
+		return err
+	}
+	if _, err := p.setRecovery(id, key); err != nil {
+		return err
+	}
+	if err := v.saveLock(id, p); err != nil {
+		return err
+	}
+	v.locks[id] = newOpenLock(id, key)
+	for _, n := range notes {
+		if err := v.LockNote(n, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // noDB is a database that takes every write and holds only attachments.
 type noDB struct{}
 

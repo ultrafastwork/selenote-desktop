@@ -11,6 +11,7 @@ import (
 type Attachment struct {
 	ID, Name string
 	Picture  bool
+	Locked   bool   // a closed lock keeps its name
 	Size     int    // about how large it is, -1 for one that is not on this device
 	Notes    []Note // those that have it, the last changed first
 }
@@ -47,6 +48,18 @@ func (v *Vault) Attachments() ([]Attachment, error) {
 			if len(a.Notes) == 0 || a.Notes[len(a.Notes)-1].ID != n.ID { // a note can have it twice
 				a.Notes = append(a.Notes, n)
 			}
+		}
+		if n.Locked != "" {
+			v.mu.Lock()
+			open, err := v.reveal(n)
+			v.mu.Unlock()
+			if err != nil {
+				for _, id := range files[n.ID] {
+					found[id].Locked = found[id].Name == ""
+				}
+				continue
+			}
+			n = open
 		}
 		var doc docNode
 		if json.Unmarshal([]byte(n.Doc), &doc) == nil {
