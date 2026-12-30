@@ -72,6 +72,7 @@ const (
 	panelNews
 	panelExportNote
 	panelPrint
+	panelTools
 )
 
 // draft is the note in the editor.
@@ -234,7 +235,7 @@ func start(app *core.Scope, path string) *state {
 		s.screen.Set(screenUnlock)
 	}
 	s.findNews()
-	app.SetTheme(theme())
+	s.followLooks()
 	app.SetAppearance(looks[look(app)].mode)
 	s.showing = core.NewMemo(app, func() bool { s.opened.Get(); return s.draft != nil })
 	app.Effect(func() { desktop.SetApplicationMenu(app, s.menu()) })
@@ -288,6 +289,11 @@ func (s *state) menu() []desktop.MenuItem {
 			{Role: desktop.MenuCut}, {Role: desktop.MenuCopy}, {Role: desktop.MenuPaste}, {Role: desktop.MenuSelectAll}, {Separator: true},
 			{Label: "Find in Note…", Shortcut: keyFind, Disabled: closed, OnSelect: func() { s.openFind(false) }},
 			{Label: "Replace in Note…", Shortcut: keyReplace, Disabled: closed, OnSelect: func() { s.openFind(true) }},
+		}},
+		{Label: "View", Items: []desktop.MenuItem{
+			{Label: "Larger Text", Shortcut: keyLarger, OnSelect: func() { s.zoomBy(1) }},
+			{Label: "Smaller Text", Shortcut: keySmaller, OnSelect: func() { s.zoomBy(-1) }},
+			{Label: "Usual Text Size", Shortcut: keyUsual, OnSelect: s.zoomBack},
 		}},
 		{Label: "Help", Items: []desktop.MenuItem{
 			{Label: "Check for Updates…", Disabled: locked, OnSelect: s.openUpdate},

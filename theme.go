@@ -10,26 +10,32 @@ import (
 	"github.com/ultrafastwork/selenote-desktop/internal/notedoc"
 )
 
-// theme is neutral grays with a green accent.
-func theme() *core.Theme {
+// theme is what the app draws with, in the colors chosen.
+func theme(of colorTheme) *core.Theme {
 	t := core.DefaultTheme()
 	t.Radius = 6
-	t.Light.Background, t.Light.Surface = core.RGB(0xffffff), core.RGB(0xf7f7f7)
-	t.Light.Text, t.Light.TextMuted = core.RGB(0x212121), core.RGB(0x5f5f5f)
-	t.Light.Accent, t.Light.AccentHover, t.Light.AccentPressed = core.RGB(0x008037), core.RGB(0x00702f), core.RGB(0x005f28)
-	t.Light.Selection, t.Light.Focus = core.RGBA(0x008037, 0.2), core.RGBA(0x008037, 0.55)
-	t.Light.SetColor("accentFill", core.RGB(0x008037))
-	t.Light.SetColor("info", core.RGB(0x008037)) // the keyboard's cursor
-	t.Light.SetColor("inset", core.RGB(0xefefef))
-
-	t.Dark.Background, t.Dark.Surface = core.RGB(0x1c1c1c), core.RGB(0x242424)
-	t.Dark.Text, t.Dark.TextMuted = core.RGB(0xe4e4e4), core.RGB(0xa0a0a0)
-	t.Dark.Accent, t.Dark.AccentHover, t.Dark.AccentPressed = core.RGB(0x34b56a), core.RGB(0x46c27a), core.RGB(0x2a9c5a)
-	t.Dark.Selection, t.Dark.Focus = core.RGBA(0x34b56a, 0.25), core.RGBA(0x34b56a, 0.8)
-	t.Dark.AccentText = core.RGB(0x0d1f14) // white is too faint on this green
-	t.Dark.SetColor("accentFill", core.RGB(0x34b56a))
-	t.Dark.SetColor("info", core.RGB(0x34b56a))
-	t.Dark.SetColor("inset", core.RGB(0x2c2c2c))
+	for _, side := range []struct {
+		to            *core.Palette
+		from          shades
+		select_, ring float32
+	}{{&t.Light, of.light, 0.2, 0.55}, {&t.Dark, of.dark, 0.25, 0.8}} {
+		p, c := side.to, side.from
+		p.Background, p.Surface = core.RGB(c.back), core.RGB(c.surface)
+		p.Text, p.TextMuted = core.RGB(c.text), core.RGB(c.muted)
+		p.Accent, p.AccentHover, p.AccentPressed, p.AccentText = core.RGB(c.accent), core.RGB(c.hover), core.RGB(c.pressed), core.RGB(c.onAccent)
+		p.Selection, p.Focus = core.RGBA(c.accent, side.select_), core.RGBA(c.accent, side.ring)
+		p.SetColor("accentFill", core.RGB(c.accent))
+		p.SetColor("info", core.RGB(c.accent)) // the keyboard's cursor
+		p.SetColor("inset", core.RGB(c.inset))
+		if of.name == "" {
+			continue
+		}
+		// The rest of the usual ones are gray, which a page of another color makes look brown or green.
+		p.SetColor("field", core.RGB(c.back))
+		p.SetColor("raised", core.RGB(c.inset))
+		p.SetColor("line", core.RGB(blend(c.back, c.text, 0.12)))
+		p.SetColor("fieldBorder", core.RGB(blend(c.back, c.text, 0.22)))
+	}
 	for name, colors := range pageColors {
 		t.Light.SetColor(name, colors.light)
 		t.Dark.SetColor(name, colors.dark)
@@ -39,6 +45,15 @@ func theme() *core.Theme {
 		t.Dark.SetColor(notedoc.MarkName(notedoc.Ink, name), core.RGB(c.Dark))
 	}
 	return t
+}
+
+// blend is a with some of b in it.
+func blend(a, b uint32, of float64) (out uint32) {
+	for shift := 0; shift < 24; shift += 8 {
+		x, y := float64(a>>shift&0xff), float64(b>>shift&0xff)
+		out |= uint32(math.Round(x+(y-x)*of)) << shift
+	}
+	return out
 }
 
 // pageColors are the colors only a note's text has. Those of code are named after notedoc.CodeColors.

@@ -108,6 +108,10 @@ func (s *state) settings(cx *core.Scope) []ui.SettingsCategory {
 		{ID: pageAppearance, Section: "Customization", Title: "Appearance", Icon: lucide.Palette, Groups: []ui.SettingsGroup{{Title: "Theme", Items: []ui.SettingsItem{
 			{ID: "theme", Title: "Color scheme", Description: "Light, dark, or whichever Windows uses.", Keywords: []string{"dark mode"},
 				Control: pick("Color scheme", "theme", themes, func() int { return look(s.app) }, func(i int) { setLook(s.app, i) })},
+			{ID: "colors", Title: "Theme", Description: "The colors of the app, each with a light and a dark side.", Keywords: []string{"colors", "accent"},
+				Control: pick("Theme", "colors", themeChoices(), func() string { return s.prefs.Get().Theme }, func(v string) { s.prefer(func(p *prefs) { p.Theme = v }) })},
+			{ID: "zoom", Title: "Text size", Description: "Of all text in the app, notes too. Ctrl with +, - or 0 does the same.", Keywords: []string{"zoom", "larger", "smaller"},
+				Control: pick("Text size", "zoom", zooms, func() int { return s.prefs.Get().Zoom }, func(v int) { s.prefer(func(p *prefs) { p.Zoom = v }) })},
 		}}}},
 		{ID: pageBehaviour, Section: "Customization", Title: "Behaviour", Icon: lucide.SlidersHorizontal, Groups: []ui.SettingsGroup{
 			{Title: "General", Items: []ui.SettingsItem{
@@ -139,6 +143,9 @@ func (s *state) settings(cx *core.Scope) []ui.SettingsCategory {
 					Control: pick("Title of a new note", "new-title", newTitles, func() string { return s.prefs.Get().NewTitle }, func(v string) { s.prefer(func(p *prefs) { p.NewTitle = v }) })},
 				{ID: "new-notebook", Title: "Notebook for new notes", Description: "Where a note goes that you do not start in a notebook. All your devices use the same one.", Keywords: []string{"default"},
 					Control: pick("Notebook for new notes", "default-notebook", places, s.usual.Get, s.useNotebook)},
+				{ID: "tools", Title: "Toolbar buttons", Description: "Which formatting has a button over the note.", Keywords: []string{"formatting", "customize"}, Control: button("Choose…", "choose-tools", open(panelTools))},
+				{ID: "small-pictures", Title: "Make pictures smaller", Description: "Fits new pictures into 2000 pixels, which saves space and makes sync faster. The original is not kept. Pictures already in your notes do not change.", Keywords: []string{"image", "compress", "photo"},
+					Control: toggle("Make pictures smaller", "small-pictures", func(p prefs) bool { return p.SmallPictures }, func(p *prefs, on bool) { p.SmallPictures = on })},
 				{ID: "markdown", Title: "Markdown shortcuts", Description: "Turns what you type, such as # or **bold**, into formatting.",
 					Control: toggle("Markdown shortcuts", "markdown", func(p prefs) bool { return !p.NoMarkdown }, func(p *prefs, on bool) { p.NoMarkdown = !on })},
 			}},

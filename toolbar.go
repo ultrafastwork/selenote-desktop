@@ -57,6 +57,8 @@ type tool struct {
 	choices []core.Node
 	// keep says how long the button stays as the window narrows: 0 is the first to go.
 	keep int
+	// button is its ID among toolChoices.
+	button string
 }
 
 const (
@@ -77,11 +79,11 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 		}
 	}
 	mark := func(label, name, command, shortcut string, icon func() *core.SVG, keep int) tool {
-		return tool{label: label, shortcut: shortcut, id: "cmd-" + command, icon: icon, run: named(command, nil), mark: name, keep: keep}
+		return tool{label: label, shortcut: shortcut, id: "cmd-" + command, icon: icon, run: named(command, nil), mark: name, keep: keep, button: name}
 	}
 	history := []tool{
-		{label: "Undo", shortcut: "mod+z", id: "cmd-undo", icon: lucide.Undo2, run: richeditor.Undo},
-		{label: "Redo", shortcut: "mod+y", id: "cmd-redo", icon: lucide.Redo2, run: richeditor.Redo},
+		{label: "Undo", shortcut: "mod+z", id: "cmd-undo", icon: lucide.Undo2, run: richeditor.Undo, button: "undo"},
+		{label: "Redo", shortcut: "mod+y", id: "cmd-redo", icon: lucide.Redo2, run: richeditor.Redo, button: "redo"},
 	}
 	marks := []tool{
 		mark("Bold", "bold", "toggleBold", "mod+b", lucide.Bold, alwaysKept),
@@ -90,7 +92,7 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 		mark("Strikethrough", "strike", "toggleStrike", "mod+shift+s", lucide.Strikethrough, 1),
 		mark("Inline code", "code", "toggleCode", "mod+e", lucide.Code, 4),
 		mark("Highlight", "highlight", "toggleHighlight", "mod+shift+h", lucide.Highlighter, 3),
-		{label: "Link", shortcut: "mod+k", id: "cmd-link", icon: lucide.Link, keep: 5, mark: "link", run: func(st *richeditor.State, dispatch func(*richeditor.Transaction)) bool {
+		{label: "Link", shortcut: "mod+k", id: "cmd-link", icon: lucide.Link, keep: 5, mark: "link", button: "link", run: func(st *richeditor.State, dispatch func(*richeditor.Transaction)) bool {
 			if !notedoc.CanLink(st) {
 				return false
 			}
@@ -105,10 +107,29 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 		session.Run(c)
 		s.app.Post(session.Focus)
 	}
-	color := tool{label: "Text color", id: "text-color", icon: lucide.Baseline, keep: 3, choices: styleItems(session, rev, run, notedoc.Ink)}
+	color := tool{label: "Text color", id: "text-color", icon: lucide.Baseline, keep: 3, button: "color", choices: styleItems(session, rev, run, notedoc.Ink)}
 	inMenu := slices.Clone(marks) // where the color is with the font and the size
 	marks = slices.Insert(marks, len(marks)-1, color)
-	all := append(append([]tool{}, history...), marks...)
+	// extras are in other menus too, so nothing more is needed where they have no room.
+	turns := func(b notedoc.Block) tool {
+		look := blockLooks[b]
+		return tool{label: look.name, shortcut: look.shortcut, id: "tool-" + string(b), icon: look.icon, keep: 6, button: string(b), run: notedoc.Turn(b),
+			active: func(session *richeditor.Session) bool { return notedoc.Current(session.State()) == b }}
+	}
+	extras := []tool{turns(notedoc.BulletList), turns(notedoc.OrderedList), turns(notedoc.TaskList), turns(notedoc.Quote), turns(notedoc.CodeBlock),
+		{label: "Attachment…", id: "tool-attach", icon: lucide.Paperclip, keep: 6, button: "attach", run: func(_ *richeditor.State, dispatch func(*richeditor.Transaction)) bool {
+			if dispatch != nil {
+				s.chooseFiles()
+			}
+			return !s.attaching.Get()
+		}},
+		{label: "Table", id: "tool-table", icon: lucide.Table, keep: 6, button: "table", run: notedoc.InsertTable},
+		{label: "Clear formatting", shortcut: `mod+\`, id: "tool-clear", icon: lucide.RemoveFormatting, keep: 6, button: "clear", run: notedoc.ClearFormatting},
+	}
+	all := append(append(append([]tool{}, history...), marks...), extras...)
+	chosen := core.NewMemo(cx, func() string { return s.prefs.Get().Tools })
+	wanted := func(t tool) bool { return prefs{Tools: chosen.Get()}.hasTool(t.button) }
+	any := func(tools []tool) bool { return slices.ContainsFunc(tools, wanted) }
 	inTable := core.NewMemo(cx, func() bool { rev.Get(); return session.IsActive("table", nil) })
 	// from is the first keep that has a button.
 	from := core.NewMemo(cx, func() int {
@@ -119,12 +140,15 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 		for keep := range alwaysKept {
 			need := core.Points(0)
 			for _, t := range all {
-				if t.keep >= keep {
+				if t.keep >= keep && wanted(t) {
 					need += toolSide + toolGap
 				}
 			}
-			if keep == 0 {
+			if keep == 0 && any(history) {
 				need += 9 + toolGap // the line after undo and redo
+			}
+			if keep <= 6 && any(extras) {
+				need += 9 + toolGap // the line before them
 			}
 			if need <= room {
 				return keep
@@ -132,7 +156,13 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 		}
 		return alwaysKept
 	})
-	shown := func(keep int) func() bool { return func() bool { return keep >= from.Get() } }
+	shown := func(t tool) func() bool { return func() bool { return t.keep >= from.Get() && wanted(t) } }
+	some := func(tools []tool) func() bool {
+		return func() bool { return slices.ContainsFunc(tools, func(t tool) bool { return shown(t)() }) }
+	}
+	hidden := func(tools []tool) func() bool {
+		return func() bool { return slices.ContainsFunc(tools, func(t tool) bool { return !shown(t)() }) }
+	}
 	// closed gives the keyboard back to the note when Escape closes a menu. On Windows it would be nowhere.
 	closed := func(open bool, why base.Reason) {
 		if !open && why == base.ReasonCancel {
@@ -143,11 +173,11 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 		return ui.Menu{TestID: id, OnOpenChange: closed, Trigger: ui.Button{Icon: icon, Label: label, Variant: ui.ButtonGhost, Side: toolSide, IconSize: 16}, Children: items}
 	}
 	button := func(t tool) core.Node {
-		return core.Show{When: shown(t.keep), Then: func(*core.Scope) core.Node {
+		return core.Show{When: shown(t), Then: func(*core.Scope) core.Node {
 			if t.choices != nil {
 				return menu(t.id, t.label, t.icon, t.choices...)
 			}
-			return uirich.ToolbarButton{Run: t.run, Active: t.mark, Icon: t.icon, Label: t.label, Shortcut: t.shortcut, TestID: t.id, Style: core.Style{Width: core.Pt(toolSide), Height: core.Pt(toolSide)}}
+			return uirich.ToolbarButton{Run: t.run, Active: t.mark, ActiveFunc: t.active, Icon: t.icon, Label: t.label, Shortcut: t.shortcut, TestID: t.id, Style: core.Style{Width: core.Pt(toolSide), Height: core.Pt(toolSide)}}
 		}}
 	}
 	buttons := func(tools []tool) (out []core.Node) {
@@ -169,14 +199,12 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 	}
 	collapsed := func(tools []tool) (out []core.Node) {
 		for _, t := range tools {
-			if t.keep < alwaysKept {
-				out = append(out, core.Show{When: func() bool { return !shown(t.keep)() }, Then: func(*core.Scope) core.Node {
-					if t.choices != nil {
-						return ui.Submenu{Text: t.label, Key: t.id, Back: "Back", Icon: t.icon, TestID: t.id, Children: t.choices}
-					}
-					return item(t)
-				}})
-			}
+			out = append(out, core.Show{When: func() bool { return !shown(t)() }, Then: func(*core.Scope) core.Node {
+				if t.choices != nil {
+					return ui.Submenu{Text: t.label, Key: t.id, Back: "Back", Icon: t.icon, TestID: t.id, Children: t.choices}
+				}
+				return item(t)
+			}})
 		}
 		return out
 	}
@@ -214,9 +242,9 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 		}})
 	}
 	more := append(collapsed(history),
-		core.Show{When: func() bool { return from.Get() > 0 }, Then: func(*core.Scope) core.Node { return ui.MenuSeparator{} }})
+		core.Show{When: hidden(history), Then: func(*core.Scope) core.Node { return ui.MenuSeparator{} }})
 	more = append(more, collapsed(inMenu)...)
-	more = append(more, core.Show{When: func() bool { return from.Get() > 1 }, Then: func(*core.Scope) core.Node { return ui.MenuSeparator{} }})
+	more = append(more, core.Show{When: hidden(inMenu), Then: func(*core.Scope) core.Node { return ui.MenuSeparator{} }})
 	more = append(more, collapsed([]tool{color})...)
 	more = append(more,
 		ui.Submenu{Text: "Font", Key: "font", Back: "Back", Icon: lucide.Type, TestID: "text-font", Children: styleItems(session, rev, run, notedoc.Font)},
@@ -258,12 +286,14 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 	}
 
 	tools := []core.Node{
-		core.Show{When: shown(0), Then: func(*core.Scope) core.Node { return ui.ToolbarGroup{Label: "History", Children: buttons(history)} }},
-		core.Show{When: shown(0), Then: func(*core.Scope) core.Node { return ui.ToolbarSeparator{} }},
+		core.Show{When: some(history), Then: func(*core.Scope) core.Node { return ui.ToolbarGroup{Label: "History", Children: buttons(history)} }},
+		core.Show{When: some(history), Then: func(*core.Scope) core.Node { return ui.ToolbarSeparator{} }},
 		s.blockMenu(cx, session, rev, run, closed),
 		ui.ToolbarSeparator{},
-		ui.ToolbarGroup{Label: "Text", Children: buttons(marks)},
-		ui.ToolbarSeparator{},
+		core.Show{When: some(marks), Then: func(*core.Scope) core.Node { return ui.ToolbarGroup{Label: "Text", Children: buttons(marks)} }},
+		core.Show{When: some(marks), Then: func(*core.Scope) core.Node { return ui.ToolbarSeparator{} }},
+		core.Show{When: some(extras), Then: func(*core.Scope) core.Node { return ui.ToolbarGroup{Label: "Blocks", Children: buttons(extras)} }},
+		core.Show{When: some(extras), Then: func(*core.Scope) core.Node { return ui.ToolbarSeparator{} }},
 		ui.ToolbarGroup{Label: "Insert and more", Children: []core.Node{insert, core.Show{When: inTable.Get, Then: table}, menu("more-menu", "More formatting", lucide.ALargeSmall, more...)}},
 	}
 	// The room does not depend on what is in it, so what is shown never changes the room.

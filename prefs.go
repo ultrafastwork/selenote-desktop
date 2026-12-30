@@ -29,6 +29,13 @@ type prefs struct {
 	NoMarkdown bool   `json:"noMarkdown,omitempty"`
 	// Outline shows the table of contents beside a note.
 	Outline bool `json:"outline,omitempty"`
+	// Theme is the name of the colors, and Zoom the size of all text in percent, 0 for the usual.
+	Theme string `json:"theme,omitempty"`
+	Zoom  int    `json:"zoom,omitempty"`
+	// SmallPictures makes pictures smaller as they are attached.
+	SmallPictures bool `json:"smallPictures,omitempty"`
+	// Tools are the IDs of the toolbar's buttons with commas between, "" for the usual ones.
+	Tools string `json:"tools,omitempty"`
 
 	FirstTab string `json:"firstTab,omitempty"`
 	Date     string `json:"date,omitempty"`
@@ -92,6 +99,9 @@ func (p prefs) checked() prefs {
 	p.FirstTab = known(p.FirstTab, "", firstTabs)
 	p.Clock = known(p.Clock, "", clocks)
 	p.TrashDays = known(p.TrashDays, 0, trashTimes)
+	p.Tools = checkedTools(p.Tools)
+	p.Theme = known(p.Theme, "", themeChoices())
+	p.Zoom = known(p.Zoom, 0, zooms)
 	return p
 }
 

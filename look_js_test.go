@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"strings"
 	"testing"
 	"time"
 
@@ -70,6 +71,8 @@ func TestLookDarkMenus(t *testing.T)    { drawLook(t, "dark", core.AppearanceDar
 func TestLookDarkSidebar(t *testing.T)  { drawLook(t, "dark", core.AppearanceDark, 1240, drawSidebar) }
 func TestLookDarkShare(t *testing.T)    { drawLook(t, "dark", core.AppearanceDark, 1240, drawShare) }
 func TestLookLightShare(t *testing.T)   { drawLook(t, "light", core.AppearanceLight, 940, drawShare) }
+func TestLookDarkExtras(t *testing.T)   { drawLook(t, "dark", core.AppearanceDark, 1240, drawExtras) }
+func TestLookLightExtras(t *testing.T)  { drawLook(t, "light", core.AppearanceLight, 940, drawExtras) }
 func TestLookLightSidebar(t *testing.T) { drawLook(t, "light", core.AppearanceLight, 940, drawSidebar) }
 func TestLookLight(t *testing.T)        { drawLook(t, "light", core.AppearanceLight, 940, nil) }
 func TestLookLightNotes(t *testing.T)   { drawLook(t, "light", core.AppearanceLight, 940, drawNotes) }
@@ -580,4 +583,37 @@ func drawShare(app *nsgotest.App, s *state, name string, _ time.Time, plan, _ va
 	app.WaitFor("id:print", patience)
 	app.Advance(2 * time.Second)
 	app.Screenshot(name + "/print")
+}
+
+// drawExtras draws the choice of toolbar buttons, the themes, and larger text.
+func drawExtras(app *nsgotest.App, s *state, name string, _ time.Time, _, _ vault.Note) {
+	app.Post(func() { s.openPanel(panelTools) })
+	app.WaitFor("id:close-tools", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/tools")
+	set := func(change func(*prefs)) {
+		app.Post(func() { s.openPanel(panelNone); s.prefer(change) })
+		app.Advance(2 * time.Second)
+	}
+	var all []string
+	for _, t := range toolChoices {
+		all = append(all, t.id)
+	}
+	set(func(p *prefs) { p.Tools = strings.Join(all, ",") })
+	app.Screenshot(name + "/toolbar-all")
+	set(func(p *prefs) { p.Tools = "" })
+	for _, t := range colorThemes[1:] {
+		set(func(p *prefs) { p.Theme = t.name })
+		app.Screenshot(name + "/theme-" + t.name)
+	}
+	set(func(p *prefs) { p.Theme, p.Zoom = "", 135 })
+	app.Screenshot(name + "/zoom-large")
+	app.Press("id:open-settings")
+	app.WaitFor("id:page-"+pageEditor, patience)
+	app.Press("id:page-" + pageEditor)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/zoom-large-settings")
+	set(func(p *prefs) { p.Zoom = 80 })
+	app.Screenshot(name + "/zoom-80")
+	set(func(p *prefs) { p.Zoom = 0 })
 }

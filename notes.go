@@ -36,7 +36,9 @@ func (s *state) notesScreen(cx *core.Scope) core.Node {
 	}, Children: []core.Node{
 		s.sidebar(cx),
 		column(listWidth, colors.Background, s.list(cx)),
-		core.View{Style: fill, Children: []core.Node{
+		core.View{Style: fill, StyleFunc: func() core.Style {
+			return core.Style{Background: colors.Background(), Color: colors.Text()} // the window's own do not follow another theme
+		}, Children: []core.Node{
 			s.tabBar(cx),
 			core.Dynamic(func(cx *core.Scope) core.Node {
 				s.opened.Get()

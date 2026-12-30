@@ -6,6 +6,7 @@ import (
 	"image"
 	"io"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/ultrafastwork/selenote-desktop/internal/notedoc"
+	"github.com/ultrafastwork/selenote-desktop/internal/shrink"
 	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
@@ -84,16 +86,17 @@ func (s *state) add(files []attachment) {
 	}
 	s.attaching.Set(true)
 	s.notice.Set("")
+	smaller := s.prefs.GetUntracked().SmallPictures
 	go func() {
 		var added []richeditor.Attrs
 		var failed []string
 		for _, f := range files {
-			prefix, id, err := addFile(v, f)
+			prefix, id, name, err := addFile(v, f, smaller)
 			if err != nil {
 				failed = append(failed, f.name+": "+explain(err))
 				continue
 			}
-			added = append(added, richeditor.Attrs{"src": prefix + id, "alt": f.name})
+			added = append(added, richeditor.Attrs{"src": prefix + id, "alt": name})
 		}
 		s.app.Post(func() {
 			s.attaching.Set(false)
@@ -127,17 +130,24 @@ func readFile(f core.File) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(r, vault.MaxFile+1))
 }
 
-func addFile(v *vault.Vault, f attachment) (prefix, id string, err error) {
+// addFile encrypts a file into the vault. A picture may be made smaller first, and then what it was is not kept.
+func addFile(v *vault.Vault, f attachment, smaller bool) (prefix, id, name string, err error) {
 	data, err := f.read()
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
+	}
+	name = f.name
+	if smaller {
+		if small, ending, ok := shrink.Picture(data); ok {
+			data, name = small, strings.TrimSuffix(name, filepath.Ext(name))+ending
+		}
 	}
 	prefix = vault.FilePrefix
 	if slices.Contains([]string{"image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp"}, http.DetectContentType(data)) {
 		prefix = vault.ImagePrefix
 	}
 	id, err = v.AddFile(data)
-	return prefix, id, err
+	return prefix, id, name, err
 }
 
 // saveCopy writes an attachment, no longer encrypted, where the user says.

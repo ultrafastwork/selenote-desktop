@@ -55,7 +55,8 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 		s.app.Post(name.Focus)
 	}
 	// The editor takes every key with Ctrl while it has the focus, so the menu does not hear its own.
-	for key, do := range map[string]func(){keyNew: s.newNote, keyQuick: s.openQuick, keySync: s.sync, keyLock: s.lock, keySettings: s.openSettings, keyFind: func() { s.openFind(false) }, keyReplace: func() { s.openFind(true) }} {
+	for key, do := range map[string]func(){keyNew: s.newNote, keyQuick: s.openQuick, keySync: s.sync, keyLock: s.lock, keySettings: s.openSettings, keyFind: func() { s.openFind(false) }, keyReplace: func() { s.openFind(true) },
+		keyLarger: func() { s.zoomBy(1) }, keySmaller: func() { s.zoomBy(-1) }, keyUsual: s.zoomBack} {
 		cx.OnKeyWith(key, core.KeyOptions{When: core.KeyAlways, FocusWithin: text}, do)
 	}
 	cx.Cleanup(session.Subscribe(func(*richeditor.State, []*richeditor.Transaction) { rev.Update(func(n int) int { return n + 1 }) }))
@@ -90,12 +91,12 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 		core.View{Style: fill.Merge(core.Style{Direction: core.Row}), OnLayout: func(b core.Bounds) { toc.room.Set(b.Size.Width) }, Children: []core.Node{
 			core.View{Style: fill, Children: []core.Node{
 				s.findBar(cx, session, rev, text),
-				page(core.Style{Padding: core.Edges{Top: 26, Left: pageInset, Right: pageInset}, Gap: 6},
+				page(core.Style{Padding: core.Edges{Top: 21, Left: pageInset, Right: pageInset}, Gap: 1},
 					core.Show{When: func() bool { return s.notebooksOf(d) != "" }, Then: func(*core.Scope) core.Node {
 						return core.Text{TestID: "notebooks-of", MaxLines: 1, ContentFunc: func() string { return s.notebooksOf(d) }, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}
 					}},
 					ui.Input{Ref: name, Label: "Title", Placeholder: "Note title", TestID: "title", Value: title.Get, Readonly: locked,
-						Style: plain.Merge(core.Style{Height: core.Pt(42), FontSize: 28, FontWeight: core.FontWeightSemibold}),
+						Style: plain.Merge(core.Style{Height: core.Pt(52), FontSize: 28, FontWeight: core.FontWeightSemibold}),
 						OnChange: func(t string) {
 							title.Set(t)
 							d.note.Title = t
@@ -138,7 +139,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 			s.outlineButton(cx, toc),
 			core.View{Style: core.Style{FlexGrow: 1}},
 			s.linkedFrom(d),
-			core.Text{TestID: "saved", Style: ui.TypeCaption.Merge(core.Style{Padding: core.Symmetric(0, 6), Color: core.ColorTextMuted}), ContentFunc: func() string {
+			core.Text{TestID: "saved", MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Padding: core.Symmetric(0, 6), Color: core.ColorTextMuted}), ContentFunc: func() string {
 				s.marks.Get()
 				switch {
 				case s.attaching.Get():
