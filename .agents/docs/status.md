@@ -22,7 +22,7 @@ Updated 2026-12-30. Covers this repository and `../selenote-server`. Keep it cur
 ## Next
 
 The user's plan has six stages, one at a time; the first, organizing, is built with 0.4.0, the second, sharing without a server, with 0.5.0, the third, the editor and looks, with 0.6.0, and the fourth, reminders, with 0.7.0. Then: 5. A password for chosen notes, two-step login, security keys: only a proposal in `encryption.md` until the user agrees. 6. Publishing as a web page, phone and web apps, a clipper: ask first, and suggest one to start with.
-The user decides the order. **The next step is the fifth stage, in a new session: write the proposal, no code.** Nothing of it is written yet. The first two below wait for the user.
+The user decides the order. **The proposal for the fifth stage is written, at the end of [encryption.md](encryption.md), and waits for the user's answer. No code of it exists: write none before they agree.** The first two below wait for the user too.
 
 Offered to the user and not answered: having Windows show a reminder while Selenote is closed, off at first, as Windows would keep its time unencrypted.
 

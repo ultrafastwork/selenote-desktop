@@ -55,3 +55,136 @@ The backup folder, the schedule and the time of the last backup are sealed under
 - **Metadata.** See "What the server can see" in the server's `protocol.md`.
 - **A stolen vault key.** Neither a new password nor a new recovery key replaces the vault key. An old one still opens a backup, an old copy of `vault.db` or of the server's database.
 - **An export.** The zip is not encrypted.
+- **Traces of what was replaced.** SQLite leaves the old blob of a changed or deleted note in the free space of `vault.db` until something else is written there (tried on 2026-12-30 with the driver in use). It is still encrypted, under the vault key. Old versions of notes are not padded, so the file shows their exact length.
+
+# Proposal: more privacy (NOT BUILT)
+
+**Nothing from here on exists in the code.** Written on 2026-12-30 for the user to decide on. What is said of older versions was read in their code and must be tried with v0.2.0 to the latest before anything is built, as [development.md](development.md) says.
+
+| Feature | Protects against | Size | Suggestion |
+| --- | --- | --- | --- |
+| 1. A password for chosen notes | Someone at the unlocked app, or who knows the vault password | Large, desktop only | Build first |
+| 2. Two-step login for sync | Someone elsewhere who learned the vault password | Medium, server and desktop | Build when the server is deployed |
+| 3. Security key | Depends on how it is used, see there | Medium to large, Windows only | Wait until there are two real keys to test with |
+
+Two small repairs come first, as the features lean on them:
+
+- Set `secure_delete` on `vault.db` and empty the `-wal` file after a note is locked or deleted for good. In the same trial this removed the old blob from the file. It cannot promise the same of the disk itself: an SSD may keep old blocks.
+- Leave the account's session token out of backups. A restore never uses it. Today, whoever has a backup and its password can take the token from it and reach the server without logging in, for as long as that session lives. Two-step login would not stop them.
+
+## 1. A password for chosen notes
+
+One extra password, the **lock password**, opens all locked notes. One password for each note was left out: more to forget, and nothing to gain for most people. The format names the lock, so more than one stays possible.
+
+```
+lock password ──Argon2id, HKDF──> lock wrap key ─────┐
+lock recovery key ──HKDF──> lock recovery wrap key ──┴─> opens the lock key
+
+lock key (256 random bits) ──HKDF──> locked text key, locked files key
+```
+
+- A locked note's text is sealed under the lock key first, and then as part of the note under the notes key, as today. The existing keys and labels do not change; the new ones get labels of their own.
+- The two wrapped copies of the lock key are an item of a new kind, `lock`, beside the notes. It syncs and is in backups. Changing the lock password replaces one copy and touches no note. The item is never deleted while a note needs it.
+- The lock password has the same minimum length as the vault's and must differ from it.
+- An opened lock closes with the vault, on request, and after a few minutes without use. Whatever was typed is saved first.
+
+**Protects:** the text, its attachments and its old versions, from someone who has the vault open or knows its password.
+
+**Does not protect:**
+
+- The title, tags, notebooks, color, dates, reminder, and how many attachments there are. The title stays readable so that lists, links and older versions keep working. The dialog must say so.
+- Anything while the lock is open, or against malware.
+- Copies from before the note was locked: old backups, exports, devices that have not updated, and an old copy of the server's database. Locking cannot reach them.
+- A weak lock password. Whoever has the vault open can guess it offline.
+
+**If the lock password is lost:** the lock recovery key, shown once when the lock is made, sets a new one. The vault's own recovery key does not open locked notes. **With both lost, the locked notes are gone for good, and nobody can bring them back.** The other notes are not affected.
+
+| Where | What happens |
+| --- | --- |
+| Older versions | The locked text is a document type they do not know. They say "This note cannot be shown" and never write it, so nothing is lost. They can still change its title, tags and place, or delete it. They keep the `lock` item as one of an unknown kind. |
+| Sync | Works as today, and the server learns nothing new. An edit on two devices makes a conflict copy that is locked too and opens with the same password. A device that runs an older version keeps the unlocked text among its own old versions as the locked note arrives. An updated one hides those at once and seals them when the lock is next opened there. **So update all devices before locking the first note.** |
+| Backups | New ones hold the note locked, with the `lock` item. They open with the lock password of that time. Backups from before still hold the text under the vault password alone. |
+| Export | Of everything: locked notes stay locked, with the wrapped lock key beside them, unless the user gives the lock password and asks for them in the clear. `data.json` gets version 4, which older versions refuse. An export made by an older version has no lock key in it: imported there, the copy of such a note is empty, while the original stays. One note alone, and printing, need the lock open. |
+| Search | Finds the title only, also while the lock is open. The text of locked notes stays out of the search and of "linked from". |
+| Version history | Locking seals the versions on this device again under the lock key. They show only while the lock is open. |
+| Attachments | A file never changes, so locking writes each again under a new ID, sealed under the lock key and then as today. The old ones go once no other note or version uses them; on the server that takes the usual 7 days. The list shows them without a name while locked. |
+| Reminders | They come as before. The notification never has the title of a locked note, whatever the setting. Expiring puts the note in the trash still locked. |
+
+Four traps found while reading the code, each a way to lose text:
+
+- `Tidy`, and older versions on the server, remove files that no note names. The IDs of a locked note's attachments must therefore stay readable outside the sealed text.
+- Duplicating, conflict copies and importing give a note a new ID, in older versions too. The sealed text must be bound to a random ID of its own, not to the note's, or a copy could never be opened.
+- Importing also gives attachments new IDs, which cannot be written into a sealed text. The text must name them by their place in the readable list.
+- Sealing makes a text longer by a third, and an item may have 4 MiB. A note over about 3 MiB must be refused before anything is changed.
+
+**Size: large.** New keys and tests in `internal/crypt`; changes to saving, versions, files, restoring and importing in `internal/vault` and `internal/archive`; dialogs, the editor's locked page, the list, and settings; trials with every older version. Most of the work is in losing nothing, not in the encryption. The server does not change.
+
+## 2. Two-step login for sync
+
+After the password, the server asks for a six-digit code from an authenticator app (TOTP). It is asked for only where a device signs in: a new device, or one whose session ended.
+
+This is a rule that the server enforces, **not encryption**. The server must know the secret behind the codes. The code keeps the server from handing the encrypted notes and the wrapped vault key to someone who has only the password.
+
+**Protects:** against someone elsewhere who learned the email and the vault password.
+
+**Does not protect:** the notes on a device; anyone who has the server's database or runs the server; a session that is already open; and against whoever has the recovery key.
+
+**If the phone is lost:** devices that are signed in go on syncing, and the notes on every device open as before. Ten codes for one use each, shown when it is turned on, replace the phone. Without those, the recovery key turns it off, and whoever runs the server can do so with a command there. No note can be lost by this.
+
+| Where | What happens |
+| --- | --- |
+| Older versions | Signed-in devices go on. A new sign-in fails with the server's own words, which say to update: the answer must be a 403, as a 401 would show as a wrong password. An older server refuses fields it does not know, so the app sends a code only when asked for one. |
+| Sync | No change after signing in. |
+| Backups | A restored vault is on its own and signs in anew, with a code. See the repair of the token above. |
+| Export, search, version history, attachments, reminders | No change. |
+
+For the server:
+
+- Wrong codes need a limit of their own, counted only after a right password. Today's 10 tries a minute would allow about 14,000 guesses a day at a million codes.
+- A code counts once. Turning the second step on or off asks for the password and a code.
+- It gets a table of its own, as the server cannot yet migrate one that exists.
+- A list of sessions, with a way to end one, belongs with it. Today only a new password ends the others.
+
+**Size: medium.** New requests, a table and limits on the server; three dialogs and a page of settings here. **It is of no use before a server is deployed.**
+
+## 3. Security key
+
+**What Windows has.** `webauthn.dll` talks to keys such as a YubiKey by USB or NFC, shows its own dialogs, and can return a secret that only that key can make (`hmac-secret`, also called PRF). Returning it needs version 4 of that API, by [Microsoft's header](https://github.com/microsoft/webauthn/blob/master/webauthn.h). A current Windows 11 answered version 9.
+
+**What NSGo 0.8.0 has.** Nothing for security keys. It can ask Windows Hello, but gets only a yes or no, from which no key can be made: a changed program could skip the question. What it does have is the window's handle, which `webauthn.dll` needs. So Selenote can call Windows itself, without cgo, as `internal/spell` does.
+
+**What is missing.** No call was tried with a real key. A test without one can only pretend, and an agent cannot touch a key. A key without `hmac-secret` cannot be used, and must be refused when it is added. macOS and Linux would each need work of their own.
+
+There are three ways to use one:
+
+| Way | Gain | Price |
+| --- | --- | --- |
+| A. The key **or** the password opens the vault | Convenience, and so a longer password. It is one more way in, not more protection | Low. The password works as before |
+| B. The key **and** the password | Real protection for a stolen `vault.db` or backup with a weak password | High. Older versions say "wrong password". Signing in to sync and new devices need the key too |
+| C. The key as the second step for sync | Cannot be phished, unlike a code | Needs feature 2 and a server |
+
+A is the one to start with. The vault key is wrapped once more, under a key made from the security key's secret, in a row of its own in `vault.db`. The key's PIN is always asked for.
+
+**A protects** nothing that the password does not. It helps against someone who watches the password being typed, if it is typed less. **It does not protect** against a weak password, malware, or someone who has the key and its PIN.
+
+**If the key is lost:** the password still opens the vault in A. Remove the key in the settings. An old backup still opens with it and its PIN, as neither removing it nor a new password replaces the vault key. In B, the recovery key would be the only way back in, so B should not be offered without a second key.
+
+| Where, for A | What happens |
+| --- | --- |
+| Older versions | They ignore the row and open with the password. |
+| Sync | The key belongs to one device and is added on each. The server learns nothing. |
+| Backups | They hold the row, so the key could open them too. `State` must count it, or adding a key makes no new backup. |
+| Export | Exporting everything goes on asking for the password. |
+| Search, version history, attachments, reminders | No change. |
+
+Windows Hello offers the same kind of secret on recent versions of Windows, which would need no extra key. That was not tried. It is not suggested: a short PIN of Windows would then open the vault.
+
+**Size: medium for A, large for B.** C is small once feature 2 exists.
+
+## Order
+
+1. The two repairs, then locked notes.
+2. Two-step login, together with deploying the server.
+3. A security key by way A, once there are two keys to test with. Then C. B only if it is asked for.
+
+Open questions for the user: whether the title of a locked note may stay readable, whether one lock password for all of them is right, and whether they have a security key.
