@@ -47,29 +47,7 @@ A backup is a copy of `vault.db` made by SQLite, so it is encrypted exactly as t
 
 The backup folder, the schedule and the time of the last backup are sealed under the local key, with `backups` as their name. A backup's file name shows when it was made and six random characters that stand for the device.
 
-## What this does not protect against
-
-- **Malware or someone at the unlocked computer.** They can read what you can. Go also cannot promise that keys and notes are wiped from memory after locking.
-- **A weak password.** Whoever has the vault file or the server's database can guess offline. Argon2id slows this down and cannot prevent it.
-- **A server that withholds changes.** It cannot forge or relabel notes, but it can stop sending new ones, or show a new device an old state.
-- **Metadata.** See "What the server can see" in the server's `protocol.md`.
-- **A stolen vault key.** Neither a new password nor a new recovery key replaces the vault key. An old one still opens a backup, an old copy of `vault.db` or of the server's database.
-- **An export.** The zip is not encrypted.
-- **Traces of what was replaced.** `secure_delete` clears the old blob of a changed or deleted note from `vault.db`, and closing the vault empties the `-wal` file. Versions up to 0.7.0 left such blobs in the file, still encrypted: the first lock after them writes the file anew. The disk itself, above all an SSD, may keep old blocks. Old versions of notes are not padded, so the file shows their exact length.
-
-# Proposal: more privacy (NOT BUILT)
-
-**Nothing from here on exists in the code.** Written on 2026-12-30. The user agreed that day to feature 1, as described here; features 2 and 3 still wait for them. What is said of older versions was read in their code and must be tried with v0.2.0 to the latest before anything is built, as [development.md](development.md) says.
-
-| Feature | Protects against | Size | Suggestion |
-| --- | --- | --- | --- |
-| 1. A password for chosen notes | Someone at the unlocked app, or who knows the vault password | Large, desktop only | Build first |
-| 2. Two-step login for sync | Someone elsewhere who learned the vault password | Medium, server and desktop | Build when the server is deployed |
-| 3. Security key | Depends on how it is used, see there | Medium to large, Windows only | Wait until there are two real keys to test with |
-
-Two small repairs that the features lean on are built: no blob stays behind in `vault.db`, and no session in a backup.
-
-## 1. A password for chosen notes
+## Locked notes
 
 Notes are locked with a **lock**, which has a password of its own. There can be several, and each locked note names its lock:
 
@@ -78,7 +56,7 @@ Notes are locked with a **lock**, which has a password of its own. There can be 
 
 One password for each note was left out: five notes of one kind would need five passwords. Notesnook has one password for all locked notes.
 
-It is built in two steps: first the main lock, in a format made for several, then further locks.
+**Only the main lock is built so far**, in a format made for several. Further locks come later, if the user still wants them. `internal/crypt/lock.go` has the keys, `internal/vault/locks.go` the rest.
 
 ```
 lock password ──Argon2id, HKDF──> lock wrap key ──> opens the lock key
@@ -116,14 +94,34 @@ lock key (256 random bits) ──HKDF──> locked text key, locked files key
 | Attachments | A file never changes, so locking writes each again under a new ID, sealed under the lock key and then as today. The old ones go once no other note or version uses them; on the server that takes the usual 7 days. The list shows them without a name while locked. |
 | Reminders | They come as before. The notification never has the title of a locked note, whatever the setting. Expiring puts the note in the trash still locked. |
 
-Four traps found while reading the code, each a way to lose text:
+Four ways to lose text that the format avoids. Keep it so:
 
-- `Tidy`, and older versions on the server, remove files that no note names. The IDs of a locked note's attachments must therefore stay readable outside the sealed text.
-- Duplicating, conflict copies and importing give a note a new ID, in older versions too. The sealed text must be bound to a random ID of its own, not to the note's, or a copy could never be opened.
-- Importing also gives attachments new IDs, which cannot be written into a sealed text. The text must name them by their place in the readable list.
-- Sealing makes a text longer by a third, and an item may have 4 MiB. A note over about 3 MiB must be refused before anything is changed.
+- `Tidy`, and older versions on the server, remove files that no note names. The IDs of a locked note's attachments therefore stay readable outside the sealed text.
+- Duplicating, conflict copies and importing give a note a new ID, in older versions too. The sealed text is therefore bound to a random ID of its own, not to the note's.
+- Importing also gives attachments new IDs, which cannot be written into a sealed text. The text names them by their place in the readable list.
+- Sealing makes a text longer by a third, and an item may have 4 MiB. A note that would not fit is refused before anything is changed.
 
-**Size: large.** New keys and tests in `internal/crypt`; changes to saving, versions, files, restoring and importing in `internal/vault` and `internal/archive`; dialogs, the editor's locked page, the list, and settings; trials with every older version. Most of the work is in losing nothing, not in the encryption. The server does not change.
+Two limits: links to other notes inside a locked text keep their old IDs when it is imported into another vault, so they lead nowhere there. And when a note is locked on one device while another changes it, the conflict copy with that change has no lock.
+
+What was made by this code was restored, synced, renamed, duplicated and backed up with the code of 0.2.0 to 0.7.0 on 2026-12-30. Afterwards every text, attachment and version opened again with the lock password, and with its recovery key.
+## What this does not protect against
+
+- **Malware or someone at the unlocked computer.** They can read what you can, except locked notes whose lock is closed. Go also cannot promise that keys and notes are wiped from memory after locking.
+- **A weak password.** Whoever has the vault file or the server's database can guess offline. Argon2id slows this down and cannot prevent it.
+- **A server that withholds changes.** It cannot forge or relabel notes, but it can stop sending new ones, or show a new device an old state.
+- **Metadata.** See "What the server can see" in the server's `protocol.md`.
+- **A stolen vault key.** Neither a new password nor a new recovery key replaces the vault key. An old one still opens a backup, an old copy of `vault.db` or of the server's database.
+- **An export.** The zip is not encrypted.
+- **Traces of what was replaced.** `secure_delete` clears the old blob of a changed or deleted note from `vault.db`, and closing the vault empties the `-wal` file. Versions up to 0.7.0 left such blobs in the file, still encrypted: the first lock after them writes the file anew. The disk itself, above all an SSD, may keep old blocks. Old versions of notes are not padded, so the file shows their exact length.
+
+# Proposal: more privacy (NOT BUILT)
+
+**Nothing from here on exists in the code.** Written on 2026-12-30. Feature 1, locked notes, is built and described above; features 2 and 3 still wait for the user. What is said of older versions was read in their code and must be tried with v0.2.0 to the latest before anything is built, as [development.md](development.md) says.
+
+| Feature | Protects against | Size | Suggestion |
+| --- | --- | --- | --- |
+| 2. Two-step login for sync | Someone elsewhere who learned the vault password | Medium, server and desktop | Build when the server is deployed |
+| 3. Security key | Depends on how it is used, see there | Medium to large, Windows only | Wait until there are two real keys to test with |
 
 ## 2. Two-step login for sync
 
@@ -189,8 +187,7 @@ Windows Hello offers the same kind of secret on recent versions of Windows, whic
 
 ## Order
 
-1. Locked notes.
-2. Two-step login, together with deploying the server.
-3. A security key by way A, once there are two keys to test with. Then C. B only if it is asked for.
+1. Two-step login, together with deploying the server.
+2. A security key by way A, once there are two keys to test with. Then C. B only if it is asked for.
 
-The user agreed that the title of a locked note stays readable. Still open: whether they have a security key.
+Still open: whether the user has a security key.

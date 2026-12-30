@@ -26,6 +26,7 @@ NSGo is young and its API changes between releases. Read the version in use rath
 | `editor.go` | The open note |
 | `toolbar.go` | The formatting toolbar |
 | `flags.go` | Archiving notes and making them read-only |
+| `locks.go` | Locked notes: their dialogs and page, and closing them after a while |
 | `links.go` | Links to notes and the web, their dialog, and which notes link to the open one |
 | `find.go` | The bar that finds and replaces in the open note |
 | `codeblock.go` | How a code block looks |
@@ -49,7 +50,7 @@ NSGo is young and its API changes between releases. Read the version in use rath
 | `spelling.go` | Spell check in the editor, its menu, and the user's own words |
 | `internal/crypt/` | All cryptography |
 | `internal/notedoc/` | What a note can hold: document types, editor commands, Markdown while typing, code colors |
-| `internal/vault/` | Local storage (`vault.go`), sync and account (`sync.go`), the recovery key's replacement (`recovery.go`), backups and restoring (`backup.go`), links between notes (`links.go`), the archive and read-only notes (`flags.go`), reminders and expiring (`dates.go`), notebooks, versions and attachments |
+| `internal/vault/` | Local storage (`vault.go`), sync and account (`sync.go`), the recovery key's replacement (`recovery.go`), backups and restoring (`backup.go`), links between notes (`links.go`), the archive and read-only notes (`flags.go`), locked notes (`locks.go`), reminders and expiring (`dates.go`), notebooks, versions and attachments |
 | `internal/archive/` | Writes an export and reads one back; `single.go` writes one note |
 | `internal/notesnook/` | Reads a Notesnook export into a vault |
 | `internal/spell/` | The spell checker of Windows |
@@ -85,6 +86,7 @@ nsgo build -target windows_x64
 - Never write a title, note text, password or key to a log, an error, NSGo's storage or a plain file.
 - Signals and everything in `state` belong to the engine's goroutine. Slow work (Argon2, network, closing a vault) runs on a goroutine and comes back through `Post`: use `state.work`.
 - The editor, the version history, the import and the export use the document types of `internal/notedoc`. Never remove or rename a type or attribute: notes that use it would no longer open.
+- `Vault.Get` and `Notes` return locked notes sealed; only `Reveal` reads one. What shows such a text must be forgotten in `state.closeLocks`. Their titles never go into a notification.
 - Nothing may lose an edit. When two versions meet, both are kept.
 - Write an attachment or an export to a plain file only where the user says, through a system dialog. An export of everything asks for the password. Every export says that it is not encrypted, and leaves no copy elsewhere.
 - The web view that prints keeps nothing on the disk, may load nothing and has no way to the network. Keep it so, and use no other.

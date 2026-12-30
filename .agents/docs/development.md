@@ -276,3 +276,14 @@ $env:SELENOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 - `news/<version>.md` is built into the app. `news-seen` in NSGo's storage, which is not encrypted, holds only the last version whose news were shown. A new copy shows none.
 - The sidebar has a button for new versions at its foot, which turns green with a notice above it when there is one. What's new opens from its dialog.
 - **The app's menus do not show on Windows**, where no menu bar is seen in the window. What is only in `menu()` cannot be found there: give it a button too.
+
+## Locked notes
+
+The design is in [encryption.md](encryption.md).
+
+- The editor and `internal/notedoc` do not know the document type of a sealed text. Only the vault opens one, so a sealed note never reaches an editor: `lockedPage` stands in its place.
+- Locking and unlocking count as a change of the note, so an editor that still has it the other way makes a conflict copy and cannot take the lock away. The dialogs are modal and save first, so nothing is typed meanwhile.
+- `closeLocks` in the app waits while something is at work, files are being attached, or saving fails, and tries again at the next look, every 10 seconds.
+- "Use" is the last key press or pointer move anywhere while Selenote's window has the keyboard. After a longer gap, as when the computer slept, the first touch does not count: the locks close.
+- The export has version 4 only when a locked note is in it, so other exports still open in older versions.
+- A preview vault has no password, so the pictures use `PreviewLock`.

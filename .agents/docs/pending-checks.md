@@ -24,6 +24,8 @@ What was new in 0.6.0 was not tried in a real window at all: the right-click men
 
 What is new in 0.7.0 was not tried in a real window either: a real notification of Windows, open and locked, a press on it with the window hidden in the tray, one with a title that goes away with the lock, notifications turned off in Windows, a reminder that comes while the computer sleeps, and choosing a day and a time in the calendar.
 
+What is new in 0.8.0 was not tried in a real window: locking a note, opening it, its closing after five minutes and after the computer slept, and Ctrl+Shift+L.
+
 A screenshot by an agent's desktop tools leaves out the web view until `msedgewebview2.exe` is allowed too: the page to print then looks empty.
 
 These need the user:
