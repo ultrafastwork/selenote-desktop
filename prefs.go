@@ -27,6 +27,9 @@ type prefs struct {
 	LineHeight string `json:"lineHeight,omitempty"`
 	NewTitle   string `json:"newTitle,omitempty"`
 	NoMarkdown bool   `json:"noMarkdown,omitempty"`
+	// Languages are the tags of those that words are checked in, with commas between, "" for the user's in Windows.
+	NoSpelling bool   `json:"noSpelling,omitempty"`
+	Languages  string `json:"languages,omitempty"`
 	// Outline shows the table of contents beside a note.
 	Outline bool `json:"outline,omitempty"`
 	// Theme is the name of the colors, and Zoom the size of all text in percent, 0 for the usual.
@@ -100,6 +103,9 @@ func (p prefs) checked() prefs {
 	p.Clock = known(p.Clock, "", clocks)
 	p.TrashDays = known(p.TrashDays, 0, trashTimes)
 	p.Tools = checkedTools(p.Tools)
+	if !languageTags.MatchString(p.Languages) {
+		p.Languages = ""
+	}
 	p.Theme = known(p.Theme, "", themeChoices())
 	p.Zoom = known(p.Zoom, 0, zooms)
 	return p

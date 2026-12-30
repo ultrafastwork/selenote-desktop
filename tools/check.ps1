@@ -24,7 +24,12 @@ $jobs = foreach ($name in $parts.Keys) {
   $script = "Set-Location '$root'; & { $($parts[$name]) } 2>&1 | Out-String; `"exit `$LASTEXITCODE`""
   Start-ThreadJob -Name $name -ThrottleLimit 12 -ScriptBlock ([scriptblock]::Create($script))
 }
+$bad = @()
 foreach ($job in $jobs) {
   "== $($job.Name)"
-  (Receive-Job $job -Wait) -join "`n" -split "`n" | Select-Object -Last 60
+  $said = (Receive-Job $job -Wait) -join "`n" -split "`n"
+  $said | Select-Object -Last 60
+  if ($said[-1] -ne "exit 0" -or $said -match '^\S+\.go$') { $bad += $job.Name } # gofmt only names files
 }
+if ($bad) { "FAILED: $($bad -join ', ')"; exit 1 }
+"ALL $(@($jobs).Count) PASSED"

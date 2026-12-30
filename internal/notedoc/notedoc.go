@@ -23,6 +23,8 @@ type Options struct {
 	EditCard func(c Card)
 	// NoMarkdown leaves typed Markdown as it is.
 	NoMarkdown bool
+	// Misspelled says which words to underline. Without it none are.
+	Misspelled func(word string) bool
 }
 
 // noteScheme starts the address of a link to a note.
@@ -46,6 +48,9 @@ func Extensions(o Options) []richeditor.Extension {
 		embeds(),
 	)
 	kit = append(kit, looks()...)
+	if o.Misspelled != nil {
+		kit = append(kit, spelling(o.Misspelled))
+	}
 	if !o.NoMarkdown {
 		kit = append(kit, markdown(o))
 	}

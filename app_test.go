@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,10 +18,37 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/ultrafastwork/selenote-desktop/internal/servertest"
+	"github.com/ultrafastwork/selenote-desktop/internal/spell"
 	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
-func TestMain(m *testing.M) { nsgotest.Main(m) }
+func TestMain(m *testing.M) {
+	newSpeller = func() spell.Checker { return speller{} }
+	nsgotest.Main(m)
+}
+
+// speller is a spell checker that knows a few mistakes, by language.
+type speller struct{}
+
+var mistakes = map[string]struct {
+	fine string // the language that knows it
+	to   []string
+}{"recieve": {"", []string{"receive", "relieve"}}, "sistim": {"", nil}, "wekk": {"", []string{"week", "weak"}}, "catatan": {"id-ID", []string{"catalan"}}}
+
+func (speller) Languages() ([]spell.Language, error) {
+	return []spell.Language{{Tag: "de-DE", Name: "Deutsch (Deutschland)"}, {Tag: "en-GB", Name: "English (United Kingdom)"}, {Tag: "en-US", Name: "English (United States)", Usual: true}, {Tag: "id-ID", Name: "Indonesia (Indonesia)"}}, nil
+}
+
+func (speller) Wrong(languages, words []string) (out []string, err error) {
+	for _, w := range words {
+		if m, bad := mistakes[w]; bad && len(languages) > 0 && !slices.Contains(languages, m.fine) {
+			out = append(out, w)
+		}
+	}
+	return out, nil
+}
+
+func (speller) Suggest(_ []string, word string) ([]string, error) { return mistakes[word].to, nil }
 
 const (
 	testPassword = "correct horse"

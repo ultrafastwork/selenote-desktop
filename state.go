@@ -73,6 +73,7 @@ const (
 	panelExportNote
 	panelPrint
 	panelTools
+	panelSpelling
 )
 
 // draft is the note in the editor.
@@ -151,6 +152,7 @@ type state struct {
 	shorten   *core.Signal[shorten]
 	tray      *desktop.Tray // nil unless the user wants one
 	stopClean func() bool
+	spelling  spelling
 
 	backups     *core.Signal[vault.Backups]
 	backingUp   *core.Signal[bool]
@@ -230,6 +232,7 @@ func start(app *core.Scope, path string) *state {
 		backingUp:      core.NewSignal(app, false),
 		backupIssue:    core.NewSignal(app, ""),
 		update:         core.NewSignalFunc(app, update{}, nil),
+		spelling:       newSpelling(app),
 	}
 	if vault.Exists(path) {
 		s.screen.Set(screenUnlock)
@@ -240,6 +243,7 @@ func start(app *core.Scope, path string) *state {
 	s.showing = core.NewMemo(app, func() bool { s.opened.Get(); return s.draft != nil })
 	app.Effect(func() { desktop.SetApplicationMenu(app, s.menu()) })
 	s.follow()
+	s.followSpelling()
 	app.OnQuit(func(context.Context) {
 		if s.cutBackup != nil {
 			s.cutBackup()
@@ -392,6 +396,9 @@ func (s *state) lock() {
 		}
 	}
 	s.stopSave, s.stopSync, s.stopClean, s.stopBackup = nil, nil, nil, nil
+	s.forgetSpelling()
+	s.spelling.words.Set(nil)
+	s.spelling.own = map[string]bool{}
 	s.backups.Set(checkedBackups(vault.Backups{}))
 	s.backupIssue.Set("")
 	s.clearEditor()
@@ -446,6 +453,7 @@ func (s *state) refresh() {
 	notebooks := s.vault.Notebooks()
 	s.notebooks.Set(notebooks)
 	s.pinnedTags.Set(s.vault.PinnedTags())
+	s.ownWords(s.vault.Words())
 	palette := s.vault.Palette()
 	s.palette.Set(palette)
 	s.usual.Set(s.vault.DefaultNotebook())

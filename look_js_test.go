@@ -591,6 +591,22 @@ func drawExtras(app *nsgotest.App, s *state, name string, _ time.Time, _, _ vaul
 	app.WaitFor("id:close-tools", patience)
 	app.Advance(time.Second)
 	app.Screenshot(name + "/tools")
+	app.Post(func() {
+		s.openPanel(panelNone)
+		v := s.draft.session
+		v.Dispatch(v.State().Tr().InsertText("Please recieve the notes about the sistim this wekk. ", 1, 1))
+		s.keepWord("Selenote")
+		s.keepWord("ngoding")
+	})
+	app.WaitUntil(patience, func() bool { app.Advance(200 * time.Millisecond); return s.misspelled("wekk") })
+	app.Advance(time.Second)
+	app.Screenshot(name + "/spelling")
+	app.Post(s.openSpelling)
+	app.WaitFor("id:close-spelling", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/spelling-choices")
+	app.Post(func() { s.draft.session.HandleKey("Mod-z") })
+	app.Advance(time.Second)
 	set := func(change func(*prefs)) {
 		app.Post(func() { s.openPanel(panelNone); s.prefer(change) })
 		app.Advance(2 * time.Second)

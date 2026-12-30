@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -278,8 +279,11 @@ func (v *Vault) RestoreFrom(ctx context.Context, path, backup string, sec Secret
 
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	tags := map[string]bool{}
+	tags, words := map[string]bool{}, map[string]bool{}
 	for _, e := range v.notes {
+		if e.note.Kind == kindWord && !e.note.Deleted {
+			words[strings.ToLower(e.note.Title)] = true
+		}
 		if e.note.Kind == kindTag {
 			tags[e.note.Title] = tags[e.note.Title] || !e.note.Deleted
 		}
@@ -293,7 +297,7 @@ func (v *Vault) RestoreFrom(ctx context.Context, path, backup string, sec Secret
 				return err
 			}
 			note, cur := e.note, v.notes[id]
-			if note.Deleted || note.Kind == kindRecovery || note.Kind == kindTag && tags[note.Title] || note.Kind == kindDefault && chosen {
+			if note.Deleted || note.Kind == kindRecovery || note.Kind == kindTag && tags[note.Title] || note.Kind == kindDefault && chosen || note.Kind == kindWord && words[strings.ToLower(note.Title)] {
 				continue
 			}
 			if about := v.notes[note.Parent]; isFlag(note) && about != nil && !about.note.Deleted {

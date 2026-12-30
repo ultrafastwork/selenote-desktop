@@ -35,13 +35,14 @@ func remoteImage(cx *core.Scope, p richeditor.NodeProps) core.Node {
 func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 	colors := ui.ColorsOf(cx)
 	trashed, locked := !d.note.Trashed.IsZero(), locked(d.note)
-	session, err := richeditor.NewSession(richeditor.SessionConfig{Extensions: notedoc.Extensions(notedoc.Options{OpenLink: func(href string) { s.openLink(cx, href) }, EditLink: func() { s.editLink(d.session) }, LinkNote: func(l notedoc.Linked) { s.linkTyped(d.session, l) }, EditFormula: func(p notedoc.Placed) { s.editFormula(d.session, p) }, EditCard: func(c notedoc.Card) { s.editCard(d.session, c) }, NoMarkdown: d.as.NoMarkdown}), JSON: d.note.Doc, ReadOnly: locked})
+	session, err := richeditor.NewSession(richeditor.SessionConfig{Extensions: notedoc.Extensions(notedoc.Options{OpenLink: func(href string) { s.openLink(cx, href) }, EditLink: func() { s.editLink(d.session) }, LinkNote: func(l notedoc.Linked) { s.linkTyped(d.session, l) }, EditFormula: func(p notedoc.Placed) { s.editFormula(d.session, p) }, EditCard: func(c notedoc.Card) { s.editCard(d.session, c) }, NoMarkdown: d.as.NoMarkdown, Misspelled: s.misspelled}), JSON: d.note.Doc, ReadOnly: locked})
 	if err != nil {
 		// Showing an empty editor would invite writing over the note.
 		return core.View{Style: core.Style{Padding: core.All(24)}, Children: []core.Node{
 			core.Text{Content: "This note cannot be shown. A newer version of Selenote may have written it.", Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})}}}
 	}
 	d.session = session
+	s.app.Post(s.spellSoon)
 	if f := s.find.GetUntracked(); f.open {
 		notedoc.Mark(session, f.query)
 	}
@@ -111,13 +112,13 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 							Style:       plain}
 					}},
 				),
-				core.View{Ref: text, Style: fill, OnLayout: func(b core.Bounds) { toc.height = b.Size.Height; toc.follow() }, OnFileDrop: s.dropFiles, Children: []core.Node{uirich.View{Editor: session, Ref: toc.view,
+				core.View{Ref: text, Style: fill, OnLayout: func(b core.Bounds) { toc.height = b.Size.Height; toc.follow() }, OnFileDrop: s.dropFiles, Children: []core.Node{s.withTextMenu(d, uirich.View{Editor: session, Ref: toc.view,
 					OnScroll: func(core.ScrollEvent) { toc.follow() }, OnContentSizeChange: func(core.Size) { toc.follow() },
 					TestID: "editor", Label: "Note", Placeholder: "Start writing…",
 					NodeViews: s.nodeViews(), LinkHint: s.linkHint(!locked),
-					OnChange: func(int) { s.changed() }, OnPasteFiles: s.pasteFiles,
+					OnChange: func(int) { s.changed(); s.spellSoon() }, OnPasteFiles: s.pasteFiles,
 					Styles: richeditor.Styles{Marks: noteMarks(d.as.text()), Nodes: noteNodes, Content: d.as.text().Merge(core.Style{Gap: 10, Width: core.Pct(100), MaxWidth: core.Pt(pageWidth), AlignSelf: core.AlignCenter, Padding: core.Edges{Top: 10, Bottom: 48, Left: pageInset, Right: pageInset}})},
-					Style:  fill}}},
+					Style:  fill})}},
 			}},
 			s.outlinePanel(cx, toc),
 		}},
