@@ -18,7 +18,7 @@ What was new in 0.3.0 passed by hand that day too, in dark and light, at 100% di
 
 What was new in 0.4.0 and 0.5.0 passed by hand on 2026-12-30, in dark, in a trial copy: what's new after an update, and only once; printing, with a PDF saved by the system's dialog; locking while the print window is open; exporting a note as a web page, and "Show in folder"; combining two tags; making a color with the picker; the list of attachments. The web view's folder (`%TEMP%\nsgo\WebView2`) held no word of the printed note, neither while it showed nor afterwards.
 
-Not tried there: a press on the arrow button at the foot of the sidebar, a sheet from a real printer, and deleting a color to the end. All but the printer pass without windows.
+Not tried there: a press on the arrow button at the foot of the sidebar, a sheet from a real printer, exporting a note as Markdown or a Selenote file, renaming a tag to a new name, deleting a tag or a color to the end, and saving a copy from the list of attachments. After that try the print dialog was changed to open the print window by itself: that was seen to work, but nothing was printed from it again. All but the printer pass without windows.
 
 A screenshot by an agent's desktop tools leaves out the web view until `msedgewebview2.exe` is allowed too: the page to print then looks empty.
 
