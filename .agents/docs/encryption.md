@@ -56,7 +56,7 @@ Notes are locked with a **lock**, which has a password of its own. There can be 
 
 One password for each note was left out: five notes of one kind would need five passwords. Notesnook has one password for all locked notes.
 
-**Only the main lock is built so far**, in a format made for several. Further locks come later, if the user still wants them. `internal/crypt/lock.go` has the keys, `internal/vault/locks.go` the rest.
+**Only the main lock is built so far**, in a format made for several. On 2026-12-30 the user chose further locks as the next work: see [Further locks](#further-locks-not-built). `internal/crypt/lock.go` has the keys, `internal/vault/locks.go` the rest.
 
 ```
 lock password ──Argon2id, HKDF──> lock wrap key ──> opens the lock key
@@ -104,6 +104,26 @@ Four ways to lose text that the format avoids. Keep it so:
 Two limits: links to other notes inside a locked text keep their old IDs when it is imported into another vault, so they lead nowhere there. And when a note is locked on one device while another changes it, the conflict copy with that change has no lock.
 
 What was made by this code was restored, synced, renamed, duplicated and backed up with the code of 0.2.0 to 0.7.0 on 2026-12-30. Afterwards every text, attachment and version opened again with the lock password, and with its recovery key.
+
+## Further locks (NOT BUILT)
+
+What was agreed: locks with names, such as "Finance", for one note or many; the user chooses the lock when locking a note, and gets the main one unless they do; opening one opens no other; one recovery key for all of them; making a further lock needs an open one.
+
+What the code of 0.8.0 does today, read on 2026-12-30, and what follows from it:
+
+- `CreateLock` always makes a new recovery key. A further lock must instead take the public half from an open lock (`OpenPublic`) and be sealed to it (`SealLockKey`).
+- `saveLock` in 0.8.0 keeps the item's `Title`, but writes `Doc` anew from the fields it knows: a new field in `lockParts` would be lost when 0.8.0 changes a password. So the name fits in `Title`. It is then readable while the vault is open, as titles are, and the dialog must say so. A higher `lockVersion` would shut 0.8.0 out of the lock.
+- `ReplaceLockRecovery` changes one lock only. With several, all must get the new key, or none; that needs every lock open. 0.8.0 on another device still changes only one, and two devices that each made a first lock before syncing have two recovery keys already. So never assume that one key opens all: say which locks it does not open.
+- `LockFor` returns the first lock a password opens. Two locks with one password would be mixed up, so a new password must be refused if it opens another lock. Each try costs one Argon2id run.
+- The app takes `Locks()[0]`, the oldest, for newly locked notes, in `closedFor` and `locking.change` of `locks.go`. 0.8.0 goes on doing so. The texts speak of one password for all locked notes: the dialogs, the locked page, the settings, the export and `lang/id.json`.
+- The export dialog has one password field, which opens one lock. `archive.Export` writes in the clear every note whose lock is open, whichever password was typed. `LockItem` and `ImportLock` carry no name yet.
+- Moving a note to another lock is new: it needs both open, and must seal its versions and attachments again in one step, as `recast` does.
+- A lock may be deleted only when no note, version, or note in the trash uses it, on any device. Not offering it is the safe start.
+
+Not decided yet, with what is suggested: closing closes all locks at once, as now; the row in the list does not name the lock, but the locked page does; renaming a lock needs no password.
+
+Try it with the code of 0.8.0 too, which knows one lock only.
+
 ## What this does not protect against
 
 - **Malware or someone at the unlocked computer.** They can read what you can, except locked notes whose lock is closed. Go also cannot promise that keys and notes are wiped from memory after locking.
