@@ -15,7 +15,7 @@ An installed copy asks `https://github.com/ultrafastwork/selenote-desktop/releas
 
 1. Raise `version` in `nsgo.yaml`, write what is new for the user in `news/<version>.md`, run `.\tools\check.ps1`, commit and push.
 2. Try it: `.\tools\release.ps1 -NoPublish` builds, signs and checks into `dist\<version>`.
-3. Ask the user, then `.\tools\release.ps1`. It takes the notes from `news/<version>.md`. The app shows them before the update, from the release, and after it, from the copy built in.
+3. Ask the user, then `.\tools\release.ps1`. If the network fails during the upload, a draft stays on GitHub: upload the missing file from the same build, compare all digests, then `gh release edit <tag> --draft=false --latest`. It takes the notes from `news/<version>.md`. The app shows them before the update, from the release, and after it, from the copy built in.
 
 The user's own installed copy gets new versions from the updater, never from a setup run by hand.
 
