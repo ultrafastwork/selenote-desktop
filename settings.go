@@ -44,11 +44,15 @@ func (s *state) fromSettings(open func()) {
 
 // pick is a control that chooses from a list.
 func pick[T comparable](label, id string, of []choice[T], value func() T, set func(T)) core.Node {
+	return ui.Select[T]{Label: label, TestID: id, Options: optionsOf(id, of), Value: value, OnChange: set, Style: core.Style{Width: core.Pt(controlWidth), CornerRadius: 8}}
+}
+
+func optionsOf[T comparable](id string, of []choice[T]) []ui.Option[T] {
 	options := make([]ui.Option[T], len(of))
 	for i, c := range of {
 		options[i] = ui.Option[T]{Value: c.value, Label: c.label, TestID: fmt.Sprintf("%s-%d", id, i)}
 	}
-	return ui.Select[T]{Label: label, TestID: id, Options: options, Value: value, OnChange: set, Style: core.Style{Width: core.Pt(controlWidth), CornerRadius: 8}}
+	return options
 }
 
 // settings are the pages and all that is on them.
@@ -173,7 +177,10 @@ func (s *state) settings(cx *core.Scope) []ui.SettingsCategory {
 				{ID: "lock", Title: say("Lock when you are away"), Description: say("How long the computer may go unused before Selenote asks for your password."), Keywords: []string{"timeout", "idle"},
 					Control: pick(say("Lock when you are away"), "lock-after", translated(lockTimes), func() int { return s.prefs.Get().LockAfter }, func(v int) { s.prefer(func(p *prefs) { p.LockAfter = v }) })},
 			}},
-			{Title: say("Privacy"), Items: []ui.SettingsItem{hide}},
+			{Title: say("Privacy"), Items: []ui.SettingsItem{hide,
+				{ID: "reminder-titles", Title: say("Titles in reminders"), Description: say("Shows the note's title in the notification. Others may see it on your screen, and Windows keeps it in its list of notifications. While Selenote is locked, a notification never has a title."), Keywords: []string{"notification", "reminder"},
+					Control: toggle(say("Titles in reminders"), "reminder-titles", func(p prefs) bool { return p.ReminderTitles }, func(p *prefs, on bool) { p.ReminderTitles = on })},
+			}},
 		}},
 
 		{ID: pageBackup, Section: say("Your notes"), Title: say("Backup"), Icon: lucide.DatabaseBackup, Groups: []ui.SettingsGroup{{Title: say("Backup"), Items: s.backupItems(button)}}},

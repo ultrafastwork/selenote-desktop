@@ -74,6 +74,11 @@ func TestLookLightShare(t *testing.T)   { drawLook(t, "light", core.AppearanceLi
 func TestLookDarkExtras(t *testing.T)   { drawLook(t, "dark", core.AppearanceDark, 1240, drawExtras) }
 func TestLookLightExtras(t *testing.T)  { drawLook(t, "light", core.AppearanceLight, 940, drawExtras) }
 func TestLookLightSidebar(t *testing.T) { drawLook(t, "light", core.AppearanceLight, 940, drawSidebar) }
+func TestLookDarkDates(t *testing.T)    { drawLook(t, "dark", core.AppearanceDark, 1240, drawDates) }
+func TestLookLightDates(t *testing.T)   { drawLook(t, "light", core.AppearanceLight, 940, drawDates) }
+func TestLookIndonesianDates(t *testing.T) {
+	drawLook(t, "dark-id", core.AppearanceDark, 1240, drawDates)
+}
 func TestLookDarkIndonesian(t *testing.T) {
 	drawLook(t, "dark-id", core.AppearanceDark, 1240, drawMenus)
 }
@@ -144,6 +149,7 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 	books.Doc = stylesDoc
 	recipe.Doc = mathDoc
 	router.Doc = `{"type":"doc","content":[` + cards + `{"type":"paragraph"}]}`
+	plan.Reminder, recipe.Expires = vault.Reminder{At: time.Date(now.Year()+1, 3, 5, 9, 0, 0, 0, time.Local), Every: "weekly"}, time.Date(now.Year()+1, 4, 1, 0, 0, 0, 0, time.Local)
 	router.ReadOnly, budget.Archived, budget.ReadOnly = true, true, true
 	notes := []vault.Note{plan, recipe, old, meeting, router, budget,
 		books,
@@ -158,10 +164,15 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 			s.prefer(func(p *prefs) { p.Language = "id" })
 		}
 	}, nsgotest.Size(width, 780))
-	app.Screenshot(name + "/welcome")
+	opening := func(picture string) {
+		if part == nil { // the other parts start the same way
+			app.Screenshot(name + "/" + picture)
+		}
+	}
+	opening("welcome")
 	app.Press("id:go-restore")
 	app.WaitFor("id:choose-backup", patience)
-	app.Screenshot(name + "/restore")
+	opening("restore")
 	app.Press("id:back")
 	app.Post(func() {
 		v, err := vault.NewPreview(notes...)
@@ -191,12 +202,12 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 		s.enter(v, screenNotes)
 	})
 	app.WaitFor("id:new", patience)
-	app.Screenshot(name + "/empty")
+	opening("empty")
 	app.Press("text:Meeting notes")
 	app.Press("id:new")
 	app.Press("text:Release plan")
 	app.WaitFor("id:editor", patience)
-	app.Screenshot(name + "/note")
+	opening("note")
 	if part != nil {
 		part(app, s, name, now, plan, recipe)
 		return
@@ -398,6 +409,42 @@ func drawNotes(app *nsgotest.App, s *state, name string, _ time.Time, _, _ vault
 	app.Key("escape")
 	app.Press("id:go-notes")
 	app.Advance(time.Second)
+}
+
+// drawDates draws what is about reminders and expiring.
+func drawDates(app *nsgotest.App, s *state, name string, _ time.Time, plan, recipe vault.Note) {
+	dialog := func(p panel, note, wait, picture string) {
+		app.Post(func() { s.planFor(p, note) })
+		app.WaitFor("id:"+wait, patience)
+		app.Advance(time.Second)
+		app.Screenshot(name + "/" + picture)
+	}
+	dialog(panelRemind, plan.ID, "save-reminder", "reminder")
+	app.Press("id:remind-at")
+	app.Advance(time.Second)
+	app.Screenshot(name + "/reminder-day")
+	app.Key("escape")
+	app.Advance(time.Second)
+	app.Post(func() { s.openPanel(panelNone) })
+	app.WaitForGone("id:save-reminder", patience)
+	expires := s.vault.Notes("galangal")[0].ID
+	dialog(panelExpire, expires, "save-expiry", "expires")
+	app.Post(func() { s.openPanel(panelNone) })
+	app.WaitForGone("id:save-expiry", patience)
+	app.Post(func() {
+		s.remind(vault.Reminder{At: s.clock().Add(-20 * time.Minute)}, expires)
+		s.remind(vault.Reminder{At: s.clock().Add(-26 * time.Hour), Every: "daily"}, s.vault.Notes("sync protocol")[0].ID)
+		s.openNote(expires, false)
+		s.goTo(sectionReminders)
+		s.tellDue()
+	})
+	app.WaitFor("id:all-done", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/due")
+	app.Post(func() { s.openPanel(panelNone) })
+	app.WaitForGone("id:all-done", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/reminders")
 }
 
 // drawMenus draws the menus of notes and the dialogs over them.

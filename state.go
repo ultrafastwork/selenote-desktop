@@ -75,6 +75,9 @@ const (
 	panelPrint
 	panelTools
 	panelSpelling
+	panelRemind
+	panelExpire
+	panelDue
 )
 
 // draft is the note in the editor.
@@ -155,6 +158,7 @@ type state struct {
 	tray      *desktop.Tray // nil unless the user wants one
 	stopClean func() bool
 	spelling  spelling
+	reminders reminders
 
 	backups     *core.Signal[vault.Backups]
 	backingUp   *core.Signal[bool]
@@ -236,6 +240,7 @@ func start(app *core.Scope, path string) *state {
 		backupIssue:    core.NewSignal(app, ""),
 		update:         core.NewSignalFunc(app, update{}, nil),
 		spelling:       newSpelling(app),
+		reminders:      newReminders(app),
 	}
 	if vault.Exists(path) {
 		s.screen.Set(screenUnlock)
@@ -247,6 +252,7 @@ func start(app *core.Scope, path string) *state {
 	s.showing = core.NewMemo(app, func() bool { s.opened.Get(); return s.draft != nil })
 	app.Effect(func() { desktop.SetApplicationMenu(app, s.menu()) })
 	s.follow()
+	app.OnNotificationPress(s.pressed)
 	s.followSpelling()
 	app.OnQuit(func(context.Context) {
 		if s.cutBackup != nil {
@@ -371,6 +377,7 @@ func (s *state) enter(v *vault.Vault, next screen) {
 	s.query.Set("")
 	s.section.Set(sectionNotes)
 	s.tab.Set(cmp.Or(s.prefs.GetUntracked().FirstTab, tabHome))
+	s.reminders.synced = false
 	s.refreshAccount()
 	s.refresh()
 	s.clean()
@@ -379,6 +386,9 @@ func (s *state) enter(v *vault.Vault, next screen) {
 	s.loadBackups()
 	if next == screenNotes {
 		s.tellNews()
+		if s.panel.GetUntracked() == panelNone {
+			s.tellDue()
+		}
 	}
 	go v.Tidy() // what it cannot remove now it will the next time
 }
@@ -401,6 +411,9 @@ func (s *state) lock() {
 		}
 	}
 	s.stopSave, s.stopSync, s.stopClean, s.stopBackup = nil, nil, nil, nil
+	s.hushTitles()
+	s.reminders.due.Set(nil)
+	s.reminders.about = nil
 	s.forgetSpelling()
 	s.spelling.words.Set(nil)
 	s.spelling.own = map[string]bool{}
@@ -453,6 +466,7 @@ func (s *state) refresh() {
 		return
 	}
 	all := s.vault.Notes("")
+	s.remember(all)
 	c := count(all)
 	section := s.section.GetUntracked()
 	notebooks := s.vault.Notebooks()
@@ -479,7 +493,11 @@ func (s *state) refresh() {
 		all = s.vault.Notes(q)
 	}
 	s.counts.Set(c)
-	s.rows.Set(rows(all, section, time.Now()))
+	now := time.Now()
+	if section == sectionReminders {
+		now = s.clock()
+	}
+	s.rows.Set(rows(all, section, now))
 	s.prune()
 }
 
@@ -607,7 +625,7 @@ func (s *state) newNote() {
 		n.Notebooks = []string{usual}
 	}
 	switch section := s.section.GetUntracked(); {
-	case section == sectionTrash || section == sectionArchive:
+	case section == sectionTrash || section == sectionArchive || section == sectionReminders:
 		s.goTo(sectionNotes)
 	case section == sectionStarred:
 		n.Starred = true
@@ -698,6 +716,7 @@ func (s *state) trash(ids ...string) {
 }
 
 func (s *state) restore(ids ...string) {
+	s.keepRestored(ids)
 	ids = s.markAll(ids, func(n *vault.Note) { n.Trashed = time.Time{} })
 	if d := s.draft; d != nil && slices.Contains(ids, d.note.ID) && d.note.Trashed.IsZero() {
 		s.edit(d.note, true, false) // it can be written in again
@@ -839,6 +858,10 @@ func (s *state) synced(v *vault.Vault, changed bool, err error) {
 		s.refresh()
 		s.reopen()
 		s.setTabs(s.tabs.GetUntracked())
+	}
+	if !s.reminders.synced {
+		s.reminders.synced = true
+		s.expire()
 	}
 	next := syncEvery
 	switch {

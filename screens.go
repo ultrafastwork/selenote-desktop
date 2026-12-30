@@ -215,6 +215,12 @@ func (s *state) panels(cx *core.Scope) core.Node {
 			return s.tagNamePanel(cx)
 		case panelSpelling:
 			return s.spellingPanel(cx)
+		case panelRemind:
+			return s.remindPanel(cx)
+		case panelExpire:
+			return s.expirePanel(cx)
+		case panelDue:
+			return s.duePanel(cx)
 		case panelTools:
 			return s.toolsPanel(cx)
 		case panelColor:

@@ -95,6 +95,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 					core.Show{When: func() bool { return s.notebooksOf(d) != "" }, Then: func(*core.Scope) core.Node {
 						return core.Text{TestID: "notebooks-of", MaxLines: 1, ContentFunc: func() string { return s.notebooksOf(d) }, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}
 					}},
+					s.datesOf(d),
 					ui.Input{Ref: name, Label: say("Title"), Placeholder: say("Note title"), TestID: "title", Value: title.Get, Readonly: locked,
 						Style: plain.Merge(core.Style{Height: core.Pt(52), FontSize: 28, FontWeight: core.FontWeightSemibold}),
 						OnChange: func(t string) {

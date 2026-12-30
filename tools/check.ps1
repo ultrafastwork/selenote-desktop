@@ -6,20 +6,15 @@ $parts = [ordered]@{
   app1  = 'go test -run "^Test[A-L]" .'
   app2  = 'go test -skip "^Test[A-L]" .'
   inner = 'go test ./internal/...'
+  # The pictures. Each part builds the app for the web once, and more of them at a time only get in each other's way.
   dark  = 'nsgo test -target web -run "TestLookDark$" .'
   light = 'nsgo test -target web -run "TestLookLight$" .'
-  darknotes  = 'nsgo test -target web -run TestLookDarkNotes .'
-  lightnotes = 'nsgo test -target web -run TestLookLightNotes .'
-  darkmenus  = 'nsgo test -target web -run TestLookDarkMenus .'
-  lightmenus = 'nsgo test -target web -run TestLookLightMenus .'
-  darksidebar  = 'nsgo test -target web -run TestLookDarkSidebar .'
-  lightsidebar = 'nsgo test -target web -run TestLookLightSidebar .'
-  darkshare  = 'nsgo test -target web -run TestLookDarkShare .'
-  lightshare = 'nsgo test -target web -run TestLookLightShare .'
-  darkid  = 'nsgo test -target web -run TestLookDarkIndonesian .'
-  lightid = 'nsgo test -target web -run TestLookLightIndonesian .'
-  darkextras  = 'nsgo test -target web -run TestLookDarkExtras .'
-  lightextras = 'nsgo test -target web -run TestLookLightExtras .'
+  indonesian = 'nsgo test -target web -run "TestLook(LightIndonesian|DarkIndonesian|IndonesianDates)$" .'
+  darknotes  = 'nsgo test -target web -run "TestLookDarkNotes$" .'
+  lightnotes = 'nsgo test -target web -run "TestLookLightNotes$" .'
+  menus  = 'nsgo test -target web -run "TestLook(Dark|Light)Menus$" .'
+  sides  = 'nsgo test -target web -run "TestLook(Dark|Light)(Sidebar|Dates)$" .'
+  extras = 'nsgo test -target web -run "TestLook(Dark|Light)(Share|Extras)$" .'
 }
 $jobs = foreach ($name in $parts.Keys) {
   if ($Only -and $name -notin $Only) { continue }
@@ -30,6 +25,7 @@ $bad = @()
 foreach ($job in $jobs) {
   "== $($job.Name)"
   $said = (Receive-Job $job -Wait) -join "`n" -split "`n"
+  $said -match '^\s*--- FAIL|_test\.go:\d+' | Select-Object -First 20
   $said | Select-Object -Last 60
   if ($said[-1] -ne "exit 0" -or $said -match '^\S+\.go$') { $bad += $job.Name } # gofmt only names files
 }

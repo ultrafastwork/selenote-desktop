@@ -94,6 +94,8 @@ func (s *state) list(cx *core.Scope) core.Node {
 					return say("The trash is empty.")
 				case s.section.Get() == sectionArchive:
 					return say("The archive is empty. Archive a note from its menu to keep it out of the other lists.")
+				case s.section.Get() == sectionReminders:
+					return say("No reminders yet. Give a note one from its menu.")
 				case s.section.Get() == sectionStarred:
 					return say("No favorites yet. Star a note to find it here.")
 				case strings.HasPrefix(s.section.Get(), notebookPrefix):
@@ -183,11 +185,18 @@ func (s *state) noteRow(cx *core.Scope, at func() row) core.Node {
 			return core.Text{ContentFunc: func() string { return preview(note()) }, MaxLines: 2, Style: ui.TypeCaption.Merge(core.Style{LineHeight: 17, Color: core.ColorTextMuted})}
 		}},
 		core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, MinWidth: core.Pt(0)}, Children: []core.Node{
-			core.Text{ContentFunc: func() string { return s.prefs.Get().when(note().Updated, time.Now()) }, Style: core.Style{FontSize: 11, LineHeight: 15, FlexShrink: core.NoShrink, Color: core.ColorTextMuted}},
+			core.Text{ContentFunc: func() string {
+				if s.section.Get() == sectionReminders && !note().Reminder.IsZero() {
+					return s.prefs.Get().moment(reminderTime(note().Reminder, s.clock()), s.clock())
+				}
+				return s.prefs.Get().when(note().Updated, time.Now())
+			}, Style: core.Style{FontSize: 11, LineHeight: 15, FlexShrink: core.NoShrink, Color: core.ColorTextMuted}},
 			core.Show{When: func() bool { _, ok := s.swatch(note().Color); return ok }, Then: func(*core.Scope) core.Node { return s.dot(func() string { return note().Color }, 9) }},
 			glyph(lucide.Pin(), func() bool { return note().Pinned }),
 			glyph(lucide.Star(), func() bool { return note().Starred }),
 			glyph(lucide.PencilOff(), func() bool { return note().ReadOnly }),
+			glyph(lucide.Bell(), func() bool { return !note().Reminder.IsZero() }),
+			glyph(lucide.Hourglass(), func() bool { return !note().Expires.IsZero() }),
 			core.Text{ContentFunc: func() string {
 				var b strings.Builder
 				for _, t := range note().Tags {

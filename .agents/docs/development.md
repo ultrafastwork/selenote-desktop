@@ -114,6 +114,23 @@ The archive and read-only notes (`flags.go`; how they are stored: [sync.md](sync
 - Read-only covers the title and the text. Tags, color, notebooks, pin, archive and trash can still change. A version cannot be restored into it.
 - A copy and a conflict copy are neither archived nor read-only.
 
+Reminders (`reminders.go`, `internal/vault/dates.go`; how they are stored: [sync.md](sync.md)):
+
+- A note has one reminder, which can repeat. Every time is counted from the first one, so a reminder on the 31st comes on the last day of a shorter month and on the 31st again after it.
+- Selenote itself waits for the time and shows a notification then. After a lock it keeps only the times and how they repeat, never which note or a word of it. Closed, or not unlocked since it started, it shows none: what was missed is listed after unlocking.
+- Windows could show one while Selenote is closed (`Notification.At`), but then Windows keeps the time unencrypted. Left out until the user asks for it.
+- A notification says only that there is a reminder. With `ReminderTitles` it has the title, but not while locked, and a lock takes those back that still show. Its ID says nothing of the note either.
+- The clock is read at least once a minute, as a timer does not count while the computer sleeps. Use `s.clock()`, which a test can move, and not `time.Now()`.
+- "Done" removes a reminder that comes once, and records the time in one that repeats.
+- The calendar of NSGo writes months and weekdays in English when the app speaks Indonesian: NSGo has no Indonesian. `dateFormat` uses numbers there.
+
+Notes that expire (`expire` in `reminders.go`):
+
+- They go to the trash, never further. They count as trashed when Selenote put them there, not from the day they expired, or emptying the trash by itself could delete them at once.
+- The open note waits. With an account, the first sync after unlocking comes first, as another device may have changed the day.
+- The day is taken off once it has done its work, and also from a note that is brought back from the trash, a backup or an import after it. Otherwise the note would go again.
+- Two devices can each put the same note in the trash. `sameContent` takes that for the same change, so it makes no conflict copy.
+
 The default notebook gets the notes that are not started in a notebook, also those started in favorites, a tag or a color. It lives in the vault, not in the preferences, so all devices use the same one.
 
 Left out on purpose at first. What is still wanted: [features.md](features.md).
@@ -160,7 +177,7 @@ The user's own colors (`colors.go`, `internal/vault/colors.go`; how they are sto
 - `markAll` saves the notes one by one and stops at the first that fails. It only changes marks, never text, so the notes keep their place and get no version.
 - A copy of a note shares its attachments, which stay as long as any note or version names them.
 - A menu keeps the notes it was opened for (`held`).
-- `tools/check.ps1` draws the pictures in fourteen parts and runs the app's tests in two, as fewer took over a minute.
+- `tools/check.ps1` draws the pictures in eight parts and runs the app's tests in two. Each part of the pictures builds the app for the web: with nineteen of them at once the computer was so busy that a test failed that passes alone. In one run no two tests may draw a picture of the same name.
 
 ## Settings
 

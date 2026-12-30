@@ -11,13 +11,14 @@ import (
 
 // The parts of the vault the list can show. A tag's and a color's are a prefix and the name, a notebook's a prefix and the ID.
 const (
-	sectionNotes   = "notes"
-	sectionStarred = "starred"
-	sectionArchive = "archive"
-	sectionTrash   = "trash"
-	tagPrefix      = "tag:"
-	colorPrefix    = "color:"
-	notebookPrefix = "notebook:"
+	sectionNotes     = "notes"
+	sectionStarred   = "starred"
+	sectionArchive   = "archive"
+	sectionTrash     = "trash"
+	sectionReminders = "reminders"
+	tagPrefix        = "tag:"
+	colorPrefix      = "color:"
+	notebookPrefix   = "notebook:"
 )
 
 func sectionTitle(section string, notebooks []vault.Notebook) string {
@@ -35,6 +36,8 @@ func sectionTitle(section string, notebooks []vault.Notebook) string {
 		return say("Notes")
 	case sectionStarred:
 		return say("Favorites")
+	case sectionReminders:
+		return say("Reminders")
 	case sectionArchive:
 		return say("Archive")
 	case sectionTrash:
@@ -125,6 +128,9 @@ func inSection(n vault.Note, section string) bool {
 	if !n.Trashed.IsZero() || section == sectionTrash {
 		return !n.Trashed.IsZero() && section == sectionTrash
 	}
+	if section == sectionReminders {
+		return !n.Reminder.IsZero() // archived or not: it rings all the same
+	}
 	if n.Archived || section == sectionArchive { // out of the way of all other sections
 		return n.Archived && section == sectionArchive
 	}
@@ -159,6 +165,18 @@ func rows(notes []vault.Note, section string, now time.Time) []row {
 	}
 	if section == sectionTrash {
 		slices.SortStableFunc(out, func(a, b row) int { return b.note.Trashed.Compare(a.note.Trashed) })
+		return out
+	}
+	if section == sectionReminders {
+		slices.SortStableFunc(out, func(a, b row) int {
+			return reminderTime(a.note.Reminder, now).Compare(reminderTime(b.note.Reminder, now))
+		})
+		last := ""
+		for i := range out {
+			if g := either(out[i].note.Reminder.Due(now).IsZero(), say("Upcoming"), say("Due")); g != last {
+				out[i].group, last = g, g
+			}
+		}
 		return out
 	}
 	slices.SortStableFunc(out, func(a, b row) int {
@@ -203,9 +221,9 @@ type tagCount struct {
 
 // counts is how many notes each section has.
 type counts struct {
-	notes, starred, archived, trash int
-	tags                            []tagCount
-	colors, notebooks               map[string]int
+	notes, starred, archived, trash, reminders int
+	tags                                       []tagCount
+	colors, notebooks                          map[string]int
 }
 
 func (c counts) tagged(name string) int {
@@ -224,6 +242,9 @@ func count(notes []vault.Note) counts {
 		if !n.Trashed.IsZero() {
 			c.trash++
 			continue
+		}
+		if !n.Reminder.IsZero() {
+			c.reminders++
 		}
 		if n.Archived {
 			c.archived++

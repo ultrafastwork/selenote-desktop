@@ -30,6 +30,7 @@ NSGo is young and its API changes between releases. Read the version in use rath
 | `find.go` | The bar that finds and replaces in the open note |
 | `codeblock.go` | How a code block looks |
 | `colors.go` | The colors of notes and the user's own |
+| `reminders.go` | Reminders, their notifications, and notes that expire |
 | `tags.go` | Renaming, combining and deleting tags |
 | `select.go` | Selecting several notes, and the menu and bar that act on them |
 | `list.go` | Which notes a section shows, in what order and groups |
@@ -48,7 +49,7 @@ NSGo is young and its API changes between releases. Read the version in use rath
 | `spelling.go` | Spell check in the editor, its menu, and the user's own words |
 | `internal/crypt/` | All cryptography |
 | `internal/notedoc/` | What a note can hold: document types, editor commands, Markdown while typing, code colors |
-| `internal/vault/` | Local storage (`vault.go`), sync and account (`sync.go`), the recovery key's replacement (`recovery.go`), backups and restoring (`backup.go`), links between notes (`links.go`), the archive and read-only notes (`flags.go`), notebooks, versions and attachments |
+| `internal/vault/` | Local storage (`vault.go`), sync and account (`sync.go`), the recovery key's replacement (`recovery.go`), backups and restoring (`backup.go`), links between notes (`links.go`), the archive and read-only notes (`flags.go`), reminders and expiring (`dates.go`), notebooks, versions and attachments |
 | `internal/archive/` | Writes an export and reads one back; `single.go` writes one note |
 | `internal/notesnook/` | Reads a Notesnook export into a vault |
 | `internal/spell/` | The spell checker of Windows |

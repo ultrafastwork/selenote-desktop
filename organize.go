@@ -232,6 +232,7 @@ func (s *state) organize(ids func() []string) []core.Node {
 		ui.Submenu{Text: say("Color"), Key: "color", Back: say("Back"), Icon: lucide.Palette, TestID: "menu-color", Children: []core.Node{s.colorItems(ids)}},
 		ui.Submenu{Text: say("Tags"), Key: "tags", Back: say("Back"), Icon: lucide.Hash, TestID: "menu-tags", Children: []core.Node{s.tagItems(ids)}},
 		ui.MenuItem{Text: say("Duplicate"), Icon: lucide.Copy, TestID: "duplicate", OnSelect: func() { s.duplicate(ids()...) }},
+		s.dateItems(ids),
 		s.flagItems(ids),
 		core.Show{When: func() bool { return len(ids()) == 1 }, Then: func(*core.Scope) core.Node {
 			return core.Group{

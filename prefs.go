@@ -48,6 +48,9 @@ type prefs struct {
 	// TrashDays is how long a note stays in the trash, 0 for ever.
 	TrashDays int `json:"trashDays,omitempty"`
 
+	// ReminderTitles has a notification say which note it is about.
+	ReminderTitles bool `json:"reminderTitles,omitempty"`
+
 	MinimizeToTray bool `json:"minimizeToTray,omitempty"`
 	CloseToTray    bool `json:"closeToTray,omitempty"`
 }
@@ -299,7 +302,7 @@ func overdue(notes []vault.Note, days int, now time.Time) []string {
 
 const cleanEvery = time.Hour
 
-// clean deletes what has been in the trash for as long as the user chose, now and every hour while the vault is open. A note restored on another device meanwhile comes back with the next sync.
+// clean puts expired notes in the trash and deletes what has been in the trash for as long as the user chose, now and every hour while the vault is open. A note restored on another device meanwhile comes back with the next sync.
 func (s *state) clean() {
 	if s.vault == nil {
 		return
@@ -308,6 +311,7 @@ func (s *state) clean() {
 		s.stopClean()
 	}
 	s.stopClean = s.after(cleanEvery, s.clean)
+	s.expire()
 	if ids := overdue(s.vault.Notes(""), s.prefs.GetUntracked().TrashDays, time.Now()); len(ids) > 0 {
 		s.deleteForever(ids...)
 	}
