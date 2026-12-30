@@ -22,6 +22,8 @@ Not tried there: a press on the arrow button at the foot of the sidebar, a sheet
 
 What was new in 0.6.0 was not tried in a real window at all: the right-click menu in a note with the suggestions of Windows, adding a word, the languages to check, the themes, the size of text with Ctrl and +, - or 0, choosing toolbar buttons, a smaller picture, and changing the language with the settings open, with the tray menu after it.
 
+What is new in 0.7.0 was not tried in a real window either: a real notification of Windows, open and locked, a press on it with the window hidden in the tray, one with a title that goes away with the lock, notifications turned off in Windows, a reminder that comes while the computer sleeps, and choosing a day and a time in the calendar.
+
 A screenshot by an agent's desktop tools leaves out the web view until `msedgewebview2.exe` is allowed too: the page to print then looks empty.
 
 These need the user:
