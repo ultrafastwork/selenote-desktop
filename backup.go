@@ -82,7 +82,7 @@ func ownBackups(dir, tag, suffix string) ([]string, error) {
 }
 
 // writeBackup makes a backup as b says and removes the oldest of its own over the limit, never before the new one is there. Unless asked for, it leaves out one that would be the same as the last: a row of equal copies would push out the older ones that differ. It returns what b becomes.
-func writeBackup(ctx context.Context, path string, b vault.Backups, asked bool, now time.Time) (vault.Backups, error) {
+func writeBackup(ctx context.Context, v *vault.Vault, path string, b vault.Backups, asked bool, now time.Time) (vault.Backups, error) {
 	if info, err := os.Stat(b.Dir); err != nil || !info.IsDir() {
 		return b, errBackupFolder
 	}
@@ -108,7 +108,7 @@ func writeBackup(ctx context.Context, path string, b vault.Backups, asked bool, 
 		}
 		at = at.Add(time.Second)
 	}
-	if err := vault.Backup(ctx, path, filepath.Join(b.Dir, name)); err != nil {
+	if err := v.Backup(ctx, path, filepath.Join(b.Dir, name)); err != nil {
 		return b, err
 	}
 	b.Last, b.State = now, state
@@ -163,7 +163,7 @@ func (s *state) autoBackup() {
 	}
 }
 
-// backUp makes a backup beside whatever else goes on. It needs no key, so a lock does not stop it.
+// backUp makes a backup beside whatever else goes on. A lock does not stop it.
 func (s *state) backUp(asked bool) {
 	b := s.backups.GetUntracked()
 	if s.vault == nil || s.backingUp.GetUntracked() || b.Dir == "" {
@@ -176,7 +176,7 @@ func (s *state) backUp(asked bool) {
 	done := make(chan struct{})
 	s.cutBackup = func() { cancel(); <-done }
 	go func() {
-		made, err := writeBackup(ctx, s.path, b, asked, time.Now())
+		made, err := writeBackup(ctx, v, s.path, b, asked, time.Now())
 		cancel()
 		close(done)
 		s.app.Post(func() {

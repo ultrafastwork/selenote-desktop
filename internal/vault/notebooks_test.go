@@ -48,7 +48,7 @@ func TestMoveNotebook(t *testing.T) {
 		}
 	}
 
-	to := backup(t, aPath)
+	to := backup(t, a, aPath)
 	must(t, a.SetDefaultNotebook(work))
 	_, err = a.RestoreFrom(ctx, aPath, to, Secret{Password: password})
 	must(t, err)

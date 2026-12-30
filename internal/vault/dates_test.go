@@ -126,7 +126,7 @@ func TestDatesTravel(t *testing.T) {
 	}
 	must(t, a.Delete(c.ID))
 
-	to := backup(t, aPath)
+	to := backup(t, a, aPath)
 	must(t, a.Remind(Reminder{}, n.ID))
 	_, err = a.RestoreFrom(ctx, aPath, to, Secret{Password: password})
 	must(t, err)

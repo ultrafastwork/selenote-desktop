@@ -35,7 +35,7 @@ func TestWords(t *testing.T) {
 	defer b.Close()
 	syncNow(t, b)
 	check("elsewhere", b, "ngoding", "Selenote", "Zed")
-	to := backup(t, aPath)
+	to := backup(t, a, aPath)
 
 	must(t, b.DeleteWord("selenote"))
 	must(t, a.DeleteWord("zed"))

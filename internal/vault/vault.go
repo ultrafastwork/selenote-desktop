@@ -80,6 +80,7 @@ const (
 	metaAccount  = "account" // sealed
 	metaCursor   = "cursor"
 	metaBackups  = "backups" // sealed
+	metaSwept    = "swept"   // there once no blob from before secure_delete can be left
 )
 
 // Note is a note in the clear. Doc is the editor's document as JSON and Text what it says, for the list and the search.
@@ -182,6 +183,7 @@ func openDB(path string) (*sql.DB, error) {
 	q := url.Values{}
 	q.Add("_pragma", "journal_mode(WAL)")
 	q.Add("_pragma", "synchronous(NORMAL)")
+	q.Add("_pragma", "secure_delete(ON)") // or the old blob of a changed note stays in the file
 	q.Set("_txlock", "immediate")
 	db, err := sql.Open("sqlite", source(path, q))
 	if err != nil {
@@ -246,7 +248,7 @@ func create(path string, kdf crypt.KDF, wrapped, recovery, key []byte, acc *acco
 		if err != nil {
 			return err
 		}
-		if err := errors.Join(setMeta(tx, metaKDF, k), setMeta(tx, metaWrapped, wrapped), setMeta(tx, metaRecovery, recovery)); err != nil {
+		if err := errors.Join(setMeta(tx, metaKDF, k), setMeta(tx, metaWrapped, wrapped), setMeta(tx, metaRecovery, recovery), setMeta(tx, metaSwept, []byte{1})); err != nil {
 			return err
 		}
 		if acc != nil {
@@ -469,7 +471,7 @@ func load(db *sql.DB, key []byte) (_ *Vault, err error) {
 	return v, rows.Err()
 }
 
-// Close locks the vault and forgets its key.
+// Close locks the vault and forgets its key. Closing the file also empties SQLite's log beside it, which holds blobs that were replaced since.
 func (v *Vault) Close() error {
 	v.syncing.Lock()
 	defer v.syncing.Unlock()
@@ -477,7 +479,18 @@ func (v *Vault) Close() error {
 	defer v.mu.Unlock()
 	clear(v.key)
 	clear(v.notes)
+	sweep(v.db)
 	return v.db.Close()
+}
+
+// sweep writes the file anew, once, if a version of Selenote that left replaced blobs in it has used it. One that fails changes nothing and is tried again the next time.
+func sweep(db *sql.DB) {
+	if done, err := getMeta(db, metaSwept); err != nil || done != nil {
+		return
+	}
+	if _, err := db.Exec(`VACUUM`); err == nil {
+		_ = setMeta(db, metaSwept, []byte{1})
+	}
 }
 
 func (e *entry) set(n Note) {

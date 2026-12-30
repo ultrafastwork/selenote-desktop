@@ -91,7 +91,7 @@ func TestFlagsTravel(t *testing.T) {
 			t.Errorf("there are %d notes, and it says %q", len(v.Notes("")), got.Doc)
 		}
 	}
-	to := backup(t, aPath)
+	to := backup(t, a, aPath)
 	must(t, a.Archive(false, n.ID))
 	syncNow(t, a)
 	syncNow(t, b)

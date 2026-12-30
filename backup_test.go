@@ -75,7 +75,7 @@ func TestWriteBackup(t *testing.T) {
 	now := time.Date(2026, 12, 29, 9, 30, 0, 0, time.Local)
 	write := func(asked bool, want int) {
 		t.Helper()
-		if b, err = writeBackup(t.Context(), path, b, asked, now); err != nil {
+		if b, err = writeBackup(t.Context(), v, path, b, asked, now); err != nil {
 			t.Fatal(err)
 		}
 		if own, _ := ownBackups(dir, b.Tag, backupSuffix); len(own) != want {
@@ -117,7 +117,7 @@ func TestWriteBackup(t *testing.T) {
 	}
 	write(false, 1) // the last one is gone, so it is made again
 	b.Dir = filepath.Join(dir, "unplugged")
-	if _, err := writeBackup(t.Context(), path, b, true, now); !errors.Is(err, errBackupFolder) {
+	if _, err := writeBackup(t.Context(), v, path, b, true, now); !errors.Is(err, errBackupFolder) {
 		t.Fatalf("a missing folder gives %v", err)
 	}
 }
@@ -213,7 +213,7 @@ func TestRestoreScreens(t *testing.T) {
 		t.Fatal(err)
 	}
 	copied := filepath.Join(dir, "copy.selenote")
-	if err := errors.Join(vault.Backup(t.Context(), old, copied), v.Close()); err != nil {
+	if err := errors.Join(v.Backup(t.Context(), old, copied), v.Close()); err != nil {
 		t.Fatal(err)
 	}
 	const fresh = "another horse"

@@ -43,7 +43,7 @@ A reminder is sealed as a note is. While locked, the app remembers when reminder
 
 ## Backups
 
-A backup is a copy of `vault.db` made by SQLite, so it is encrypted exactly as the vault is and shows the same in the clear. It opens with the password or the recovery key the vault had when it was made. It also holds the account's session token, sealed; a vault made from a backup drops it and starts on this device alone.
+A backup is a copy of `vault.db` made by SQLite, so it is encrypted exactly as the vault is and shows the same in the clear. It opens with the password or the recovery key the vault had when it was made. It names the account, sealed, but has no session of it, so it opens no way to the server. Backups made by 0.7.0 and before do have the session's token, sealed: a new password ends that session. A vault made from a backup drops the account and starts on this device alone.
 
 The backup folder, the schedule and the time of the last backup are sealed under the local key, with `backups` as their name. A backup's file name shows when it was made and six random characters that stand for the device.
 
@@ -55,11 +55,11 @@ The backup folder, the schedule and the time of the last backup are sealed under
 - **Metadata.** See "What the server can see" in the server's `protocol.md`.
 - **A stolen vault key.** Neither a new password nor a new recovery key replaces the vault key. An old one still opens a backup, an old copy of `vault.db` or of the server's database.
 - **An export.** The zip is not encrypted.
-- **Traces of what was replaced.** SQLite leaves the old blob of a changed or deleted note in the free space of `vault.db` until something else is written there (tried on 2026-12-30 with the driver in use). It is still encrypted, under the vault key. Old versions of notes are not padded, so the file shows their exact length.
+- **Traces of what was replaced.** `secure_delete` clears the old blob of a changed or deleted note from `vault.db`, and closing the vault empties the `-wal` file. Versions up to 0.7.0 left such blobs in the file, still encrypted: the first lock after them writes the file anew. The disk itself, above all an SSD, may keep old blocks. Old versions of notes are not padded, so the file shows their exact length.
 
 # Proposal: more privacy (NOT BUILT)
 
-**Nothing from here on exists in the code.** Written on 2026-12-30 for the user to decide on. What is said of older versions was read in their code and must be tried with v0.2.0 to the latest before anything is built, as [development.md](development.md) says.
+**Nothing from here on exists in the code.** Written on 2026-12-30. The user agreed that day to feature 1, as described here; features 2 and 3 still wait for them. What is said of older versions was read in their code and must be tried with v0.2.0 to the latest before anything is built, as [development.md](development.md) says.
 
 | Feature | Protects against | Size | Suggestion |
 | --- | --- | --- | --- |
@@ -67,26 +67,32 @@ The backup folder, the schedule and the time of the last backup are sealed under
 | 2. Two-step login for sync | Someone elsewhere who learned the vault password | Medium, server and desktop | Build when the server is deployed |
 | 3. Security key | Depends on how it is used, see there | Medium to large, Windows only | Wait until there are two real keys to test with |
 
-Two small repairs come first, as the features lean on them:
-
-- Set `secure_delete` on `vault.db` and empty the `-wal` file after a note is locked or deleted for good. In the same trial this removed the old blob from the file. It cannot promise the same of the disk itself: an SSD may keep old blocks.
-- Leave the account's session token out of backups. A restore never uses it. Today, whoever has a backup and its password can take the token from it and reach the server without logging in, for as long as that session lives. Two-step login would not stop them.
+Two small repairs that the features lean on are built: no blob stays behind in `vault.db`, and no session in a backup.
 
 ## 1. A password for chosen notes
 
-One extra password, the **lock password**, opens all locked notes. One password for each note was left out: more to forget, and nothing to gain for most people. The format names the lock, so more than one stays possible.
+Notes are locked with a **lock**, which has a password of its own. There can be several, and each locked note names its lock:
+
+- The **main lock** is what a note gets unless the user chooses another. For most people it is the only one.
+- **Further locks**, with names such as "Finance", are for one note or for many. A note that needs a password of its own gets a lock that only it uses. Opening one lock opens no other.
+
+One password for each note was left out: five notes of one kind would need five passwords. Notesnook has one password for all locked notes.
+
+It is built in two steps: first the main lock, in a format made for several, then further locks.
 
 ```
-lock password ──Argon2id, HKDF──> lock wrap key ─────┐
-lock recovery key ──HKDF──> lock recovery wrap key ──┴─> opens the lock key
+lock password ──Argon2id, HKDF──> lock wrap key ──> opens the lock key
+
+lock recovery key ──HKDF──> key pair ──> the private half opens the lock key of every lock
 
 lock key (256 random bits) ──HKDF──> locked text key, locked files key
 ```
 
+- One **lock recovery key** serves all locks. Each lock key is also sealed to its public half (`nacl/box` of `golang.org/x/crypto`), so a further lock can be made without typing it. The public half is kept sealed under the lock key: else someone with the vault open could put their own in its place, and read what is locked later. So making a further lock needs an open one.
 - A locked note's text is sealed under the lock key first, and then as part of the note under the notes key, as today. The existing keys and labels do not change; the new ones get labels of their own.
-- The two wrapped copies of the lock key are an item of a new kind, `lock`, beside the notes. It syncs and is in backups. Changing the lock password replaces one copy and touches no note. The item is never deleted while a note needs it.
-- The lock password has the same minimum length as the vault's and must differ from it.
-- An opened lock closes with the vault, on request, and after a few minutes without use. Whatever was typed is saved first.
+- A lock is an item of a new kind, `lock`, beside the notes, with the wrapped copies of its key. It syncs and is in backups. Changing the lock password replaces one copy and touches no note. The item is never deleted while a note needs it.
+- A lock password has the same minimum length as the vault's and must differ from it.
+- An opened lock closes with the vault, on request, and after 5 minutes without use, which can be changed. Whatever was typed is saved first.
 
 **Protects:** the text, its attachments and its old versions, from someone who has the vault open or knows its password.
 
@@ -97,7 +103,7 @@ lock key (256 random bits) ──HKDF──> locked text key, locked files key
 - Copies from before the note was locked: old backups, exports, devices that have not updated, and an old copy of the server's database. Locking cannot reach them.
 - A weak lock password. Whoever has the vault open can guess it offline.
 
-**If the lock password is lost:** the lock recovery key, shown once when the lock is made, sets a new one. The vault's own recovery key does not open locked notes. **With both lost, the locked notes are gone for good, and nobody can bring them back.** The other notes are not affected.
+**If the lock password is lost:** the lock recovery key, shown once when the first lock is made, sets a new one. It opens every locked note, so it belongs away from the computer. The vault's own recovery key does not open locked notes. **With both lost, the locked notes are gone for good, and nobody can bring them back.** The other notes are not affected.
 
 | Where | What happens |
 | --- | --- |
@@ -135,7 +141,7 @@ This is a rule that the server enforces, **not encryption**. The server must kno
 | --- | --- |
 | Older versions | Signed-in devices go on. A new sign-in fails with the server's own words, which say to update: the answer must be a 403, as a 401 would show as a wrong password. An older server refuses fields it does not know, so the app sends a code only when asked for one. |
 | Sync | No change after signing in. |
-| Backups | A restored vault is on its own and signs in anew, with a code. See the repair of the token above. |
+| Backups | A restored vault is on its own and signs in anew, with a code. A backup from 0.7.0 or before holds a session that needs none, until a new password ends it. |
 | Export, search, version history, attachments, reminders | No change. |
 
 For the server:
@@ -183,8 +189,8 @@ Windows Hello offers the same kind of secret on recent versions of Windows, whic
 
 ## Order
 
-1. The two repairs, then locked notes.
+1. Locked notes.
 2. Two-step login, together with deploying the server.
 3. A security key by way A, once there are two keys to test with. Then C. B only if it is asked for.
 
-Open questions for the user: whether the title of a locked note may stay readable, whether one lock password for all of them is right, and whether they have a security key.
+The user agreed that the title of a locked note stays readable. Still open: whether they have a security key.

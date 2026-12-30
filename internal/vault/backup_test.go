@@ -12,10 +12,10 @@ import (
 	"github.com/ultrafastwork/selenote-desktop/internal/servertest"
 )
 
-func backup(t *testing.T, path string) string {
+func backup(t *testing.T, v *Vault, path string) string {
 	t.Helper()
 	to := filepath.Join(t.TempDir(), "copy of it.selenote")
-	must(t, Backup(t.Context(), path, to))
+	must(t, v.Backup(t.Context(), path, to))
 	return to
 }
 
@@ -40,14 +40,14 @@ func TestBackup(t *testing.T) {
 	n.Doc = withFile(file)
 	n, err = v.Save(n)
 	must(t, err)
-	to := backup(t, path) // while the vault is open
+	to := backup(t, v, path) // while the vault is open
 	onlyFile(t, to)
 	raw, err := os.ReadFile(to)
 	must(t, err)
 	if bytes.Contains(raw, []byte("Zanzibar")) {
 		t.Fatal("a backup holds text in the clear")
 	}
-	if err := Backup(t.Context(), path, to); !errors.Is(err, os.ErrExist) {
+	if err := v.Backup(t.Context(), path, to); !errors.Is(err, os.ErrExist) {
 		t.Fatalf("a backup over another gives %v", err)
 	}
 	add(t, v, "Later")
@@ -98,13 +98,13 @@ func TestBackupFails(t *testing.T) {
 	t.Parallel()
 	v, path, _ := newVault(t)
 	add(t, v, "Kept")
-	if err := Backup(t.Context(), path, filepath.Join(t.TempDir(), "missing", "a")); err == nil {
+	if err := v.Backup(t.Context(), path, filepath.Join(t.TempDir(), "missing", "a")); err == nil {
 		t.Fatal("a backup in a missing folder works")
 	}
 	to := filepath.Join(t.TempDir(), "a")
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := Backup(ctx, path, to); err == nil {
+	if err := v.Backup(ctx, path, to); err == nil {
 		t.Fatal("a cancelled backup works")
 	}
 	if left, _ := filepath.Glob(filepath.Dir(to) + "/*"); len(left) != 0 {
@@ -192,7 +192,7 @@ func TestRestoreFrom(t *testing.T) {
 	binned.Trashed = at
 	_, err = v.Save(binned)
 	must(t, err)
-	to := backup(t, path)
+	to := backup(t, v, path)
 
 	at = at.Add(time.Hour)
 	changed.Doc, changed.Text = `{"type":"doc","content":[]}`, "newer"
@@ -300,7 +300,13 @@ func TestRestoreAndSync(t *testing.T) {
 	must(t, err)
 	defer b.Close()
 	syncNow(t, b)
-	to := backup(t, path)
+	to := backup(t, a, path)
+	inside, err := Unlock(backup(t, a, path), password)
+	must(t, err)
+	if inside.account == nil || inside.account.Token != "" || inside.account.Email != "backup@example.com" || a.account.Token == "" {
+		t.Fatalf("the backup's account is %+v", inside.account)
+	}
+	must(t, inside.Close())
 	must(t, a.Delete(n.ID))
 	syncNow(t, a)
 	syncNow(t, b)

@@ -90,8 +90,10 @@ func State(ctx context.Context, path string) (string, error) {
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }
 
-// Backup writes a copy of the vault at path to the new file to, as encrypted as the vault is. It needs no password, and the vault can be in use meanwhile. A copy that fails leaves no file behind.
-func Backup(ctx context.Context, path, to string) error {
+// Backup writes a copy of the vault, whose file is path, to the new file to, as encrypted as the vault is. The vault can be in use meanwhile, or be locked. A copy that fails leaves no file behind.
+//
+// The copy has no session of the account: whoever opens it later must not reach the server with it.
+func (v *Vault) Backup(ctx context.Context, path, to string) error {
 	if Exists(to) {
 		return os.ErrExist
 	}
@@ -106,6 +108,9 @@ func Backup(ctx context.Context, path, to string) error {
 	}
 	_, err = db.ExecContext(ctx, `VACUUM INTO ?`, part)
 	if err == nil {
+		err = v.dropSession(part)
+	}
+	if err == nil {
 		err = flushFile(part)
 	}
 	if err == nil {
@@ -115,6 +120,29 @@ func Backup(ctx context.Context, path, to string) error {
 		return errors.Join(err, removeDB(part))
 	}
 	return nil
+}
+
+// dropSession takes the session out of a copy of the vault. The account itself stays, as it tells a restore, also one by an older version, that the notes have to be freed from their server.
+func (v *Vault) dropSession(copied string) (err error) {
+	db, err := sql.Open("sqlite", source(copied, url.Values{"_pragma": {"journal_mode(OFF)", "secure_delete(ON)"}}))
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, db.Close()) }()
+	raw, err := getMeta(db, metaAccount)
+	if err != nil || raw == nil {
+		return err
+	}
+	plain, err := v.box.OpenLocal(metaAccount, raw)
+	if err != nil {
+		return err
+	}
+	var a account
+	if err := json.Unmarshal(plain, &a); err != nil {
+		return err
+	}
+	a.Token = ""
+	return saveAccount(db, v.box, &a)
 }
 
 // flushFile returns once the file is on the disk.

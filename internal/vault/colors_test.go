@@ -52,7 +52,7 @@ func TestPalette(t *testing.T) {
 	syncNow(t, b)
 	syncNow(t, a)
 	check("edited", a, "Amber#ffb300", "Sea#006064")
-	to := backup(t, aPath)
+	to := backup(t, a, aPath)
 	must(t, a.DeleteColor(teal.ID))
 	check("deleted", a, "Amber#ffb300")
 	syncNow(t, a)
