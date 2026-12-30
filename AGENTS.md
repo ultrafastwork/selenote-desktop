@@ -4,7 +4,7 @@ An end-to-end encrypted notes app. Notes live encrypted on this device and can s
 
 ## Stack
 
-- Go (latest stable) and [NSGo](https://nsgo.dev/docs/) for a native interface: no webview, no cgo
+- Go (latest stable) and [NSGo](https://nsgo.dev/docs/) for a native interface: no cgo, and no webview but the one that prints (share.go), as NSGo cannot print
 - `base/richeditor` for the editor, whose documents are Tiptap-style JSON
 - SQLite through `modernc.org/sqlite`
 - `golang.org/x/crypto` for Argon2id and XChaCha20-Poly1305
@@ -37,14 +37,16 @@ NSGo is young and its API changes between releases. Read the version in use rath
 | `attach.go` | Attachments in the editor |
 | `attached.go` | The list of all attachments |
 | `paste.go` | Pasted pictures, files, and text that comes with a picture |
-| `updates.go` | The settings page about new versions |
+| `updates.go` | New versions: the settings page, the dialog and the sidebar's notice |
+| `news.go`, `news/` | What each version brings, shown after an update |
 | `backup.go` | When backups are made, which are removed, and the restore forms |
 | `import.go`, `export.go` | The import and export dialogs |
+| `share.go` | Exporting one note, and printing |
 | `theme.go` | Colors, and the light and dark choice |
 | `internal/crypt/` | All cryptography |
 | `internal/notedoc/` | What a note can hold: document types, editor commands, Markdown while typing, code colors |
 | `internal/vault/` | Local storage (`vault.go`), sync and account (`sync.go`), the recovery key's replacement (`recovery.go`), backups and restoring (`backup.go`), links between notes (`links.go`), the archive and read-only notes (`flags.go`), notebooks, versions and attachments |
-| `internal/archive/` | Writes an export and reads one back |
+| `internal/archive/` | Writes an export and reads one back; `single.go` writes one note |
 | `internal/notesnook/` | Reads a Notesnook export into a vault |
 | `internal/remote/` | HTTP client of the server |
 | `internal/servertest/` | Runs the real server for tests |
@@ -78,7 +80,8 @@ nsgo build -target windows_x64
 - Signals and everything in `state` belong to the engine's goroutine. Slow work (Argon2, network, closing a vault) runs on a goroutine and comes back through `Post`: use `state.work`.
 - The editor, the version history, the import and the export use the document types of `internal/notedoc`. Never remove or rename a type or attribute: notes that use it would no longer open.
 - Nothing may lose an edit. When two versions meet, both are kept.
-- Write an attachment or an export to a plain file only where the user says, through a system dialog. An export asks for the password, says that it is not encrypted, and leaves no copy elsewhere.
+- Write an attachment or an export to a plain file only where the user says, through a system dialog. An export of everything asks for the password. Every export says that it is not encrypted, and leaves no copy elsewhere.
+- The web view that prints keeps nothing on the disk, may load nothing and has no way to the network. Keep it so, and use no other.
 - Do not load remote images or open links other than web and mail: either can reveal that a note was read, or do worse.
 - Wire types in `internal/remote` follow `../selenote-server/.agents/docs/protocol.md`.
 - `nsgo test -target windows` opens real windows and takes the keyboard focus. Ask before running it: someone may be using the computer. `go test` opens none.

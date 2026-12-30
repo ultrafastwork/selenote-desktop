@@ -160,7 +160,7 @@ The user's own colors (`colors.go`, `internal/vault/colors.go`; how they are sto
 - `markAll` saves the notes one by one and stops at the first that fails. It only changes marks, never text, so the notes keep their place and get no version.
 - A copy of a note shares its attachments, which stay as long as any note or version names them.
 - A menu keeps the notes it was opened for (`held`).
-- `tools/check.ps1` draws the pictures in eight parts and runs the app's tests in two, as fewer took over a minute.
+- `tools/check.ps1` draws the pictures in ten parts and runs the app's tests in two, as fewer took over a minute.
 
 ## Settings
 
@@ -218,3 +218,16 @@ $env:SELENOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 - Interface text is English only and not yet in NSGo's catalogs.
 - The setup has no Windows code signature, so Windows warns at the first install. Updates carry a signature of our own: [releases.md](releases.md).
 - Only Windows has been tested.
+
+## One note by itself
+
+- A page or Markdown for others has the note's title and text only: no tags, notebooks, color or dates. A link to another note becomes its text. The Selenote file is a full export of that one note, with the names of its notebooks, and without what they are about.
+- A web page is one file with its pictures inside, which may load nothing (`default-src 'none'`). Pictures from the web stay links. Other attachments are only named.
+- It asks for no password, unlike the export of everything: whoever is at an unlocked vault can read and copy the note as it is.
+- **NSGo cannot print.** `printPanel` shows the page in a `core.WebView` and calls `window.print()` in it, whose window can save a PDF. The view is `Incognito`, takes only `data:` as subresources, may go nowhere, and has a proxy that nobody answers at, so that the engine itself reaches nothing either. The page has an address, as WebView2 takes no more than 2 MB of HTML without one.
+- A browser cannot hold a web view to a proxy, so `TestLook` draws the print dialog with its error.
+
+## What's new
+
+- `news/<version>.md` is built into the app. `news-seen` in NSGo's storage, which is not encrypted, holds only the last version whose news were shown. A new copy shows none.
+- The sidebar's notice shows only when there is an update. Asking at any time is in the Help menu, the quick search and the settings.

@@ -1,6 +1,6 @@
 # Status and to-dos
 
-Updated 2026-12-29. Covers this repository and `../selenote-server`. Keep it current: remove what is done, add what is found.
+Updated 2026-12-30. Covers this repository and `../selenote-server`. Keep it current: remove what is done, add what is found.
 
 ## Now
 
@@ -13,11 +13,12 @@ Updated 2026-12-29. Covers this repository and `../selenote-server`. Keep it cur
 - Version 0.2.1 was published on 2026-12-29, from `96c1aeb`. It fixes what the checks by hand found, above all that Delete with several notes selected changed the open note's text. Its files were downloaded without signing in and are the ones built. The installed 0.2.0 updated itself to it, the first real use of the updater.
 - Version 0.3.0 was published on 2026-12-29, from `4162263`. Its files were downloaded without signing in and are the ones built. New in it: text colors, fonts and sizes; formulas; cards for web pages and videos. All tests passed in real windows and it was tried by hand in a trial copy. Its release notes say to update all synced devices, as older versions refuse notes with these. The installed 0.2.1 updated itself to it, and the settings flickered during the download: they were built anew at each step of it.
 - Version 0.3.1 was published on 2026-12-29, from `f61de21`. Its files were downloaded without signing in and are the ones built. It fixes that flicker, which was tested only without windows. The download of 0.3.1 itself still flickers, as 0.3.0 does it.
-- Version 0.4.0 was published on 2026-12-29, from `acdea3e`. Its files were downloaded without signing in and are the ones built. New in it: renaming and deleting tags in the sidebar, the user's own colors, and a list of all attachments. All checks without windows passed on 2026-12-29, and it was not tried in real windows. A vault made by its code was edited with the code of 0.1.1 to 0.3.1 and lost nothing. Its update is the first that can show whether the flicker fixed in 0.3.1 is gone: ask the user.
+- Version 0.4.0 was published on 2026-12-29, from `acdea3e`. Its files were downloaded without signing in and are the ones built. New in it: renaming and deleting tags in the sidebar, the user's own colors, and a list of all attachments. All checks without windows passed on 2026-12-29, and it was not tried in real windows. A vault made by its code was edited with the code of 0.1.1 to 0.3.1 and lost nothing. The installed 0.3.1 updated itself to it, and the user saw no flicker: that is fixed.
+- Version 0.5.0 is prepared and not published: checking for updates outside the settings, what's new after an update, exporting one note, printing. Ask the user first. Printing has not been tried in a real window: [pending-checks.md](pending-checks.md).
 
 ## Next
 
-The user's plan has six stages, one at a time; the first, organizing, is built with 0.4.0. Then: 2. exporting one note, with a warning that it is not encrypted, and printing or PDF. 3. Spell check on the device only, a choice of toolbar buttons, image compression (ask first whether the original is kept), zoom, more themes, other languages from Indonesian on. 4. Reminders (explain first what happens while locked or closed; no note text in a notification unless chosen) and notes that expire (ask first: trash or deleted). 5. A password for chosen notes, two-step login, security keys: only a proposal in `encryption.md` until the user agrees. 6. Publishing as a web page, phone and web apps, a clipper: ask first, and suggest one to start with.
+The user's plan has six stages, one at a time; the first, organizing, is built with 0.4.0, and the second, sharing without a server, with 0.5.0. Then: 3. Spell check on the device only, a choice of toolbar buttons, image compression (ask first whether the original is kept), zoom, more themes, other languages from Indonesian on. 4. Reminders (explain first what happens while locked or closed; no note text in a notification unless chosen) and notes that expire (ask first: trash or deleted). 5. A password for chosen notes, two-step login, security keys: only a proposal in `encryption.md` until the user agrees. 6. Publishing as a web page, phone and web apps, a clipper: ask first, and suggest one to start with.
 The user decides the order. The first two wait for the user.
 
 1. Try a real Notesnook export. The user wants to do it later and has to make it: see [development.md](development.md).

@@ -14,6 +14,8 @@ $parts = [ordered]@{
   lightmenus = 'nsgo test -target web -run TestLookLightMenus .'
   darksidebar  = 'nsgo test -target web -run TestLookDarkSidebar .'
   lightsidebar = 'nsgo test -target web -run TestLookLightSidebar .'
+  darkshare  = 'nsgo test -target web -run TestLookDarkShare .'
+  lightshare = 'nsgo test -target web -run TestLookLightShare .'
 }
 $jobs = foreach ($name in $parts.Keys) {
   if ($Only -and $name -notin $Only) { continue }

@@ -18,6 +18,12 @@ What was new in 0.3.0 passed by hand that day too, in dark and light, at 100% di
 
 Not seen in one yet, from 0.4.0, all of which passes without windows in dark and light: renaming, combining and deleting a tag from the sidebar's menu; making a color with the color picker, changing and deleting it; the list of attachments, with saving a copy from it by the system's dialog.
 
+From 0.5.0, also passed without windows only:
+
+- **Printing**, before 0.5.0 is published: the page shows in the dialog, "Print…" opens the system's window, a PDF saved there is whole, and locking meanwhile closes it all. Afterwards look for the note's words in the trial copy's data folder: the web view must have left none. The paper itself was checked by printing a sample to PDF with Edge, without a window.
+- Exporting one note by the system's dialog, and "Show in folder".
+- The Help menu, and the notice of an update in the sidebar.
+
 These need the user:
 
 - A press on a web card opens the real browser: an agent's desktop tools may not press web links.

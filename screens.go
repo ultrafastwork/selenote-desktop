@@ -214,6 +214,14 @@ func (s *state) panels(cx *core.Scope) core.Node {
 			return s.tagNamePanel(cx)
 		case panelColor:
 			return s.colorPanel(cx)
+		case panelUpdate:
+			return s.updatePanel(cx)
+		case panelExportNote:
+			return s.exportNotePanel(cx)
+		case panelPrint:
+			return s.printPanel(cx)
+		case panelNews:
+			return s.newsPanel(cx)
 		case panelAttached:
 			return s.attachedPanel(cx)
 		case panelHistory:

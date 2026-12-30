@@ -13,9 +13,9 @@ An installed copy asks `https://github.com/ultrafastwork/selenote-desktop/releas
 
 ## Publishing a version
 
-1. Raise `version` in `nsgo.yaml`, run `.\tools\check.ps1`, commit and push.
+1. Raise `version` in `nsgo.yaml`, write what is new for the user in `news/<version>.md`, run `.\tools\check.ps1`, commit and push.
 2. Try it: `.\tools\release.ps1 -NoPublish` builds, signs and checks into `dist\<version>`.
-3. Ask the user, then `.\tools\release.ps1 -Notes notes.md`. The notes are what the app shows.
+3. Ask the user, then `.\tools\release.ps1`. It takes the notes from `news/<version>.md`. The app shows them before the update, from the release, and after it, from the copy built in.
 
 The user's own installed copy gets new versions from the updater, never from a setup run by hand.
 

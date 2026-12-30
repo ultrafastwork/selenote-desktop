@@ -234,7 +234,11 @@ func (s *state) organize(ids func() []string) []core.Node {
 		ui.MenuItem{Text: "Duplicate", Icon: lucide.Copy, TestID: "duplicate", OnSelect: func() { s.duplicate(ids()...) }},
 		s.flagItems(ids),
 		core.Show{When: func() bool { return len(ids()) == 1 }, Then: func(*core.Scope) core.Node {
-			return ui.MenuItem{Text: "Version history…", Icon: lucide.ClockArrowLeft, TestID: "history", OnSelect: func() { s.openHistory(ids()[0]) }}
+			return core.Group{
+				ui.MenuItem{Text: "Export…", Icon: lucide.Upload, TestID: "export-note", OnSelect: func() { s.exportNote(ids()[0]) }},
+				ui.MenuItem{Text: "Print or PDF…", Icon: lucide.Printer, TestID: "print-note", OnSelect: func() { s.printNote(ids()[0]) }},
+				ui.MenuItem{Text: "Version history…", Icon: lucide.ClockArrowLeft, TestID: "history", OnSelect: func() { s.openHistory(ids()[0]) }},
+			}
 		}},
 	}
 }

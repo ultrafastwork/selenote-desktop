@@ -68,6 +68,10 @@ const (
 	panelTagName
 	panelColor
 	panelAttached
+	panelUpdate
+	panelNews
+	panelExportNote
+	panelPrint
 )
 
 // draft is the note in the editor.
@@ -152,7 +156,11 @@ type state struct {
 	backupIssue *core.Signal[string] // why the last backup failed
 	stopBackup  func() bool
 	update      *core.Signal[update]
-	cutBackup   func() // ends the backup being made, nil when there is none
+	sharing     vault.Note // the note that the dialogs for its export and for printing are about
+	unread      []release  // what an update brought, until it is shown
+	news        []release  // what its dialog shows
+	updated     bool       // whether that is because of an update
+	cutBackup   func()     // ends the backup being made, nil when there is none
 
 	opened   *core.Signal[int] // counts the notes put in the editor, which is built again for each
 	showing  *core.Memo[bool]  // whether a note is open
@@ -225,6 +233,7 @@ func start(app *core.Scope, path string) *state {
 	if vault.Exists(path) {
 		s.screen.Set(screenUnlock)
 	}
+	s.findNews()
 	app.SetTheme(theme())
 	app.SetAppearance(looks[look(app)].mode)
 	s.showing = core.NewMemo(app, func() bool { s.opened.Get(); return s.draft != nil })
@@ -265,6 +274,9 @@ func (s *state) menu() []desktop.MenuItem {
 			{Label: "Import Notes…", Disabled: locked, OnSelect: s.openImport},
 			{Label: "Export Notes…", Disabled: locked, OnSelect: s.openExport},
 			{Separator: true},
+			{Label: "Export This Note…", Disabled: closed, OnSelect: s.shareOpen(panelExportNote)},
+			{Label: "Print This Note…", Disabled: closed, OnSelect: s.shareOpen(panelPrint)},
+			{Separator: true},
 			{Label: "Sync Now", Shortcut: keySync, Disabled: locked || s.server.Get() == "", OnSelect: s.sync},
 			{Label: "Lock", Shortcut: keyLock, Disabled: locked, OnSelect: s.lock},
 			{Label: "Settings…", Shortcut: keySettings, Disabled: locked, OnSelect: s.openSettings},
@@ -276,6 +288,10 @@ func (s *state) menu() []desktop.MenuItem {
 			{Role: desktop.MenuCut}, {Role: desktop.MenuCopy}, {Role: desktop.MenuPaste}, {Role: desktop.MenuSelectAll}, {Separator: true},
 			{Label: "Find in Note…", Shortcut: keyFind, Disabled: closed, OnSelect: func() { s.openFind(false) }},
 			{Label: "Replace in Note…", Shortcut: keyReplace, Disabled: closed, OnSelect: func() { s.openFind(true) }},
+		}},
+		{Label: "Help", Items: []desktop.MenuItem{
+			{Label: "Check for Updates…", Disabled: locked, OnSelect: s.openUpdate},
+			{Label: "What's New…", Disabled: locked, OnSelect: s.openNews},
 		}},
 	}
 }
@@ -346,6 +362,9 @@ func (s *state) enter(v *vault.Vault, next screen) {
 	s.show(next)
 	s.sync()
 	s.loadBackups()
+	if next == screenNotes {
+		s.tellNews()
+	}
 	go v.Tidy() // what it cannot remove now it will the next time
 }
 
@@ -388,6 +407,7 @@ func (s *state) lock() {
 	s.linking = linking{}
 	s.tagging = nil
 	s.renaming = ""
+	s.sharing = vault.Note{}
 	s.asking.Set(question{})
 	s.palette.Set(nil)
 	s.coloring = coloring{}

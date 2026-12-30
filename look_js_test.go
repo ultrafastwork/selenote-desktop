@@ -12,6 +12,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
+	"github.com/nsgo-dev/nsgo/updater"
 
 	"github.com/ultrafastwork/selenote-desktop/internal/notedoc"
 	"github.com/ultrafastwork/selenote-desktop/internal/vault"
@@ -67,6 +68,8 @@ func TestLookDark(t *testing.T)         { drawLook(t, "dark", core.AppearanceDar
 func TestLookDarkNotes(t *testing.T)    { drawLook(t, "dark", core.AppearanceDark, 1240, drawNotes) }
 func TestLookDarkMenus(t *testing.T)    { drawLook(t, "dark", core.AppearanceDark, 1240, drawMenus) }
 func TestLookDarkSidebar(t *testing.T)  { drawLook(t, "dark", core.AppearanceDark, 1240, drawSidebar) }
+func TestLookDarkShare(t *testing.T)    { drawLook(t, "dark", core.AppearanceDark, 1240, drawShare) }
+func TestLookLightShare(t *testing.T)   { drawLook(t, "light", core.AppearanceLight, 940, drawShare) }
 func TestLookLightSidebar(t *testing.T) { drawLook(t, "light", core.AppearanceLight, 940, drawSidebar) }
 func TestLookLight(t *testing.T)        { drawLook(t, "light", core.AppearanceLight, 940, nil) }
 func TestLookLightNotes(t *testing.T)   { drawLook(t, "light", core.AppearanceLight, 940, drawNotes) }
@@ -538,4 +541,40 @@ func drawSidebar(app *nsgotest.App, s *state, name string, _ time.Time, plan, re
 	app.WaitFor("id:attachment-in >> nth=0", patience)
 	app.Advance(time.Second)
 	app.Screenshot(name + "/attachment-notes")
+}
+
+// drawShare draws what new versions say of themselves, and the dialogs that take one note out.
+func drawShare(app *nsgotest.App, s *state, name string, _ time.Time, plan, _ vault.Note) {
+	found := updater.State{Available: updater.Release{Version: "0.9.0", Notes: updater.Notes{Markdown: "- **Print a note.** Or save it as a PDF.\n- See `what` is new before you download it."}}}
+	was, ran := updateStatus, runningVersion
+	updateStatus, runningVersion = func(*core.Scope) updater.State { return found }, func() string { return "0.4.0" }
+	defer func() { updateStatus, runningVersion = was, ran }()
+	app.Post(func() {
+		s.openPanel(panelNone)
+		s.update.Set(update{found: updater.Update{Release: found.Available, Size: 1000}})
+		s.openUpdate()
+	})
+	app.WaitFor("id:update-state", patience)
+	app.Advance(2 * time.Second)
+	app.Screenshot(name + "/update")
+	app.Post(func() { s.openPanel(panelNone) })
+	app.WaitForGone("id:update-state", patience)
+	for range 2 { // the sidebar is built again, as the pretended status is no signal
+		app.Post(func() { s.narrow.Set(!s.narrow.GetUntracked()) })
+		app.Advance(time.Second)
+	}
+	app.Advance(time.Second)
+	app.Screenshot(name + "/update-notice")
+	app.Post(func() { s.unread = releases(newsFiles); s.tellNews() })
+	app.WaitFor("id:close-news", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/news")
+	app.Post(func() { s.openPanel(panelNone); s.exportNote(plan.ID) })
+	app.WaitFor("id:save-note", patience)
+	app.Advance(time.Second)
+	app.Screenshot(name + "/export-note")
+	app.Post(func() { s.openPanel(panelNone); s.printNote(plan.ID) })
+	app.WaitFor("id:print", patience)
+	app.Advance(2 * time.Second)
+	app.Screenshot(name + "/print")
 }

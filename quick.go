@@ -75,6 +75,8 @@ func (s *state) quickActions() []quick {
 			}
 			add("Move this note to the trash", lucide.Trash, "", "delete,remove", func() { s.trashOpen(d) })
 		}
+		add("Export this note", lucide.Upload, "", "save,file,markdown,html,web page,share", s.shareOpen(panelExportNote))
+		add("Print this note", lucide.Printer, "", "pdf,paper", s.shareOpen(panelPrint))
 		add("Close this tab", lucide.X, "", "note", func() { s.closeTab(n.ID) })
 	}
 	add("New notebook", lucide.Notebook, "", "create,add", func() { s.nameNotebook(naming{}) })
@@ -96,6 +98,8 @@ func (s *state) quickActions() []quick {
 			add("Colors: "+l.label, l.icon, "", "theme,appearance,dark mode", func() { setLook(s.app, i) })
 		}
 	}
+	add("Check for updates", lucide.CloudDownload, "", "version,upgrade,newer", s.openUpdate)
+	add("What's new", lucide.Sparkles, "", "changes,changelog,version,release notes", s.openNews)
 	add("Settings", lucide.Settings, keySettings, "preferences,options,font,password,recovery key", s.openSettings)
 	add("Lock Selenote", lucide.Lock, keyLock, "close,sign out,password", s.lock)
 	return out

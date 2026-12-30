@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 	"github.com/nsgo-dev/nsgo/updater"
 )
@@ -15,6 +16,9 @@ type update struct {
 	found     updater.Update
 	problem   string
 }
+
+// updateStatus is what the updater knows. The drawings of the interface replace it, as a browser has no updater.
+var updateStatus = updater.Status
 
 // lookForUpdate asks whether there is a newer version.
 func (s *state) lookForUpdate() {
@@ -70,43 +74,50 @@ func (s *state) restartToUpdate() {
 	})
 }
 
-// updateItems are the rows about updates in the settings.
-func (s *state) updateItems(cx *core.Scope) []ui.SettingsItem {
-	info := core.App()
-	name := "Selenote"
-	if info.Version != "" {
-		name += " " + info.Version
-	}
-	// Untracked: a download changes the updater's status many times a second, and each would build all the settings anew.
-	if core.Untracked(cx, func() updater.Capability { return updater.CapabilityOf(s.app) }).Managed == updater.ManagedDevelopment {
-		return []ui.SettingsItem{{ID: "version", Title: name, Description: "This is a development copy, which does not update itself."}}
-	}
+// developing says that this copy was not installed and does not update itself. It is read once: a download changes the updater's status many times a second, and each would build all around it anew.
+func (s *state) developing(cx *core.Scope) bool {
+	return core.Untracked(cx, func() updater.Capability { return updater.CapabilityOf(s.app) }).Managed == updater.ManagedDevelopment
+}
 
-	about := func() string {
-		u, now := s.update.Get(), updater.Status(s.app)
-		switch {
-		case u.problem != "":
-			return u.problem
-		case now.Phase == updater.PhaseReady:
-			return "Version " + now.Available.Version + " is ready. It installs when you quit Selenote."
-		case now.Phase == updater.PhaseDownloading:
-			return "Downloading version " + now.Available.Version + "…"
-		case now.Phase == updater.PhaseInstalling:
-			return "Installing…"
-		case u.looking:
-			return "Looking for a newer version…"
-		case u.found.Found():
-			return "Version " + u.found.Version + " is available."
-		case u.installed:
-			return "This is the newest version."
-		}
-		return "Each new version is checked against Selenote's signature before it installs."
+const developmentCopy = "This is a development copy, which does not update itself."
+
+// versionName is the app's name with its version.
+func versionName() string {
+	if v := core.App().Version; v != "" {
+		return "Selenote " + v
 	}
+	return "Selenote"
+}
+
+// updateState says how far looking for a newer version or getting it is.
+func (s *state) updateState() string {
+	u, now := s.update.Get(), updateStatus(s.app)
+	switch {
+	case u.problem != "":
+		return u.problem
+	case now.Phase == updater.PhaseReady:
+		return "Version " + now.Available.Version + " is ready. It installs when you quit Selenote."
+	case now.Phase == updater.PhaseDownloading:
+		return "Downloading version " + now.Available.Version + "…"
+	case now.Phase == updater.PhaseInstalling:
+		return "Installing…"
+	case u.looking:
+		return "Looking for a newer version…"
+	case u.found.Found():
+		return "Version " + u.found.Version + " is available."
+	case u.installed:
+		return "This is the newest version."
+	}
+	return "Each new version is checked against Selenote's signature before it installs."
+}
+
+// updateButton does the next step of an update.
+func (s *state) updateButton(cx *core.Scope) core.Node {
 	button := func(text, id string, variant ui.ButtonVariant, busy bool, do func()) core.Node {
 		return ui.Button{Text: text, TestID: id, Variant: variant, Disabled: func() bool { return busy }, OnPress: do}
 	}
-	step := core.NewMemo(cx, func() updater.Phase { return updater.Status(s.app).Phase })
-	control := core.Dynamic(func(*core.Scope) core.Node {
+	step := core.NewMemo(cx, func() updater.Phase { return updateStatus(s.app).Phase })
+	return core.Dynamic(func(*core.Scope) core.Node {
 		u, phase := s.update.Get(), step.Get()
 		switch {
 		case phase == updater.PhaseReady:
@@ -120,12 +131,74 @@ func (s *state) updateItems(cx *core.Scope) []ui.SettingsItem {
 		}
 		return button("Check now", "check-update", ui.ButtonSecondary, u.looking, s.lookForUpdate)
 	})
+}
 
-	return []ui.SettingsItem{
-		{ID: "version", Title: name, DescriptionFunc: about, Keywords: []string{"version", "update", "upgrade"}, Control: control},
-		{ID: "auto-check", Title: "Check for updates", Description: "Asks GitHub once a day whether there is a newer version. Nothing about you or your notes is sent.", Keywords: []string{"automatic"},
-			Control: ui.Switch{Label: "Check for updates", TestID: "auto-check", Checked: func() bool { return updater.Status(s.app).AutomaticChecks }, OnChange: func(on bool) { updater.SetAutomaticChecks(s.app, on) }}},
-		{ID: "auto-update", Title: "Update by itself", Description: "Downloads a new version and installs it when you quit Selenote.", Keywords: []string{"automatic", "download"},
-			Control: ui.Switch{Label: "Update by itself", TestID: "auto-update", Checked: func() bool { return updater.Status(s.app).AutomaticDownloads }, Disabled: func() bool { return !updater.Status(s.app).AutomaticChecks }, OnChange: func(on bool) { updater.SetAutomaticDownloads(s.app, on) }}},
+// updateItems are the rows about updates in the settings.
+func (s *state) updateItems(cx *core.Scope) []ui.SettingsItem {
+	news := ui.SettingsItem{ID: "news", Title: "What's new", Description: "What changed in this version and in earlier ones.", Keywords: []string{"changes", "changelog", "release notes"},
+		Control: ui.Button{Text: "Show…", TestID: "show-news", Variant: ui.ButtonSecondary, OnPress: func() { s.fromSettings(s.openNews) }}}
+	if s.developing(cx) {
+		return []ui.SettingsItem{{ID: "version", Title: versionName(), Description: developmentCopy}, news}
 	}
+	return []ui.SettingsItem{
+		{ID: "version", Title: versionName(), DescriptionFunc: s.updateState, Keywords: []string{"version", "update", "upgrade"}, Control: s.updateButton(cx)},
+		news,
+		{ID: "auto-check", Title: "Check for updates", Description: "Asks GitHub once a day whether there is a newer version. Nothing about you or your notes is sent.", Keywords: []string{"automatic"},
+			Control: ui.Switch{Label: "Check for updates", TestID: "auto-check", Checked: func() bool { return updateStatus(s.app).AutomaticChecks }, OnChange: func(on bool) { updater.SetAutomaticChecks(s.app, on) }}},
+		{ID: "auto-update", Title: "Update by itself", Description: "Downloads a new version and installs it when you quit Selenote.", Keywords: []string{"automatic", "download"},
+			Control: ui.Switch{Label: "Update by itself", TestID: "auto-update", Checked: func() bool { return updateStatus(s.app).AutomaticDownloads }, Disabled: func() bool { return !updateStatus(s.app).AutomaticChecks }, OnChange: func(on bool) { updater.SetAutomaticDownloads(s.app, on) }}},
+	}
+}
+
+// openUpdate looks for a newer version, unless one is found or on its way, and shows what comes of it.
+func (s *state) openUpdate() {
+	if s.vault == nil || s.screen.GetUntracked() != screenNotes {
+		return
+	}
+	s.openPanel(panelUpdate)
+	var phase updater.Phase
+	s.app.Untrack(func() { phase = updateStatus(s.app).Phase })
+	if !s.developing(s.app) && phase == updater.PhaseIdle && !s.update.GetUntracked().found.Found() {
+		s.lookForUpdate()
+	}
+}
+
+// updatePanel is what the settings say about a newer version, without them, and what is new in it.
+func (s *state) updatePanel(cx *core.Scope) core.Node {
+	done := ui.Button{Text: "Close", TestID: "close-update", Variant: ui.ButtonSecondary, OnPress: func() { s.openPanel(panelNone) }}
+	if s.developing(cx) {
+		return s.dialog(versionName(), developmentCopy, []core.Node{done})
+	}
+	notes := core.NewMemo(cx, func() string { return updateStatus(s.app).Available.Notes.Markdown })
+	return s.dialog(versionName(), "", []core.Node{done, s.updateButton(cx)},
+		core.Text{TestID: "update-state", ContentFunc: s.updateState, Style: ui.TypeBody},
+		core.Show{When: func() bool { return notes.Get() != "" }, Then: func(*core.Scope) core.Node {
+			return core.Scroll{Style: core.Style{MaxHeight: core.Pt(300)}, Children: []core.Node{releaseNotes("update-notes", notes.Get)}}
+		}},
+	)
+}
+
+// updateNews is what the sidebar says of a newer version, "" while there is nothing to do about one.
+func (s *state) updateNews() string {
+	now := updateStatus(s.app)
+	switch {
+	case now.Phase == updater.PhaseReady:
+		return "Update ready"
+	case now.Phase == updater.PhaseIdle && now.Available.Version != "":
+		return "Update available"
+	}
+	return ""
+}
+
+// updateNotice shows updateNews at the foot of the sidebar, or as an icon in its strip.
+func (s *state) updateNotice(cx *core.Scope, strip bool) core.Node {
+	news := core.NewMemo(cx, s.updateNews)
+	return core.Show{When: func() bool { return news.Get() != "" }, Then: func(*core.Scope) core.Node {
+		if strip {
+			return ui.IconButton{Icon: lucide.CircleArrowUp, LabelFunc: news.Get, TestID: "update-notice", Tint: func() core.Color { return core.ColorAccent }, OnPress: s.openUpdate}
+		}
+		return core.View{Style: core.Style{Direction: core.Row, Padding: core.Edges{Top: 4, Bottom: 4, Left: 5}, FlexShrink: core.NoShrink}, Children: []core.Node{
+			ui.Button{TextFunc: news.Get, TestID: "update-notice", Icon: lucide.CircleArrowUp, Tint: func() core.Color { return core.ColorAccent }, Variant: ui.ButtonGhost, OnPress: s.openUpdate},
+		}}
+	}}
 }
