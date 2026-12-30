@@ -2,6 +2,7 @@ package archive
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"html/template"
 	"io"
@@ -18,9 +19,8 @@ import (
 	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
-var look = `
-:root { color-scheme: light dark }
-body { font: 16px/1.6 "Segoe UI", system-ui, sans-serif; max-width: 46rem; margin: 2.5rem auto; padding: 0 1.25rem }
+// paper is how a page looks in the light, and look adds the dark.
+var paper = `body { font: 16px/1.6 "Segoe UI", system-ui, sans-serif; max-width: 46rem; margin: 2.5rem auto; padding: 0 1.25rem }
 h1 { line-height: 1.25; margin: 0 0 .25rem }
 .about { opacity: .7; font-size: .85rem; margin: 0 0 2rem }
 p:empty::before { content: "\00a0" }
@@ -38,10 +38,12 @@ li[data-checked="true"]::before { content: "\2611" }
 .font-sans { font-family: "Segoe UI", system-ui, sans-serif }
 .font-serif { font-family: Georgia, serif }
 .font-mono { font-family: Consolas, "Cascadia Mono", monospace }
-` + looks()
+` + looks(false)
 
-// looks are the classes for the colors and sizes of text.
-func looks() string {
+var look = ":root { color-scheme: light dark }\n" + paper + looks(true)
+
+// looks are the classes for the colors and sizes of text, or for its colors in the dark.
+func looks(dim bool) string {
 	var light, dark strings.Builder
 	for _, name := range notedoc.Styles[notedoc.Ink] {
 		c := notedoc.Inks[name]
@@ -51,7 +53,10 @@ func looks() string {
 	for _, name := range notedoc.Styles[notedoc.Size] {
 		fmt.Fprintf(&light, ".%s { font-size: %gem; line-height: 1.3 }\n", notedoc.MarkName(notedoc.Size, name), notedoc.Scales[name])
 	}
-	return light.String() + "@media (prefers-color-scheme: dark) {\n" + dark.String() + "}\n"
+	if dim {
+		return "@media (prefers-color-scheme: dark) {\n" + dark.String() + "}\n"
+	}
+	return light.String()
 }
 
 // The pages allow no scripts and load nothing from the web: opening one must not tell anybody.
@@ -70,6 +75,9 @@ var pages = template.Must(template.New("").Parse(`{{define "head"}}<!DOCTYPE htm
 </ul>
 </body></html>
 {{end}}`))
+
+// errLeftOut says that a page names an attachment without having it.
+var errLeftOut = errors.New("archive: left out")
 
 type entry struct {
 	Link template.URL
@@ -130,7 +138,7 @@ func link(from, to string) string {
 	return "./" + strings.Repeat("../", strings.Count(from, "/")) + strings.Join(parts, "/")
 }
 
-// render is what a note says as HTML, and if it holds what earlier versions cannot read. file puts an attachment into the zip and returns its name there, "" for one that is missing. pageOf has the names of the notes there, by ID.
+// render is what a note says as HTML, and if it holds what earlier versions cannot read. file returns the address of an attachment, "" for one that is missing, or errLeftOut. pageOf has the names of the notes there, by ID.
 func render(schema *richeditor.Schema, n vault.Note, page string, file func(id, name string) (string, error), pageOf map[string]string) (string, bool, error) {
 	doc, err := richeditor.DocFromJSONString(schema, n.Doc)
 	if err != nil || doc == nil {
@@ -171,14 +179,16 @@ func render(schema *richeditor.Schema, n vault.Note, page string, file func(id, 
 		}
 		p, err := file(id, cmp.Or(name, "attachment"))
 		switch {
+		case errors.Is(err, errLeftOut):
+			replace(img, &html.Node{Type: html.TextNode, Data: "[Attachment: " + name + "]"})
 		case err != nil:
 			return "", false, err
 		case p == "":
 			replace(img, &html.Node{Type: html.TextNode, Data: "[Missing attachment: " + name + "]"})
 		case picture:
-			img.Attr = []html.Attribute{{Key: "src", Val: link(page, p)}, {Key: "alt", Val: name}}
+			img.Attr = []html.Attribute{{Key: "src", Val: p}, {Key: "alt", Val: name}}
 		default:
-			replace(img, anchor(link(page, p), cmp.Or(name, p)))
+			replace(img, anchor(p, cmp.Or(name, "attachment")))
 		}
 	}
 	var b strings.Builder

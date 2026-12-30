@@ -125,6 +125,15 @@ func safe(name string) string {
 
 // Export writes all notes of v to w, those in the trash too. Old versions stay behind. progress, which may be nil, hears how many notes are written.
 func Export(ctx context.Context, v *vault.Vault, w io.Writer, progress func(done, all int)) (Report, error) {
+	return writeNotes(ctx, v, v.Notes(""), false, w, progress)
+}
+
+// ExportNote writes one note as Export does. It may be for somebody else, so nothing is in it about the rest of the vault but the names of the note's notebooks.
+func ExportNote(ctx context.Context, v *vault.Vault, n vault.Note, w io.Writer) (Report, error) {
+	return writeNotes(ctx, v, []vault.Note{n}, true, w, nil)
+}
+
+func writeNotes(ctx context.Context, v *vault.Vault, all []vault.Note, alone bool, w io.Writer, progress func(done, all int)) (Report, error) {
 	var rep Report
 	schema, err := notedoc.Schema()
 	if err != nil {
@@ -136,15 +145,31 @@ func Export(ctx context.Context, v *vault.Vault, w io.Writer, progress func(done
 		return z.CreateHeader(&zip.FileHeader{Name: name, Method: method, Modified: at})
 	}
 	taken := names{"index.html": true, dataName: true, "attachments": true}
-	out := data{Selenote: firstVersion, Tags: v.PinnedTags(), Files: map[string]string{}, Notes: []note{}}
+	out := data{Selenote: firstVersion, Files: map[string]string{}, Notes: []note{}}
 	books := newShelf(v.Notebooks())
-	usual := v.DefaultNotebook()
-	for _, b := range books.all {
-		out.Notebooks = append(out.Notebooks, notebook{b.ID, b.Name, b.Description, b.Parent, b.Pinned, b.ID == usual, b.Updated})
+	if alone {
+		seen := map[string]bool{}
+		for _, id := range all[0].Notebooks {
+			for _, b := range books.up(id) {
+				if !seen[b.ID] {
+					seen[b.ID] = true
+					out.Notebooks = append(out.Notebooks, notebook{ID: b.ID, Name: b.Name, Parent: b.Parent, Updated: b.Updated})
+				}
+			}
+		}
+	} else {
+		out.Tags = v.PinnedTags()
+		usual := v.DefaultNotebook()
+		for _, b := range books.all {
+			out.Notebooks = append(out.Notebooks, notebook{b.ID, b.Name, b.Description, b.Parent, b.Pinned, b.ID == usual, b.Updated})
+		}
 	}
 	rep.Notebooks = len(out.Notebooks)
 	colorNames := map[string]string{}
 	for _, c := range v.Palette() {
+		if alone && c.ID != all[0].Color {
+			continue
+		}
 		out.Colors = append(out.Colors, color{c.ID, c.Name, c.Value})
 		colorNames[c.ID] = c.Name
 	}
@@ -182,7 +207,6 @@ func Export(ctx context.Context, v *vault.Vault, w io.Writer, progress func(done
 	}
 
 	// Every page has its name before the first is written, so that links between notes find theirs.
-	all := v.Notes("")
 	pageOf := make(map[string]string, len(all))
 	for _, n := range all {
 		dir := ""
@@ -208,7 +232,13 @@ func Export(ctx context.Context, v *vault.Vault, w io.Writer, progress func(done
 			progress(i, len(all))
 		}
 		page := pageOf[n.ID]
-		body, later, err := render(schema, n, page, file, pageOf)
+		body, later, err := render(schema, n, page, func(id, name string) (string, error) {
+			p, err := file(id, name)
+			if p != "" {
+				p = link(page, p)
+			}
+			return p, err
+		}, pageOf)
 		if err != nil {
 			return rep, err
 		}
