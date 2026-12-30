@@ -67,8 +67,10 @@ type note struct {
 	ID   string `json:"id"`
 	Page string `json:"page"` // the note's name in the zip
 	vault.Note
-	Archived bool `json:"archived,omitempty"`
-	ReadOnly bool `json:"read_only,omitempty"`
+	Archived bool           `json:"archived,omitempty"`
+	ReadOnly bool           `json:"read_only,omitempty"`
+	Reminder vault.Reminder `json:"reminder,omitzero"`
+	Expires  time.Time      `json:"expires,omitzero"`
 }
 
 // Report is what became of an export or an import.
@@ -261,7 +263,10 @@ func writeNotes(ctx context.Context, v *vault.Vault, all []vault.Note, alone boo
 		if err := writePage(f, n, books.paths(n.Notebooks), colorNames[n.Color], body); err != nil {
 			return rep, err
 		}
-		out.Notes = append(out.Notes, note{ID: n.ID, Page: page, Note: n, Archived: n.Archived, ReadOnly: n.ReadOnly})
+		if alone { // these are for the one who made them
+			n.Reminder, n.Expires = vault.Reminder{}, time.Time{}
+		}
+		out.Notes = append(out.Notes, note{ID: n.ID, Page: page, Note: n, Archived: n.Archived, ReadOnly: n.ReadOnly, Reminder: n.Reminder, Expires: n.Expires})
 		rep.Notes++
 	}
 
@@ -440,7 +445,7 @@ func Import(ctx context.Context, v *vault.Vault, r *zip.Reader, progress func(do
 		n := v.NewNote()
 		n.Title, n.Doc, n.Text, n.Tags, n.Color = from.Title, from.Doc, from.Text, from.Tags, from.Color
 		n.Pinned, n.Starred, n.Trashed = from.Pinned, from.Starred, from.Trashed
-		n.Archived, n.ReadOnly = from.Archived, from.ReadOnly
+		n.Archived, n.ReadOnly, n.Reminder, n.Expires = from.Archived, from.ReadOnly, from.Reminder, from.Expires
 		if !from.Created.IsZero() {
 			n.Created = from.Created.UTC()
 		}

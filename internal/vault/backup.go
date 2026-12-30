@@ -328,6 +328,9 @@ func (v *Vault) RestoreFrom(ctx context.Context, path, backup string, sec Secret
 			if !note.Trashed.IsZero() {
 				note.Trashed = v.now().UTC() // or it would be too old for the trash at once
 			}
+			if note.Kind == kindExpires && !readReminder(note.Title).At.After(v.now()) {
+				note.Pinned = false // the note comes back to stay
+			}
 			back.set(note)
 			if err := v.put(tx, back); err != nil {
 				return err

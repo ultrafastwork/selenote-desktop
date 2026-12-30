@@ -267,7 +267,7 @@ func TestLinkedNotes(t *testing.T) {
 func TestFlags(t *testing.T) {
 	v, to := newVault(t), newVault(t)
 	at := time.Date(2025, 2, 3, 4, 5, 6, 0, time.UTC)
-	_, err := v.Import(nil, []vault.Note{{ID: vault.NewID(), Title: "Old", Text: "a", Created: at, Archived: true, ReadOnly: true}, {ID: vault.NewID(), Title: "New", Text: "b", Created: at}})
+	_, err := v.Import(nil, []vault.Note{{ID: vault.NewID(), Title: "Old", Text: "a", Created: at, Archived: true, ReadOnly: true, Reminder: vault.Reminder{At: at, Every: "monthly"}, Expires: at.AddDate(100, 0, 0)}, {ID: vault.NewID(), Title: "New", Text: "b", Created: at}})
 	must(t, err)
 	work, err := v.AddNotebook("Work", "", "")
 	must(t, err)
@@ -279,7 +279,7 @@ func TestFlags(t *testing.T) {
 	_, err = Import(t.Context(), to, r, nil)
 	must(t, err)
 	for _, n := range to.Notes("") {
-		if old := n.Title == "Old"; n.Archived != old || n.ReadOnly != old {
+		if old := n.Title == "Old"; n.Archived != old || n.ReadOnly != old || (n.Reminder.Every == "monthly" && n.Reminder.At.Equal(at)) != old || n.Expires.Equal(at.AddDate(100, 0, 0)) != old {
 			t.Errorf("a note came back as %+v", n)
 		}
 	}

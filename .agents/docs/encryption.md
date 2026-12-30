@@ -39,6 +39,8 @@ A file is written unencrypted only when the user saves a copy or exports the not
 
 While unlocked, all notes are decrypted in memory, which is also what the search reads. There is no plaintext index on disk. The vault locks on request and after a time without input that the user chooses, from 1 minute to 1 hour, 10 minutes unless changed. A window hidden in the tray stays unlocked until then.
 
+A reminder is sealed as a note is. While locked, the app remembers when reminders come, and nothing else of them. A notification is shown by Windows, which keeps it in its own list: it says only that there is a reminder, unless the user has chosen to see titles.
+
 ## Backups
 
 A backup is a copy of `vault.db` made by SQLite, so it is encrypted exactly as the vault is and shows the same in the clear. It opens with the password or the recovery key the vault had when it was made. It also holds the account's session token, sealed; a vault made from a backup drops it and starts on this device alone.

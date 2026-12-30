@@ -96,7 +96,7 @@ type Note struct {
 	Color   string    `json:"color,omitempty"`
 	// Notebooks are the IDs of those the note is in. One that no longer exists counts for nothing.
 	Notebooks []string `json:"notebooks,omitempty"`
-	// Kind is empty for a note, kindNotebook for a notebook, whose name is Title and whose description is Text, kindTag for the shortcut of the tag in Title, kindArchived or kindReadOnly for what is so of the note in Parent, kindDefault for the choice of the notebook in Parent, kindColor for a color the user made, kindWord for a word of the user's own in Title, and kindRecovery for the wrapped vault key in Doc.
+	// Kind is empty for a note, kindNotebook for a notebook, whose name is Title and whose description is Text, kindTag for the shortcut of the tag in Title, kindArchived, kindReadOnly, kindReminder or kindExpires for what is so of the note in Parent, kindDefault for the choice of the notebook in Parent, kindColor for a color the user made, kindWord for a word of the user's own in Title, and kindRecovery for the wrapped vault key in Doc.
 	Kind   string `json:"kind,omitempty"`
 	Parent string `json:"parent,omitempty"` // the notebook a notebook is in, or the note an item is about
 	// Trashed is when the note went to the trash, zero for one that is not there.
@@ -107,14 +107,18 @@ type Note struct {
 	// Archived and ReadOnly are kept beside the note: Archive and Protect change them, and Save does not.
 	Archived bool `json:"-"`
 	ReadOnly bool `json:"-"`
+	// Reminder and Expires are kept there too, by Remind and Expire. Expires is when the note goes to the trash, zero for never.
+	Reminder Reminder  `json:"-"`
+	Expires  time.Time `json:"-"`
 
 	// gen tells an editor's copy from before a sync replaced the note.
 	gen int
 }
 
+// sameContent takes a note in the trash for the same whenever it went there: an expired one goes on each device by itself, and that is no conflict.
 func (n Note) sameContent(o Note) bool {
 	return n.sameWords(o) && n.Deleted == o.Deleted && n.Pinned == o.Pinned && n.Starred == o.Starred &&
-		n.Trashed.Equal(o.Trashed) && slices.Equal(n.Tags, o.Tags) && n.Color == o.Color && slices.Equal(n.Notebooks, o.Notebooks) &&
+		n.Trashed.IsZero() == o.Trashed.IsZero() && slices.Equal(n.Tags, o.Tags) && n.Color == o.Color && slices.Equal(n.Notebooks, o.Notebooks) &&
 		n.Kind == o.Kind && n.Parent == o.Parent
 }
 
@@ -605,7 +609,7 @@ func (v *Vault) Delete(id string) error {
 	return v.dropFlags(id)
 }
 
-// Duplicate keeps a copy of a note and returns it. It has the same tags, color, notebooks and attachments, but is no favorite, has no pin, is neither archived nor read-only, and starts a history of its own.
+// Duplicate keeps a copy of a note and returns it. It has the same tags, color, notebooks and attachments, but is no favorite, has no pin, is neither archived nor read-only, has no reminder and never expires, and starts a history of its own.
 func (v *Vault) Duplicate(id string) (Note, error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()

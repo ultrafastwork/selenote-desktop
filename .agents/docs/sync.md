@@ -27,6 +27,8 @@ A shortcut to a notebook is the notebook's pin. A tag exists only in notes, so a
 
 Whether a note is archived or read-only is an item beside it (`internal/vault/flags.go`), with `kind` `archived` or `readonly`, the note's id as its `parent`, and `pinned` for yes. It is not a field of the note: 0.1.1 drops fields it does not know when it saves a note. That version was tried with such items and keeps them through edits, syncs and backups. It shows archived notes among the others and lets read-only ones be changed. An item that says no stays, so that changing back and forth makes no new ones. As with notebooks, the server's side of two changes stays. Marking a note this way never makes a conflict copy of it.
 
+A reminder (`kind` `reminder`) and the day a note expires (`expires`) are such items too (`internal/vault/dates.go`). What they say is JSON in the `title`, a field that every version keeps: `at`, and for a reminder `every` and `done`. If two devices each made one, the first by id counts, on all devices. A repeat that a version does not know counts as no reminder. The code of 0.2.0 to 0.6.0 kept them through edits, syncs, reopening and restoring a backup.
+
 A color the user made is an item with `kind` `color`, its name as the title and its value, such as `#00897b`, as the color. A note has the item's ID as its color, where the usual colors have a name. Deleting one leaves its ID in its notes, where it counts for nothing, so no note changes. Tried with the code of 0.1.1 to 0.3.1: they keep both through edits, syncs, backups and restores, and show the note as one without a color.
 
 **New marks of a note must be stored in this way too, until no device runs 0.1.1.**
