@@ -118,34 +118,34 @@ func (s *state) findBar(cx *core.Scope, session *richeditor.Session, rev *core.S
 			at, of, _ := found()
 			return fmt.Sprintf("%d/%d", at, of)
 		}}
-		return core.View{Ref: bar, Role: core.RoleGroup, Label: "Find in note", TestID: "find-bar",
+		return core.View{Ref: bar, Role: core.RoleGroup, Label: say("Find in note"), TestID: "find-bar",
 			Style: core.Style{Position: core.Absolute, Top: core.Pt(6), Right: core.Pt(10), ZIndex: 1, Gap: 4, Padding: core.All(6), Borders: core.All(1), CornerRadius: 8,
 				ShadowColor: core.RGBA(0x000000, 0.25), ShadowRadius: 14, ShadowOffset: core.Point{Y: 4}},
 			StyleFunc: func() core.Style { return core.Style{Background: colors.Background(), BorderColor: colors.Line()} },
 			Children: []core.Node{
 				core.View{Style: row, Children: []core.Node{
-					box(cx, core.Input{Ref: s.findField, Label: "Find in note", Placeholder: "Find", TestID: "find", Value: func() string { return s.find.Get().query.Text },
+					box(cx, core.Input{Ref: s.findField, Label: say("Find in note"), Placeholder: say("Find"), TestID: "find", Value: func() string { return s.find.Get().query.Text },
 						Invalid:  func() bool { _, _, valid := found(); return !valid },
 						OnChange: func(t string) { change(func(q *notedoc.Query) { q.Text = t }) },
 						OnSubmit: func(string) { session.Run(richeditor.FindNext) }, SubmitBehavior: core.SubmitBehaviorSubmit},
-						option("Match case", "find-case", lucide.CaseSensitive, func(q *notedoc.Query) *bool { return &q.Case }),
-						option("Whole words", "find-word", lucide.WholeWord, func(q *notedoc.Query) *bool { return &q.Word }),
-						option("Regular expression", "find-regexp", lucide.Regex, func(q *notedoc.Query) *bool { return &q.Regexp }),
+						option(say("Match case"), "find-case", lucide.CaseSensitive, func(q *notedoc.Query) *bool { return &q.Case }),
+						option(say("Whole words"), "find-word", lucide.WholeWord, func(q *notedoc.Query) *bool { return &q.Word }),
+						option(say("Regular expression"), "find-regexp", lucide.Regex, func(q *notedoc.Query) *bool { return &q.Regexp }),
 						count),
 					core.View{Style: buttons, Children: []core.Node{
 						core.Show{When: session.Editable, Then: func(*core.Scope) core.Node {
-							return ui.IconButton{Icon: lucide.Pencil, Label: "Replace", Shortcut: keyReplace, Size: side, IconSize: 16, TestID: "find-replacing", Selected: replacing, Tint: tint(replacing), OnPress: func() {
+							return ui.IconButton{Icon: lucide.Pencil, Label: say("Replace"), Shortcut: keyReplace, Size: side, IconSize: 16, TestID: "find-replacing", Selected: replacing, Tint: tint(replacing), OnPress: func() {
 								s.find.Update(func(f finding) finding { f.replacing = !f.replacing; return f })
 							}}
 						}},
-						button("Previous", "shift+enter", "find-prev", lucide.ArrowUp, none, step(richeditor.FindPrev)),
-						button("Next", "enter", "find-next", lucide.ArrowDown, none, step(richeditor.FindNext)),
-						button("Close", "escape", "find-close", lucide.X, nil, s.closeFind),
+						button(say("Previous"), "shift+enter", "find-prev", lucide.ArrowUp, none, step(richeditor.FindPrev)),
+						button(say("Next"), "enter", "find-next", lucide.ArrowDown, none, step(richeditor.FindNext)),
+						button(say("Close"), "escape", "find-close", lucide.X, nil, s.closeFind),
 					}},
 				}},
 				core.Show{When: replacing, Then: func(cx *core.Scope) core.Node {
 					return core.View{Style: row, Children: []core.Node{
-						box(cx, core.Input{Label: "Replace with", Placeholder: "Replace with", TestID: "replace", Value: func() string { return s.find.Get().query.Replace },
+						box(cx, core.Input{Label: say("Replace with"), Placeholder: say("Replace with"), TestID: "replace", Value: func() string { return s.find.Get().query.Replace },
 							OnChange: func(t string) {
 								f := s.find.GetUntracked()
 								f.query.Replace = t
@@ -154,8 +154,8 @@ func (s *state) findBar(cx *core.Scope, session *richeditor.Session, rev *core.S
 							},
 							OnSubmit: func(string) { session.Run(richeditor.ReplaceNext) }, SubmitBehavior: core.SubmitBehaviorSubmit}),
 						core.View{Style: buttons, Children: []core.Node{
-							button("Replace this one", "", "replace-one", lucide.Replace, none, step(richeditor.ReplaceNext)),
-							button("Replace all", "", "replace-all", lucide.ReplaceAll, none, func() { s.replaceAll(session) }),
+							button(say("Replace this one"), "", "replace-one", lucide.Replace, none, step(richeditor.ReplaceNext)),
+							button(say("Replace all"), "", "replace-all", lucide.ReplaceAll, none, func() { s.replaceAll(session) }),
 						}},
 					}}
 				}},

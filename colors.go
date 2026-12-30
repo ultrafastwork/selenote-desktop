@@ -125,7 +125,7 @@ func (s *state) colorItems(ids func() []string) core.Node {
 		for _, c := range own {
 			out = append(out, item(c.ID, "color-own"))
 		}
-		return append(out, ui.MenuSeparator{}, ui.MenuItem{Text: "New color…", Icon: lucide.Plus, TestID: "new-color", OnSelect: func() { s.openColor(coloring{notes: ids()}) }})
+		return append(out, ui.MenuSeparator{}, ui.MenuItem{Text: say("New color…"), Icon: lucide.Plus, TestID: "new-color", OnSelect: func() { s.openColor(coloring{notes: ids()}) }})
 	})
 }
 
@@ -137,9 +137,9 @@ func (s *state) openColor(c coloring) {
 // colorMenu is the menu of one of the user's own colors in the sidebar.
 func (s *state) colorMenu(id string) []core.Node {
 	return []core.Node{
-		ui.MenuItem{Text: "Edit…", Icon: lucide.Pencil, TestID: "edit-color", OnSelect: func() { s.openColor(coloring{id: id}) }},
+		ui.MenuItem{Text: say("Edit…"), Icon: lucide.Pencil, TestID: "edit-color", OnSelect: func() { s.openColor(coloring{id: id}) }},
 		ui.MenuSeparator{},
-		ui.MenuItem{Text: "Delete…", Icon: lucide.Trash, TestID: "delete-color", Variant: ui.MenuItemDanger, OnSelect: func() { s.askColor(id) }},
+		ui.MenuItem{Text: say("Delete…"), Icon: lucide.Trash, TestID: "delete-color", Variant: ui.MenuItemDanger, OnSelect: func() { s.askColor(id) }},
 	}
 }
 
@@ -148,7 +148,7 @@ func (s *state) askColor(id string) {
 	if !ok {
 		return
 	}
-	s.asking.Set(question{open: true, title: "Delete the color " + c.Name + "?", about: "Notes with this color are left without one. The notes themselves stay.", action: "Delete", do: func() {
+	s.asking.Set(question{open: true, title: sayf("Delete the color %s?", c.Name), about: say("Notes with this color are left without one. The notes themselves stay."), action: say("Delete"), do: func() {
 		s.changePalette(func() error { return s.vault.DeleteColor(id) })
 	}})
 }
@@ -168,9 +168,9 @@ func (s *state) changePalette(change func() error) {
 func (s *state) colorPanel(cx *core.Scope) core.Node {
 	about := s.coloring
 	now, _ := colorByID(about.id, s.palette.GetUntracked())
-	title, action, start := "New color", "Create", core.RGB(0x00897b)
+	title, action, start := say("New color"), say("Create"), core.RGB(0x00897b)
 	if now.ID != "" {
-		title, action, start = "Edit color", "Save", parseHex(now.Value)
+		title, action, start = say("Edit color"), say("Save"), parseHex(now.Value)
 	}
 	name, value := core.NewSignal(cx, now.Name), core.NewSignal(cx, start)
 	save := func() {
@@ -178,10 +178,10 @@ func (s *state) colorPanel(cx *core.Scope) core.Node {
 		same := func(other string) bool { return strings.EqualFold(other, to) }
 		switch {
 		case to == "":
-			s.problem.Set("Give the color a name.")
+			s.problem.Set(say("Give the color a name."))
 			return
 		case slices.ContainsFunc(vault.Colors, same), slices.ContainsFunc(s.palette.GetUntracked(), func(c vault.Color) bool { return c.ID != now.ID && same(c.Name) }):
-			s.problem.Set("There is a color with this name already.")
+			s.problem.Set(say("There is a color with this name already."))
 			return
 		}
 		hex := hexColor(value.GetUntracked())
@@ -205,7 +205,7 @@ func (s *state) colorPanel(cx *core.Scope) core.Node {
 		s.syncIn(syncDelay)
 	}
 	return s.dialog(title, "", []core.Node{s.cancel(), s.submit(action, "save-color", save)},
-		s.field("Name", "color-name", name, false, true, save),
+		s.field(say("Name"), "color-name", name, false, true, save),
 		ui.ColorPicker{TestID: "color-value", NoAlpha: true, Value: value.Get, OnChange: func(c core.Color, _ string) { value.Set(c) }, Style: core.Style{Width: core.Pct(100)}},
 		s.issue(cx),
 	)

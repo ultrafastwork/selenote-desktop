@@ -5,7 +5,6 @@ import (
 	"cmp"
 	"encoding/base64"
 	"errors"
-	"fmt"
 	"html/template"
 	"net/http"
 	"strings"
@@ -48,7 +47,7 @@ func Page(v *vault.Vault, n vault.Note, name string, onPaper bool) (page []byte,
 	file := func(id, name string) (string, error) {
 		data, err := v.File(id)
 		if errors.Is(err, vault.ErrNoFile) {
-			problems = append(problems, fmt.Sprintf("The attachment %q is not on this device yet.", name))
+			problems = append(problems, Say("The attachment %q is not on this device yet.", name))
 			return "", nil
 		}
 		if err != nil {

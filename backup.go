@@ -25,8 +25,8 @@ const (
 )
 
 var (
-	backupTimes = []choice[string]{{"", "Never"}, {"day", "Every day"}, {"week", "Every week"}, {"month", "Every month"}}
-	keepCounts  = []choice[int]{{3, "3 backups"}, {5, "5 backups"}, {10, "10 backups"}, {30, "30 backups"}}
+	backupTimes = []choice[string]{{"", later("Never")}, {"day", later("Every day")}, {"week", later("Every week")}, {"month", later("Every month")}}
+	keepCounts  = []choice[int]{{3, later("3 backups")}, {5, later("5 backups")}, {10, later("10 backups")}, {30, later("30 backups")}}
 )
 
 var errBackupFolder = errors.New("the backup folder is missing")
@@ -206,7 +206,7 @@ func (s *state) backUp(asked bool) {
 // chooseBackupDir asks for the folder and then runs next.
 func (s *state) chooseBackupDir(next func()) {
 	v := s.vault
-	s.window.PickDirectories(core.PickDirectoriesOptions{Title: "Choose a folder for the backups", Button: "Use this folder", Write: true}, func(dirs []core.Directory, err error) {
+	s.window.PickDirectories(core.PickDirectoriesOptions{Title: say("Choose a folder for the backups"), Button: say("Use this folder"), Write: true}, func(dirs []core.Directory, err error) {
 		switch {
 		case err != nil:
 			s.problem.Set(explain(err))
@@ -245,38 +245,38 @@ func (s *state) backupStatus() string {
 	b := s.backups.Get()
 	switch {
 	case s.backingUp.Get():
-		return "Backing up…"
+		return say("Backing up…")
 	case s.backupIssue.Get() != "":
 		return s.backupIssue.Get()
 	case b.Last.IsZero():
-		return "No backup yet."
+		return say("No backup yet.")
 	}
 	p, at := s.prefs.Get(), b.Last.Local()
-	return "The last one was made on " + p.day(at) + " at " + p.clock(at) + "."
+	return sayf("The last one was made on %s at %s.", p.day(at), p.clock(at))
 }
 
 func (s *state) backupItems(button func(text, id string, do func()) core.Node) []ui.SettingsItem {
 	return []ui.SettingsItem{
-		{ID: "backup-every", Title: "Automatic backups", Description: "Saves an encrypted copy of all your notes and attachments while Selenote is open, if something changed.", Keywords: []string{"schedule", "copy"},
-			Control: pick("Automatic backups", "backup-every", backupTimes, func() string { return s.backups.Get().Every }, s.scheduleBackups)},
-		{ID: "backup-folder", Title: "Backup folder", DescriptionFunc: func() string {
+		{ID: "backup-every", Title: say("Automatic backups"), Description: say("Saves an encrypted copy of all your notes and attachments while Selenote is open, if something changed."), Keywords: []string{"schedule", "copy"},
+			Control: pick(say("Automatic backups"), "backup-every", translated(backupTimes), func() string { return s.backups.Get().Every }, s.scheduleBackups)},
+		{ID: "backup-folder", Title: say("Backup folder"), DescriptionFunc: func() string {
 			if dir := s.backups.Get().Dir; dir != "" {
 				return dir
 			}
-			return "Best on another drive or in a synced folder. A copy on this drive is lost with it."
-		}, Control: ui.Button{Text: "Choose…", TestID: "backup-folder", Variant: ui.ButtonSecondary, OnPress: func() { s.chooseBackupDir(s.autoBackup) }}},
-		{ID: "backup-keep", Title: "Backups to keep", Description: "A new backup replaces the oldest one that this device made.",
-			Control: pick("Backups to keep", "backup-keep", keepCounts, func() int { return s.backups.Get().Keep }, func(n int) { s.setBackups(func(b *vault.Backups) { b.Keep = n }) })},
-		{ID: "backup-now", Title: "Back up now", DescriptionFunc: s.backupStatus,
-			Control: ui.Button{Text: "Back up", TestID: "backup-now", Variant: ui.ButtonSecondary, Busy: s.backingUp.Get, OnPress: func() {
+			return say("Best on another drive or in a synced folder. A copy on this drive is lost with it.")
+		}, Control: ui.Button{Text: say("Choose…"), TestID: "backup-folder", Variant: ui.ButtonSecondary, OnPress: func() { s.chooseBackupDir(s.autoBackup) }}},
+		{ID: "backup-keep", Title: say("Backups to keep"), Description: say("A new backup replaces the oldest one that this device made."),
+			Control: pick(say("Backups to keep"), "backup-keep", translated(keepCounts), func() int { return s.backups.Get().Keep }, func(n int) { s.setBackups(func(b *vault.Backups) { b.Keep = n }) })},
+		{ID: "backup-now", Title: say("Back up now"), DescriptionFunc: s.backupStatus,
+			Control: ui.Button{Text: say("Back up"), TestID: "backup-now", Variant: ui.ButtonSecondary, Busy: s.backingUp.Get, OnPress: func() {
 				if s.backups.GetUntracked().Dir == "" {
 					s.chooseBackupDir(func() { s.backUp(true) })
 					return
 				}
 				s.backUp(true)
 			}}},
-		{ID: "backup-restore", Title: "Restore from a backup", Description: "Brings back notes that are gone. It removes and changes nothing you have now.", Keywords: []string{"recover", "lost"},
-			Control: button("Restore…", "backup-restore", func() { s.openPanel(panelRestore) })},
+		{ID: "backup-restore", Title: say("Restore from a backup"), Description: say("Brings back notes that are gone. It removes and changes nothing you have now."), Keywords: []string{"recover", "lost"},
+			Control: button(say("Restore…"), "backup-restore", func() { s.openPanel(panelRestore) })},
 	}
 }
 
@@ -292,8 +292,8 @@ func newBackupForm(cx *core.Scope) backupForm {
 
 func (s *state) backupFile(f backupForm) core.Node {
 	return core.View{Style: core.Style{Gap: 6}, Children: []core.Node{
-		ui.Button{Text: "Choose backup…", TestID: "choose-backup", Variant: ui.ButtonSecondary, Disabled: s.busy.Get, OnPress: func() {
-			s.window.PickFiles(core.PickFilesOptions{Types: []string{backupSuffix}, TypesName: "Selenote backups", Title: "Choose a backup"}, func(files []core.File, err error) {
+		ui.Button{Text: say("Choose backup…"), TestID: "choose-backup", Variant: ui.ButtonSecondary, Disabled: s.busy.Get, OnPress: func() {
+			s.window.PickFiles(core.PickFilesOptions{Types: []string{backupSuffix}, TypesName: say("Selenote backups"), Title: say("Choose a backup")}, func(files []core.File, err error) {
 				if err != nil {
 					s.problem.Set(explain(err))
 				} else if len(files) > 0 {
@@ -311,9 +311,9 @@ func (s *state) backupFile(f backupForm) core.Node {
 func (s *state) backupSwitch(f backupForm) core.Node {
 	return core.Dynamic(func(*core.Scope) core.Node {
 		if f.byKey.Get() {
-			return link("Use the password", "backup-by-password", func() { s.problem.Set(""); f.byKey.Set(false) })
+			return link(say("Use the password"), "backup-by-password", func() { s.problem.Set(""); f.byKey.Set(false) })
 		}
-		return link("I forgot the password", "backup-by-key", func() { s.problem.Set(""); f.byKey.Set(true) })
+		return link(say("I forgot the password"), "backup-by-key", func() { s.problem.Set(""); f.byKey.Set(true) })
 	})
 }
 
@@ -322,7 +322,7 @@ func (s *state) restorePanel(cx *core.Scope) core.Node {
 	f, report := newBackupForm(cx), core.NewSignal(cx, "")
 	restore := func() {
 		if f.file.GetUntracked() == "" {
-			s.problem.Set("Choose a backup first.")
+			s.problem.Set(say("Choose a backup first."))
 			return
 		}
 		v, file := s.vault, f.file.GetUntracked()
@@ -345,17 +345,17 @@ func (s *state) restorePanel(cx *core.Scope) core.Node {
 	}
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		if text := report.Get(); text != "" {
-			return s.dialog("Restore finished", "", []core.Node{ui.Button{Text: "Done", TestID: "restore-done", OnPress: func() { s.openPanel(panelNone) }}},
+			return s.dialog(say("Restore finished"), "", []core.Node{ui.Button{Text: say("Done"), TestID: "restore-done", OnPress: func() { s.openPanel(panelNone) }}},
 				core.Text{TestID: "restore-report", Content: text, Selectable: core.SelectableOn, Style: ui.TypeBody})
 		}
-		return s.dialog("Restore from a backup", "Notes that are gone come back. Notes that changed since stay as they are now, and what the backup has of them goes to their version history.",
-			[]core.Node{s.cancel(), s.submit("Restore", "restore", restore)},
+		return s.dialog(say("Restore from a backup"), say("Notes that are gone come back. Notes that changed since stay as they are now, and what the backup has of them goes to their version history."),
+			[]core.Node{s.cancel(), s.submit(say("Restore"), "restore", restore)},
 			s.backupFile(f),
 			core.Dynamic(func(cx *core.Scope) core.Node {
 				if f.byKey.Get() {
-					return s.field("Recovery key when it was made", "recovery", f.recovery, false, false, restore)
+					return s.field(say("Recovery key when it was made"), "recovery", f.recovery, false, false, restore)
 				}
-				return s.field("Password when it was made", "password", f.password, true, false, restore)
+				return s.field(say("Password when it was made"), "password", f.password, true, false, restore)
 			}),
 			s.issue(cx),
 			s.backupSwitch(f),
@@ -365,11 +365,11 @@ func (s *state) restorePanel(cx *core.Scope) core.Node {
 
 func describeRestored(r vault.Restored) string {
 	if r.Notes+r.Notebooks+r.Changed == 0 {
-		return "Nothing was missing: every note in the backup is here."
+		return say("Nothing was missing: every note in the backup is here.")
 	}
-	out := "Brought back " + plural(r.Notes, "note") + ", " + plural(r.Notebooks, "notebook") + " and " + plural(r.Files, "attachment") + "."
+	out := sayf("Brought back %s, %s and %s.", plural(r.Notes, "note"), plural(r.Notebooks, "notebook"), plural(r.Files, "attachment"))
 	if r.Changed > 0 {
-		out += "\n\nChanged since the backup and left as now: " + plural(r.Changed, "note") + ". Their version history has the text from the backup."
+		out += "\n\n" + sayf("Changed since the backup and left as now: %s. Their version history has the text from the backup.", plural(r.Changed, "note"))
 	}
 	return out
 }
@@ -380,7 +380,7 @@ func (s *state) restoreScreen(cx *core.Scope) core.Node {
 	restore := func() {
 		file, sec := f.file.GetUntracked(), vault.Secret{Password: f.password.GetUntracked()}
 		if file == "" {
-			s.problem.Set("Choose a backup first.")
+			s.problem.Set(say("Choose a backup first."))
 			return
 		}
 		if f.byKey.GetUntracked() {
@@ -389,7 +389,7 @@ func (s *state) restoreScreen(cx *core.Scope) core.Node {
 				return
 			}
 			if sec.Password != repeat.GetUntracked() {
-				s.problem.Set("The two passwords differ.")
+				s.problem.Set(say("The two passwords differ."))
 				return
 			}
 		}
@@ -406,21 +406,21 @@ func (s *state) restoreScreen(cx *core.Scope) core.Node {
 			return nil
 		}, func() { s.enter(v, screenNotes) })
 	}
-	return s.card(cx, "Restore a backup", "Choose a file that Selenote's automatic backups made. If you sync and your server still works, go back and sign in instead: it has your latest notes.",
+	return s.card(cx, say("Restore a backup"), say("Choose a file that Selenote's automatic backups made. If you sync and your server still works, go back and sign in instead: it has your latest notes."),
 		s.backupFile(f),
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			if f.byKey.Get() {
 				return core.View{Style: core.Style{Gap: 14}, Children: []core.Node{
-					s.field("Recovery key when it was made", "recovery", f.recovery, false, false, restore),
-					s.field("New password", "password", f.password, true, false, restore),
-					s.field("Repeat password", "repeat", repeat, true, false, restore),
+					s.field(say("Recovery key when it was made"), "recovery", f.recovery, false, false, restore),
+					s.field(say("New password"), "password", f.password, true, false, restore),
+					s.field(say("Repeat password"), "repeat", repeat, true, false, restore),
 				}}
 			}
-			return s.field("Password when it was made", "password", f.password, true, false, restore)
+			return s.field(say("Password when it was made"), "password", f.password, true, false, restore)
 		}),
 		s.issue(cx),
-		s.submit("Restore", "restore", restore),
+		s.submit(say("Restore"), "restore", restore),
 		s.backupSwitch(f),
-		link("Back", "back", func() { s.show(screenWelcome) }),
+		link(say("Back"), "back", func() { s.show(screenWelcome) }),
 	)
 }

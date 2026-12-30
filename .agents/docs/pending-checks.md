@@ -20,6 +20,8 @@ What was new in 0.4.0 and 0.5.0 passed by hand on 2026-12-30, in dark, in a tria
 
 Not tried there: a press on the arrow button at the foot of the sidebar, a sheet from a real printer, exporting a note as Markdown or a Selenote file, renaming a tag to a new name, deleting a tag or a color to the end, and saving a copy from the list of attachments. After that try the print dialog was changed to open the print window by itself: that was seen to work, but nothing was printed from it again. All but the printer pass without windows.
 
+What was new in 0.6.0 was not tried in a real window at all: the right-click menu in a note with the suggestions of Windows, adding a word, the languages to check, the themes, the size of text with Ctrl and +, - or 0, choosing toolbar buttons, a smaller picture, and changing the language with the settings open, with the tray menu after it.
+
 A screenshot by an agent's desktop tools leaves out the web view until `msedgewebview2.exe` is allowed too: the page to print then looks empty.
 
 These need the user:

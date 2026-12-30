@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -15,12 +14,12 @@ import (
 func (s *state) tagMenu(name string, pinned func() bool) []core.Node {
 	return []core.Node{
 		s.pinItem(tagPrefix+name, pinned),
-		ui.MenuItem{Text: "Rename…", Icon: lucide.Pencil, TestID: "rename-tag", OnSelect: func() {
+		ui.MenuItem{Text: say("Rename…"), Icon: lucide.Pencil, TestID: "rename-tag", OnSelect: func() {
 			s.renaming = name
 			s.openPanel(panelTagName)
 		}},
 		ui.MenuSeparator{},
-		ui.MenuItem{Text: "Delete…", Icon: lucide.Trash, TestID: "delete-tag", Variant: ui.MenuItemDanger, OnSelect: func() {
+		ui.MenuItem{Text: say("Delete…"), Icon: lucide.Trash, TestID: "delete-tag", Variant: ui.MenuItemDanger, OnSelect: func() {
 			if s.flushed() {
 				s.askTag(name, "")
 			}
@@ -45,14 +44,14 @@ func (s *state) tagNamePanel(cx *core.Scope) core.Node {
 			s.openPanel(panelNone)
 			return
 		case len(to) == 0:
-			s.problem.Set("Write a name for the tag.")
+			s.problem.Set(say("Write a name for the tag."))
 			return
 		case strings.Contains(to[0], ","):
-			s.problem.Set("A tag cannot have a comma in it.")
+			s.problem.Set(say("A tag cannot have a comma in it."))
 			return
 		}
 		if !s.flushed() {
-			s.problem.Set("The open note could not be saved. " + s.saveErr.GetUntracked())
+			s.problem.Set(sayf("The open note could not be saved. %s", s.saveErr.GetUntracked()))
 			return
 		}
 		s.openPanel(panelNone)
@@ -62,8 +61,8 @@ func (s *state) tagNamePanel(cx *core.Scope) core.Node {
 		}
 		s.changeTag(from, to[0])
 	}
-	return s.dialog("Rename tag", "The new name shows in all notes that have this tag.", []core.Node{s.cancel(), s.submit("Rename", "save-tag-name", rename)},
-		s.field("Name", "tag-new-name", name, false, true, rename),
+	return s.dialog(say("Rename tag"), say("The new name shows in all notes that have this tag."), []core.Node{s.cancel(), s.submit(say("Rename"), "save-tag-name", rename)},
+		s.field(say("Name"), "tag-new-name", name, false, true, rename),
 		s.issue(cx),
 	)
 }
@@ -98,11 +97,11 @@ func (s *state) changeTag(from, to string) {
 // askTag asks before two tags become one, or one is deleted.
 func (s *state) askTag(from, to string) {
 	notes := func(name string) string { return plural(s.vault.Tagged(name), "note") }
-	q := question{open: true, title: "Delete #" + from + "?", action: "Delete", do: func() { s.changeTag(from, to) },
-		about: "It comes off " + notes(from) + ", counting the archive and the trash. The notes themselves stay."}
+	q := question{open: true, title: sayf("Delete #%s?", from), action: say("Delete"), do: func() { s.changeTag(from, to) },
+		about: sayf("It comes off %s, counting the archive and the trash. The notes themselves stay.", notes(from))}
 	if to != "" {
-		q.title, q.action = "Combine #"+from+" with #"+to+"?", "Combine"
-		q.about = fmt.Sprintf("There is a tag #%s already, on %s. The %s with #%s will have it too, and nothing tells them apart afterwards.", to, notes(to), notes(from), from)
+		q.title, q.action = sayf("Combine #%s with #%s?", from, to), say("Combine")
+		q.about = sayf("There is a tag #%s already, on %s. The %s with #%s will have it too, and nothing tells them apart afterwards.", to, notes(to), notes(from), from)
 	}
 	s.asking.Set(q)
 }

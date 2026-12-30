@@ -20,6 +20,7 @@ import (
 	"github.com/ultrafastwork/selenote-desktop/internal/crypt"
 	"github.com/ultrafastwork/selenote-desktop/internal/notesnook"
 	"github.com/ultrafastwork/selenote-desktop/internal/remote"
+	"github.com/ultrafastwork/selenote-desktop/internal/spell"
 	"github.com/ultrafastwork/selenote-desktop/internal/vault"
 )
 
@@ -148,6 +149,7 @@ type state struct {
 	notice                    *core.Signal[string] // what went wrong with an attachment
 
 	prefs     *core.Signal[prefs]
+	told      *core.Signal[int]    // counts the changes of language, for which the window is built again
 	page      *core.Signal[string] // of the settings
 	shorten   *core.Signal[shorten]
 	tray      *desktop.Tray // nil unless the user wants one
@@ -227,6 +229,7 @@ func start(app *core.Scope, path string) *state {
 		syncing:        core.NewSignal(app, false),
 		prefs:          core.NewSignal(app, loadPrefs(app)),
 		page:           core.NewSignal(app, pageAppearance),
+		told:           core.NewSignal(app, 0),
 		shorten:        core.NewSignal(app, shorten{}),
 		backups:        core.NewSignal(app, checkedBackups(vault.Backups{})),
 		backingUp:      core.NewSignal(app, false),
@@ -237,6 +240,7 @@ func start(app *core.Scope, path string) *state {
 	if vault.Exists(path) {
 		s.screen.Set(screenUnlock)
 	}
+	s.followLanguage()
 	s.findNews()
 	s.followLooks()
 	app.SetAppearance(looks[look(app)].mode)
@@ -269,39 +273,40 @@ const (
 )
 
 func (s *state) menu() []desktop.MenuItem {
+	s.told.Get()
 	locked := s.screen.Get() != screenNotes
 	closed := locked || !s.showing.Get()
 	return []desktop.MenuItem{
-		{Label: "File", Items: []desktop.MenuItem{
-			{Label: "New Note", Shortcut: keyNew, Disabled: locked, OnSelect: s.newNote},
-			{Label: "Quick Search…", Shortcut: keyQuick, Disabled: locked, OnSelect: s.openQuick},
-			{Label: "Attachments…", Disabled: locked, OnSelect: s.openAttached},
-			{Label: "Import Notes…", Disabled: locked, OnSelect: s.openImport},
-			{Label: "Export Notes…", Disabled: locked, OnSelect: s.openExport},
+		{Label: say("File"), Items: []desktop.MenuItem{
+			{Label: say("New Note"), Shortcut: keyNew, Disabled: locked, OnSelect: s.newNote},
+			{Label: say("Quick Search…"), Shortcut: keyQuick, Disabled: locked, OnSelect: s.openQuick},
+			{Label: say("Attachments…"), Disabled: locked, OnSelect: s.openAttached},
+			{Label: say("Import Notes…"), Disabled: locked, OnSelect: s.openImport},
+			{Label: say("Export Notes…"), Disabled: locked, OnSelect: s.openExport},
 			{Separator: true},
-			{Label: "Export This Note…", Disabled: closed, OnSelect: s.shareOpen(panelExportNote)},
-			{Label: "Print This Note…", Disabled: closed, OnSelect: s.shareOpen(panelPrint)},
+			{Label: say("Export This Note…"), Disabled: closed, OnSelect: s.shareOpen(panelExportNote)},
+			{Label: say("Print This Note…"), Disabled: closed, OnSelect: s.shareOpen(panelPrint)},
 			{Separator: true},
-			{Label: "Sync Now", Shortcut: keySync, Disabled: locked || s.server.Get() == "", OnSelect: s.sync},
-			{Label: "Lock", Shortcut: keyLock, Disabled: locked, OnSelect: s.lock},
-			{Label: "Settings…", Shortcut: keySettings, Disabled: locked, OnSelect: s.openSettings},
+			{Label: say("Sync Now"), Shortcut: keySync, Disabled: locked || s.server.Get() == "", OnSelect: s.sync},
+			{Label: say("Lock"), Shortcut: keyLock, Disabled: locked, OnSelect: s.lock},
+			{Label: say("Settings…"), Shortcut: keySettings, Disabled: locked, OnSelect: s.openSettings},
 			{Separator: true},
-			{Role: desktop.MenuQuit},
+			{Label: say("Quit Selenote"), Role: desktop.MenuQuit},
 		}},
-		{Label: "Edit", Items: []desktop.MenuItem{
+		{Label: say("Edit"), Items: []desktop.MenuItem{
 			{Role: desktop.MenuUndo}, {Role: desktop.MenuRedo}, {Separator: true},
 			{Role: desktop.MenuCut}, {Role: desktop.MenuCopy}, {Role: desktop.MenuPaste}, {Role: desktop.MenuSelectAll}, {Separator: true},
-			{Label: "Find in Note…", Shortcut: keyFind, Disabled: closed, OnSelect: func() { s.openFind(false) }},
-			{Label: "Replace in Note…", Shortcut: keyReplace, Disabled: closed, OnSelect: func() { s.openFind(true) }},
+			{Label: say("Find in Note…"), Shortcut: keyFind, Disabled: closed, OnSelect: func() { s.openFind(false) }},
+			{Label: say("Replace in Note…"), Shortcut: keyReplace, Disabled: closed, OnSelect: func() { s.openFind(true) }},
 		}},
-		{Label: "View", Items: []desktop.MenuItem{
-			{Label: "Larger Text", Shortcut: keyLarger, OnSelect: func() { s.zoomBy(1) }},
-			{Label: "Smaller Text", Shortcut: keySmaller, OnSelect: func() { s.zoomBy(-1) }},
-			{Label: "Usual Text Size", Shortcut: keyUsual, OnSelect: s.zoomBack},
+		{Label: say("View"), Items: []desktop.MenuItem{
+			{Label: say("Larger Text"), Shortcut: keyLarger, OnSelect: func() { s.zoomBy(1) }},
+			{Label: say("Smaller Text"), Shortcut: keySmaller, OnSelect: func() { s.zoomBy(-1) }},
+			{Label: say("Usual Text Size"), Shortcut: keyUsual, OnSelect: s.zoomBack},
 		}},
-		{Label: "Help", Items: []desktop.MenuItem{
-			{Label: "Check for Updates…", Disabled: locked, OnSelect: s.openUpdate},
-			{Label: "What's New…", Disabled: locked, OnSelect: s.openNews},
+		{Label: say("Help"), Items: []desktop.MenuItem{
+			{Label: say("Check for Updates…"), Disabled: locked, OnSelect: s.openUpdate},
+			{Label: say("What's New…"), Disabled: locked, OnSelect: s.openNews},
 		}},
 	}
 }
@@ -484,7 +489,7 @@ func (s *state) refreshAccount() {
 	s.email.Set(email)
 	s.signedOut.Set(false)
 	if !ok {
-		s.status.Set("On this device only")
+		s.status.Set(say("On this device only"))
 	}
 }
 
@@ -812,7 +817,7 @@ func (s *state) sync() {
 	}
 	s.flush()
 	s.syncing.Set(true)
-	s.status.Set("Syncing…")
+	s.status.Set(say("Syncing…"))
 	v, ctx := s.vault, s.session
 	go func() {
 		changed, err := v.Sync(ctx)
@@ -839,13 +844,13 @@ func (s *state) synced(v *vault.Vault, changed bool, err error) {
 	switch {
 	case err == nil:
 		s.signedOut.Set(false)
-		s.status.Set("Synced " + s.prefs.GetUntracked().clock(time.Now()))
+		s.status.Set(sayf("Synced %s", s.prefs.GetUntracked().clock(time.Now())))
 		if again {
 			next = 0
 		}
 	case remote.IsUnauthorized(err):
 		s.signedOut.Set(true)
-		s.status.Set("Signed out. Your notes stay on this device.")
+		s.status.Set(say("Signed out. Your notes stay on this device."))
 		if s.panel.GetUntracked() == panelNone && s.screen.GetUntracked() == screenNotes {
 			s.openPanel(panelReconnect)
 		}
@@ -879,40 +884,42 @@ func explain(err error) string {
 	var re *remote.Error
 	switch {
 	case errors.Is(err, vault.ErrWrongPassword):
-		return "That password is not right."
+		return say("That password is not right.")
 	case errors.Is(err, vault.ErrWrongRecovery):
-		return "That is not this vault's recovery key."
+		return say("That is not this vault's recovery key.")
 	case errors.Is(err, vault.ErrShortPassword):
-		return "Use at least 10 characters."
+		return say("Use at least 10 characters.")
 	case errors.Is(err, vault.ErrTooLarge):
-		return "This note is too large. Shorten it or split it."
+		return say("This note is too large. Shorten it or split it.")
 	case errors.Is(err, vault.ErrFileTooLarge):
-		return "Files can be up to 50 MB."
+		return say("Files can be up to 50 MB.")
 	case errors.Is(err, zip.ErrFormat), errors.Is(err, notesnook.ErrNotExport):
-		return "This is not a zip file of exported notes. A Notesnook backup (.nnbackupz) does not work here."
+		return say("This is not a zip file of exported notes. A Notesnook backup (.nnbackupz) does not work here.")
+	case errors.Is(err, spell.ErrUnavailable):
+		return say("This computer has no spell checker.")
 	case errors.Is(err, vault.ErrNotBackup):
-		return "This is not a Selenote backup, or it is damaged."
+		return say("This is not a Selenote backup, or it is damaged.")
 	case errors.Is(err, errBackupFolder):
-		return "The backup folder cannot be found. Is its drive connected?"
+		return say("The backup folder cannot be found. Is its drive connected?")
 	case errors.Is(err, archive.ErrNewer):
-		return "A newer version of Selenote made this file. Update Selenote to import it."
+		return say("A newer version of Selenote made this file. Update Selenote to import it.")
 	case errors.Is(err, vault.ErrTampered):
-		return "Sync stopped: the server sent data that does not match this vault."
+		return say("Sync stopped: the server sent data that does not match this vault.")
 	case errors.Is(err, crypt.ErrWeakKDF):
-		return "The server asked for unsafe encryption settings, so your password was not used."
+		return say("The server asked for unsafe encryption settings, so your password was not used.")
 	case errors.Is(err, remote.ErrInsecure):
-		return "The server address must start with https://."
+		return say("The server address must start with https://.")
 	case errors.As(err, &re):
 		if re.Status == http.StatusUnauthorized {
-			return "The server did not accept these details."
+			return say("The server did not accept these details.")
 		}
 		return re.Message
 	case errors.Is(err, context.Canceled):
-		return "Cancelled."
+		return say("Cancelled.")
 	}
 	var ne interface{ Timeout() bool }
 	if errors.As(err, &ne) {
-		return "The server cannot be reached."
+		return say("The server cannot be reached.")
 	}
-	return "Something went wrong: " + err.Error()
+	return sayf("Something went wrong: %s", err.Error())
 }

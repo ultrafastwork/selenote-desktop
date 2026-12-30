@@ -16,6 +16,8 @@ $parts = [ordered]@{
   lightsidebar = 'nsgo test -target web -run TestLookLightSidebar .'
   darkshare  = 'nsgo test -target web -run TestLookDarkShare .'
   lightshare = 'nsgo test -target web -run TestLookLightShare .'
+  darkid  = 'nsgo test -target web -run TestLookDarkIndonesian .'
+  lightid = 'nsgo test -target web -run TestLookLightIndonesian .'
   darkextras  = 'nsgo test -target web -run TestLookDarkExtras .'
   lightextras = 'nsgo test -target web -run TestLookLightExtras .'
 }

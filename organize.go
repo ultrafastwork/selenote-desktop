@@ -35,14 +35,14 @@ func (s *state) nameNotebook(n naming) {
 func (s *state) notebookPanel(cx *core.Scope) core.Node {
 	about := s.naming
 	name, description := core.NewSignal(cx, about.name), core.NewSignal(cx, about.description)
-	title, action := "New notebook", "Create"
+	title, action := say("New notebook"), say("Create")
 	if about.id != "" {
-		title, action = "Edit notebook", "Save"
+		title, action = say("Edit notebook"), say("Save")
 	}
 	save := func() {
 		to, says := strings.TrimSpace(name.GetUntracked()), strings.TrimSpace(description.GetUntracked())
 		if to == "" {
-			s.problem.Set("Give the notebook a name.")
+			s.problem.Set(say("Give the notebook a name."))
 			return
 		}
 		var err error
@@ -67,8 +67,8 @@ func (s *state) notebookPanel(cx *core.Scope) core.Node {
 		s.syncIn(syncDelay)
 	}
 	return s.dialog(title, "", []core.Node{s.cancel(), s.submit(action, "save-notebook", save)},
-		s.field("Name", "notebook-name", name, false, true, save),
-		s.field("Description (optional)", "notebook-description", description, false, false, save),
+		s.field(say("Name"), "notebook-name", name, false, true, save),
+		s.field(say("Description (optional)"), "notebook-description", description, false, false, save),
 		s.issue(cx),
 	)
 }
@@ -109,10 +109,10 @@ func (s *state) useNotebook(id string) {
 // notebookItems are the menu items about a notebook's place.
 func (s *state) notebookItems(id string) core.Node {
 	return core.Group{
-		ui.Submenu{Text: "Move to", Key: "move", Back: "Back", Icon: lucide.FolderInput, TestID: "move-notebook", Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node {
+		ui.Submenu{Text: say("Move to"), Key: "move", Back: say("Back"), Icon: lucide.FolderInput, TestID: "move-notebook", Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node {
 			all := s.notebooks.Get()
 			in := notebookByID(notebookByID(id, all).Parent, all).ID // "" too if that one is gone
-			out := core.Group{ui.MenuItem{Text: "Top level", TestID: "move-to-top", Checked: func() bool { return in == "" }, OnSelect: func() { s.moveNotebook(id, "") }}}
+			out := core.Group{ui.MenuItem{Text: say("Top level"), TestID: "move-to-top", Checked: func() bool { return in == "" }, OnSelect: func() { s.moveNotebook(id, "") }}}
 			first := true
 			for _, b := range shelve(all) {
 				if !vault.CanMove(id, b.ID, all) {
@@ -127,9 +127,9 @@ func (s *state) notebookItems(id string) core.Node {
 		})}},
 		core.Dynamic(func(*core.Scope) core.Node {
 			if s.usual.Get() == id {
-				return ui.MenuItem{Text: "Stop using for new notes", Icon: lucide.NotebookPen, TestID: "use-notebook", OnSelect: func() { s.useNotebook("") }}
+				return ui.MenuItem{Text: say("Stop using for new notes"), Icon: lucide.NotebookPen, TestID: "use-notebook", OnSelect: func() { s.useNotebook("") }}
 			}
-			return ui.MenuItem{Text: "Use for new notes", Icon: lucide.NotebookPen, TestID: "use-notebook", OnSelect: func() { s.useNotebook(id) }}
+			return ui.MenuItem{Text: say("Use for new notes"), Icon: lucide.NotebookPen, TestID: "use-notebook", OnSelect: func() { s.useNotebook(id) }}
 		}),
 	}
 }
@@ -164,7 +164,7 @@ func (s *state) notebookHeader(cx *core.Scope, id string) core.Node {
 			return core.Text{TestID: "notebook-about", MaxLines: 5, ContentFunc: func() string { return now().Description }, Style: ui.TypeBody}
 		}},
 		core.Show{When: func() bool { return s.usual.Get() == id }, Then: func(*core.Scope) core.Node {
-			return core.Text{TestID: "notebook-usual", Content: "New notes go here", MaxLines: 1, Style: muted}
+			return core.Text{TestID: "notebook-usual", Content: say("New notes go here"), MaxLines: 1, Style: muted}
 		}},
 		core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10}, Children: []core.Node{
 			core.Text{ContentFunc: func() string { return s.prefs.Get().day(now().Updated.Local()) }, Style: muted},
@@ -178,11 +178,11 @@ func (s *state) notebookHeader(cx *core.Scope, id string) core.Node {
 					return lucide.Pin()
 				}, LabelFunc: func() string {
 					if now().Pinned {
-						return "Remove from shortcuts"
+						return say("Remove from shortcuts")
 					}
-					return "Add to shortcuts"
+					return say("Add to shortcuts")
 				}, Size: 26, IconSize: 14, TestID: "header-pin", OnPress: func() { s.pin(notebookPrefix+id, !notebookByID(id, s.notebooks.GetUntracked()).Pinned) }},
-				ui.IconButton{Icon: lucide.Pencil, Label: "Edit notebook", Size: 26, IconSize: 14, TestID: "edit-notebook", OnPress: func() { s.editNotebook(id) }},
+				ui.IconButton{Icon: lucide.Pencil, Label: say("Edit notebook"), Size: 26, IconSize: 14, TestID: "edit-notebook", OnPress: func() { s.editNotebook(id) }},
 			}},
 		}},
 	}}
@@ -195,11 +195,11 @@ func (s *state) removeDialog() core.Node {
 			s.removing.Set("")
 		}
 	},
-		Title:       "Delete this notebook?",
-		Description: "The notebooks inside it go too. All their notes stay in your vault.",
+		Title:       say("Delete this notebook?"),
+		Description: say("The notebooks inside it go too. All their notes stay in your vault."),
 		Actions: []ui.AlertAction{
-			{Text: "Cancel", Variant: ui.ButtonSecondary, Role: core.AlertCancel},
-			{Text: "Delete", Variant: ui.ButtonDanger, Role: core.AlertDestructive, TestID: "confirm-remove", OnPress: func() {
+			{Text: say("Cancel"), Variant: ui.ButtonSecondary, Role: core.AlertCancel},
+			{Text: say("Delete"), Variant: ui.ButtonDanger, Role: core.AlertDestructive, TestID: "confirm-remove", OnPress: func() {
 				if err := s.vault.DeleteNotebook(s.removing.GetUntracked()); err != nil {
 					s.saveErr.Set(explain(err))
 				}
@@ -213,7 +213,7 @@ func (s *state) removeDialog() core.Node {
 func (s *state) organize(ids func() []string) []core.Node {
 	notes := func() []vault.Note { return s.notesOf(ids()) }
 	return []core.Node{
-		ui.Submenu{Text: "Notebooks", Key: "notebooks", Back: "Back", Icon: lucide.Notebook, TestID: "menu-notebooks", Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node {
+		ui.Submenu{Text: say("Notebooks"), Key: "notebooks", Back: say("Back"), Icon: lucide.Notebook, TestID: "menu-notebooks", Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node {
 			var out core.Group
 			for _, b := range shelve(s.notebooks.Get()) {
 				in := func(n vault.Note) bool { return slices.Contains(n.Notebooks, b.ID) }
@@ -227,17 +227,17 @@ func (s *state) organize(ids func() []string) []core.Node {
 			if len(out) > 0 {
 				out = append(out, ui.MenuSeparator{})
 			}
-			return append(out, ui.MenuItem{Text: "New notebook…", Icon: lucide.Plus, TestID: "in-new-notebook", OnSelect: func() { s.nameNotebook(naming{notes: ids()}) }})
+			return append(out, ui.MenuItem{Text: say("New notebook…"), Icon: lucide.Plus, TestID: "in-new-notebook", OnSelect: func() { s.nameNotebook(naming{notes: ids()}) }})
 		})}},
-		ui.Submenu{Text: "Color", Key: "color", Back: "Back", Icon: lucide.Palette, TestID: "menu-color", Children: []core.Node{s.colorItems(ids)}},
-		ui.Submenu{Text: "Tags", Key: "tags", Back: "Back", Icon: lucide.Hash, TestID: "menu-tags", Children: []core.Node{s.tagItems(ids)}},
-		ui.MenuItem{Text: "Duplicate", Icon: lucide.Copy, TestID: "duplicate", OnSelect: func() { s.duplicate(ids()...) }},
+		ui.Submenu{Text: say("Color"), Key: "color", Back: say("Back"), Icon: lucide.Palette, TestID: "menu-color", Children: []core.Node{s.colorItems(ids)}},
+		ui.Submenu{Text: say("Tags"), Key: "tags", Back: say("Back"), Icon: lucide.Hash, TestID: "menu-tags", Children: []core.Node{s.tagItems(ids)}},
+		ui.MenuItem{Text: say("Duplicate"), Icon: lucide.Copy, TestID: "duplicate", OnSelect: func() { s.duplicate(ids()...) }},
 		s.flagItems(ids),
 		core.Show{When: func() bool { return len(ids()) == 1 }, Then: func(*core.Scope) core.Node {
 			return core.Group{
-				ui.MenuItem{Text: "Export…", Icon: lucide.Upload, TestID: "export-note", OnSelect: func() { s.exportNote(ids()[0]) }},
-				ui.MenuItem{Text: "Print or PDF…", Icon: lucide.Printer, TestID: "print-note", OnSelect: func() { s.printNote(ids()[0]) }},
-				ui.MenuItem{Text: "Version history…", Icon: lucide.ClockArrowLeft, TestID: "history", OnSelect: func() { s.openHistory(ids()[0]) }},
+				ui.MenuItem{Text: say("Export…"), Icon: lucide.Upload, TestID: "export-note", OnSelect: func() { s.exportNote(ids()[0]) }},
+				ui.MenuItem{Text: say("Print or PDF…"), Icon: lucide.Printer, TestID: "print-note", OnSelect: func() { s.printNote(ids()[0]) }},
+				ui.MenuItem{Text: say("Version history…"), Icon: lucide.ClockArrowLeft, TestID: "history", OnSelect: func() { s.openHistory(ids()[0]) }},
 			}
 		}},
 	}
@@ -278,13 +278,13 @@ func (s *state) historyPanel(cx *core.Scope) core.Node {
 	h := s.history.GetUntracked()
 	chosen := core.NewSignal(cx, 0)
 	if len(h.versions) == 0 {
-		return s.dialog("Version history", "There are no earlier versions of this note on this device yet. Selenote keeps one when you change a note after a pause, and every few minutes while you write.",
-			[]core.Node{ui.Button{Text: "Close", OnPress: func() { s.openPanel(panelNone) }}})
+		return s.dialog(say("Version history"), say("There are no earlier versions of this note on this device yet. Selenote keeps one when you change a note after a pause, and every few minutes while you write."),
+			[]core.Node{ui.Button{Text: say("Close"), OnPress: func() { s.openPanel(panelNone) }}})
 	}
 	var items []core.Node
 	p := s.prefs.GetUntracked()
 	for i, ver := range h.versions {
-		items = append(items, core.View{Role: core.RoleButton, TestID: "version", Label: ver.Saved.Local().Format("2 January 2006 15:04"), OnPress: func(core.PressEvent) { chosen.Set(i) },
+		items = append(items, core.View{Role: core.RoleButton, TestID: "version", Label: dated(ver.Saved.Local(), "2 January 2006 15:04"), OnPress: func(core.PressEvent) { chosen.Set(i) },
 			Style: core.Style{Padding: core.Symmetric(7, 10), CornerRadius: ui.RadiusControl, FlexShrink: core.NoShrink}, StyleFunc: func() core.Style {
 				if chosen.Get() == i {
 					return core.Style{Background: colors.Inset()}
@@ -296,20 +296,20 @@ func (s *state) historyPanel(cx *core.Scope) core.Node {
 		ver := h.versions[chosen.Get()]
 		session, err := richeditor.NewSession(richeditor.SessionConfig{Extensions: notedoc.Extensions(notedoc.Options{OpenLink: func(href string) { s.openLink(cx, href) }}), JSON: ver.Doc, ReadOnly: true})
 		if err != nil {
-			return core.Text{Content: "This version cannot be shown.", Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})}
+			return core.Text{Content: say("This version cannot be shown."), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})}
 		}
 		title := heading(vault.Note{Title: ver.Title, Text: ver.Text})
 		return core.View{Style: fill, Children: []core.Node{
 			core.Text{Content: title, TestID: "version-title", MaxLines: 2, Style: ui.TypeHeading.Merge(core.Style{Padding: core.Edges{Left: 16, Right: 16, Top: 12}})},
-			uirich.View{Editor: session, TestID: "version-text", Label: "Version", NodeViews: s.nodeViews(), LinkHint: s.linkHint(false), Styles: richeditor.Styles{Marks: noteMarks(core.Style{FontSize: 14, LineHeight: 22}), Nodes: noteNodes}, Style: fill},
+			uirich.View{Editor: session, TestID: "version-text", Label: say("Version"), NodeViews: s.nodeViews(), LinkHint: s.linkHint(false), Styles: richeditor.Styles{Marks: noteMarks(core.Style{FontSize: 14, LineHeight: 22}), Nodes: noteNodes}, Style: fill},
 		}}
 	})
-	about := "Versions are kept on this device only, up to 50 for each note."
+	about := say("Versions are kept on this device only, up to 50 for each note.")
 	now, _ := s.vault.Get(h.note)
 	if now.ReadOnly {
-		about += " This note is read-only: allow editing to restore one."
+		about += " " + say("This note is read-only: allow editing to restore one.")
 	}
-	return ui.Dialog{Open: func() bool { return true }, Title: "Version history", Description: about, TestID: "dialog",
+	return ui.Dialog{Open: func() bool { return true }, Title: say("Version history"), Description: about, TestID: "dialog",
 		OnOpenChange: func(open bool, _ base.Reason) {
 			if !open {
 				s.openPanel(panelNone)
@@ -324,7 +324,7 @@ func (s *state) historyPanel(cx *core.Scope) core.Node {
 			s.issue(cx),
 		},
 		Footer: []core.Node{
-			ui.Button{Text: "Close", Variant: ui.ButtonSecondary, OnPress: func() { s.openPanel(panelNone) }},
-			ui.Button{Text: "Restore this version", TestID: "restore-version", Disabled: func() bool { return now.ReadOnly }, OnPress: func() { s.restoreVersion(h.note, h.versions[chosen.GetUntracked()]) }},
+			ui.Button{Text: say("Close"), Variant: ui.ButtonSecondary, OnPress: func() { s.openPanel(panelNone) }},
+			ui.Button{Text: say("Restore this version"), TestID: "restore-version", Disabled: func() bool { return now.ReadOnly }, OnPress: func() { s.restoreVersion(h.note, h.versions[chosen.GetUntracked()]) }},
 		}}
 }

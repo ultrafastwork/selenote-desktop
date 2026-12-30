@@ -59,16 +59,16 @@ func (s *state) exportPanel(cx *core.Scope) core.Node {
 		s.flush()
 		var name string
 		var rep archive.Report
-		step.Set("Starting…")
+		step.Set(say("Starting…"))
 		s.work(func(ctx context.Context) (err error) {
 			name, rep, err = writeExport(ctx, v, dir, func(done, all int) {
-				s.app.Post(func() { step.Set(fmt.Sprintf("Note %d of %d", done+1, all)) })
+				s.app.Post(func() { step.Set(sayf("Note %d of %d", done+1, all)) })
 			})
 			return err
 		}, func() {
-			text := fmt.Sprintf("Exported %s, %s and %s to %s.", plural(rep.Notes, "note"), plural(rep.Notebooks, "notebook"), plural(rep.Files, "attachment"), name)
+			text := sayf("Exported %s, %s and %s to %s.", plural(rep.Notes, "note"), plural(rep.Notebooks, "notebook"), plural(rep.Files, "attachment"), name)
 			if len(rep.Problems) > 0 {
-				text += "\n\nNot everything is in it:\n" + firstOf(rep.Problems)
+				text += "\n\n" + say("Not everything is in it:") + "\n" + firstOf(rep.Problems)
 			}
 			s.backTo = panelNone
 			report.Set(text)
@@ -79,7 +79,7 @@ func (s *state) exportPanel(cx *core.Scope) core.Node {
 		p, v := password.GetUntracked(), s.vault
 		step.Set("")
 		s.work(func(context.Context) error { return v.CheckPassword(p) }, func() {
-			s.window.PickDirectories(core.PickDirectoriesOptions{Title: "Choose a folder for the export", Button: "Export here", Write: true}, func(dirs []core.Directory, err error) {
+			s.window.PickDirectories(core.PickDirectoriesOptions{Title: say("Choose a folder for the export"), Button: say("Export here"), Write: true}, func(dirs []core.Directory, err error) {
 				switch {
 				case err != nil:
 					s.problem.Set(explain(err))
@@ -91,15 +91,15 @@ func (s *state) exportPanel(cx *core.Scope) core.Node {
 	}
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		if name := saved.Get(); name != "" {
-			return s.dialog("Export finished", "The file is not encrypted. Anyone who has it can read your notes.", []core.Node{
-				ui.Button{Text: "Show in folder", TestID: "show-export", Variant: ui.ButtonSecondary, OnPress: func() { s.window.RevealFile(name, func(error) {}) }},
-				ui.Button{Text: "Done", TestID: "export-done", OnPress: func() { s.openPanel(panelNone) }},
+			return s.dialog(say("Export finished"), say("The file is not encrypted. Anyone who has it can read your notes."), []core.Node{
+				ui.Button{Text: say("Show in folder"), TestID: "show-export", Variant: ui.ButtonSecondary, OnPress: func() { s.window.RevealFile(name, func(error) {}) }},
+				ui.Button{Text: say("Done"), TestID: "export-done", OnPress: func() { s.openPanel(panelNone) }},
 			}, core.Scroll{Style: core.Style{MaxHeight: core.Pt(320)}, Children: []core.Node{core.Text{TestID: "export-report", ContentFunc: report.Get, Selectable: core.SelectableOn, Style: ui.TypeBody}}})
 		}
-		return s.dialog("Export notes", "This saves all your notes and attachments in one zip file, with a web page for each note. Selenote can import it again. Old versions of notes are left out.",
-			[]core.Node{s.cancel(), s.submit("Choose folder…", "choose-folder", choose)},
-			core.Text{Content: "The file will not be encrypted. Anyone who has it can read your notes, so keep it somewhere safe or delete it when you are done.", Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})},
-			s.field("Vault password", "password", password, true, true, choose),
+		return s.dialog(say("Export notes"), say("This saves all your notes and attachments in one zip file, with a web page for each note. Selenote can import it again. Old versions of notes are left out."),
+			[]core.Node{s.cancel(), s.submit(say("Choose folder…"), "choose-folder", choose)},
+			core.Text{Content: say("The file will not be encrypted. Anyone who has it can read your notes, so keep it somewhere safe or delete it when you are done."), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})},
+			s.field(say("Vault password"), "password", password, true, true, choose),
 			core.Show{When: func() bool { return s.busy.Get() && step.Get() != "" }, Then: func(*core.Scope) core.Node {
 				return core.Text{TestID: "export-step", ContentFunc: step.Get, Style: ui.TypeBody}
 			}},
@@ -112,7 +112,7 @@ func (s *state) exportPanel(cx *core.Scope) core.Node {
 func firstOf(problems []string) string {
 	more := ""
 	if n := len(problems) - shownProblems; n > 0 {
-		problems, more = problems[:shownProblems], fmt.Sprintf("\nand %d more", n)
+		problems, more = problems[:shownProblems], "\n"+sayf("and %d more", n)
 	}
 	return strings.Join(problems, "\n") + more
 }

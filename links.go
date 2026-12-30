@@ -47,7 +47,7 @@ func (s *state) openLinked(id string) {
 		return
 	}
 	if _, ok := s.vault.Get(id); !ok {
-		s.notice.Set("The note this links to is no longer in your vault.")
+		s.notice.Set(say("The note this links to is no longer in your vault."))
 		return
 	}
 	if s.panel.GetUntracked() != panelNone { // the version history, whose notes have links too
@@ -60,7 +60,7 @@ func (s *state) openLinked(id string) {
 func (s *state) linkHint(editable bool) func(base.LinkHint) core.Node {
 	how := ""
 	if editable {
-		how = "Ctrl+click to open"
+		how = say("Ctrl+click to open")
 	}
 	return func(h base.LinkHint) core.Node {
 		id, ok := vault.LinkedNote(h.Head + h.Rest)
@@ -75,7 +75,7 @@ func (s *state) linkHint(editable bool) func(base.LinkHint) core.Node {
 				return ui.LinkHint{Title: heading(n), Rest: how}
 			}
 		}
-		return ui.LinkHint{Rest: "This note is no longer in your vault"}
+		return ui.LinkHint{Rest: say("This note is no longer in your vault")}
 	}
 }
 func (s *state) editLink(session *richeditor.Session) {
@@ -133,7 +133,7 @@ func (s *state) linkPanel(cx *core.Scope) core.Node {
 	change := func(c richeditor.Command) {
 		// A sync may have put a newer version of the note in the editor.
 		if s.draft == nil || s.draft.session != about.session || !about.session.Run(c) {
-			s.problem.Set("The note changed meanwhile. Close this and try again.")
+			s.problem.Set(say("The note changed meanwhile. Close this and try again."))
 			return
 		}
 		s.openPanel(panelNone)
@@ -142,7 +142,7 @@ func (s *state) linkPanel(cx *core.Scope) core.Node {
 	toAddress := func() {
 		to := notedoc.Address(query.GetUntracked())
 		if to == "" {
-			s.problem.Set("Choose a note, or enter a web or email address, such as example.com.")
+			s.problem.Set(say("Choose a note, or enter a web or email address, such as example.com."))
 			return
 		}
 		says := text.GetUntracked()
@@ -154,7 +154,7 @@ func (s *state) linkPanel(cx *core.Scope) core.Node {
 	toNoteID := func(id string) {
 		n, ok := s.vault.Get(id)
 		if !ok {
-			s.problem.Set("That note is no longer in your vault.")
+			s.problem.Set(say("That note is no longer in your vault."))
 			return
 		}
 		says := text.GetUntracked()
@@ -175,29 +175,29 @@ func (s *state) linkPanel(cx *core.Scope) core.Node {
 		q := query.Get()
 		var out []base.CommandItem
 		if to := notedoc.Address(q); to != "" {
-			out = append(out, base.CommandItem{ID: web, Label: to, Description: "Link to this address", Leading: quietIcon(lucide.Globe)})
+			out = append(out, base.CommandItem{ID: web, Label: to, Description: say("Link to this address"), Leading: quietIcon(lucide.Globe)})
 		}
 		for _, n := range s.notesToLink(q, own) {
 			out = append(out, base.CommandItem{ID: n.ID, Label: heading(n), Description: s.where(n), Leading: quietIcon(lucide.StickyNote), Checked: n.ID == linked})
 		}
 		return out
 	}
-	title, footer := "Add link", []core.Node{s.cancel(), s.submit("Save", "save-link", save)}
+	title, footer := say("Add link"), []core.Node{s.cancel(), s.submit(say("Save"), "save-link", save)}
 	if about.link.Href != "" {
-		title = "Edit link"
-		remove := ui.Button{Text: "Remove link", TestID: "remove-link", Variant: ui.ButtonDanger, OnPress: func() { change(notedoc.RemoveLink(about.link)) }}
+		title = say("Edit link")
+		remove := ui.Button{Text: say("Remove link"), TestID: "remove-link", Variant: ui.ButtonDanger, OnPress: func() { change(notedoc.RemoveLink(about.link)) }}
 		footer = append([]core.Node{remove}, footer...)
 	}
 	detail := ""
 	if toNote {
-		detail = "Links to a note that is no longer in your vault."
+		detail = say("Links to a note that is no longer in your vault.")
 		if n, ok := s.vault.Get(linked); ok {
-			detail = "Links to the note “" + heading(n) + "”."
+			detail = sayf("Links to the note “%s”.", heading(n))
 		}
 	}
 	return s.dialog(title, detail, footer,
 		core.View{Style: core.Style{BorderWidth: 1, CornerRadius: ui.RadiusControl, Height: core.Pt(280), Overflow: core.Hidden}, StyleFunc: func() core.Style { return core.Style{BorderColor: colors.Line()} }, Children: []core.Node{
-			ui.Command{TestID: "link-address", Label: "Notes", SearchLabel: "Note or address", Placeholder: "Find a note, or enter a web address", EmptyText: "No notes match.", AutoFocus: true,
+			ui.Command{TestID: "link-address", Label: say("Notes"), SearchLabel: say("Note or address"), Placeholder: say("Find a note, or enter a web address"), EmptyText: say("No notes match."), AutoFocus: true,
 				Items: items, NoFilter: true, DefaultQuery: find, OnQueryChange: func(q string) {
 					s.problem.Set("")
 					query.Set(q)
@@ -212,7 +212,7 @@ func (s *state) linkPanel(cx *core.Scope) core.Node {
 				OnCancel: func() { s.openPanel(panelNone) },
 				Style:    core.Style{Height: core.Pct(100)}},
 		}},
-		s.field("Text", "link-text", text, false, false, save),
+		s.field(say("Text"), "link-text", text, false, false, save),
 		s.issue(cx),
 	)
 }
@@ -239,7 +239,7 @@ func (s *state) linkedFrom(d *draft) core.Node {
 		}
 		return s.vault.LinksTo(d.note.ID)
 	}
-	count := func() string { return "Linked from " + plural(len(from()), "note") }
+	count := func() string { return sayf("Linked from %s", plural(len(from()), "note")) }
 	return core.Show{When: func() bool { return len(from()) > 0 }, Then: func(*core.Scope) core.Node {
 		return ui.Menu{TestID: "linked-from", LabelFunc: count, Align: core.AlignEnd, Placement: core.PlaceTop, MaxHeight: 320,
 			Trigger: ui.Button{Variant: ui.ButtonGhost, Style: core.Style{Height: core.Pt(16), Padding: core.Symmetric(0, 6)}},

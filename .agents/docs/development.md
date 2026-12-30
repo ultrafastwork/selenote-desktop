@@ -160,7 +160,7 @@ The user's own colors (`colors.go`, `internal/vault/colors.go`; how they are sto
 - `markAll` saves the notes one by one and stops at the first that fails. It only changes marks, never text, so the notes keep their place and get no version.
 - A copy of a note shares its attachments, which stay as long as any note or version names them.
 - A menu keeps the notes it was opened for (`held`).
-- `tools/check.ps1` draws the pictures in ten parts and runs the app's tests in two, as fewer took over a minute.
+- `tools/check.ps1` draws the pictures in fourteen parts and runs the app's tests in two, as fewer took over a minute.
 
 ## Settings
 
@@ -215,9 +215,27 @@ $env:SELENOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 - Text pasted from a web page can lose a space that stands alone between two formatted words, because of NSGo's HTML reader. Copying inside Selenote loses nothing.
 - Which notebooks and sections are folded is forgotten when the app closes.
 - A tag cannot be made in the sidebar, only in a note.
-- Interface text is English only and not yet in NSGo's catalogs.
+- NSGo's own few words, such as those of its color picker, stay English in Indonesian. The system's dialogs follow Windows.
+- The search of the settings knows its extra words in English only.
 - The setup has no Windows code signature, so Windows warns at the first install. Updates carry a signature of our own: [releases.md](releases.md).
 - Only Windows has been tested.
+
+## Spell check, themes and sizes
+
+- Windows' own checker does the work (`internal/spell`), on this computer, on one thread that it stays on. Its list of added words is never used: that is a plain file. The user's own words are items of the kind `word` in the vault, and sync with it.
+- The lines under words are drawn, not in the document.
+- NSGo has no zoom of everything, only a scale for text (`SetFontScale`). Icons and gaps keep their size.
+- A smaller picture replaces the original before it is encrypted. It is off at first, as the user chose.
+
+## Languages
+
+- `say`, `sayf` and `plural` (`lang.go`) look an English text up in `lang/id.json`. Write every text the user reads through one of them, in quotes: `TestLanguage` finds them in the code and fails for one without a translation, with other values in it, or not used any more. It cannot see a text that was written without them: look at the pictures `light-id` and `dark-id`.
+- A list made before the language is known marks its texts with `later` and says them where they show. `sayAs` is for an English word with two meanings, such as Archive.
+- NSGo's own catalogs were not used: each text would need a name, and NSGo has no Indonesian of its own.
+- A change of language saves the open note first, and builds the window and the editor again. If the note cannot be saved, nothing is built anew.
+- What the user wrote is never looked up. Tests and storage use names, never the texts.
+- News in another language are `news/<language>/<version>.md`. Without one, the English shows.
+- To add a language: a file beside `id.json`, its months in `useLanguage`, its name in `languages`, and `plural` if it has a form for many.
 
 ## One note by itself
 

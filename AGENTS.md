@@ -38,16 +38,21 @@ NSGo is young and its API changes between releases. Read the version in use rath
 | `attached.go` | The list of all attachments |
 | `paste.go` | Pasted pictures, files, and text that comes with a picture |
 | `updates.go` | New versions: the settings page, the dialog and the sidebar's notice |
+| `lang.go`, `lang/` | The languages of the app |
 | `news.go`, `news/` | What each version brings, shown after an update |
 | `backup.go` | When backups are made, which are removed, and the restore forms |
 | `import.go`, `export.go` | The import and export dialogs |
 | `share.go` | Exporting one note, and printing |
-| `theme.go` | Colors, and the light and dark choice |
+| `theme.go`, `themes.go` | Colors, the light and dark choice, the themes and the size of all text |
+| `tools.go` | Choosing the buttons of the toolbar |
+| `spelling.go` | Spell check in the editor, its menu, and the user's own words |
 | `internal/crypt/` | All cryptography |
 | `internal/notedoc/` | What a note can hold: document types, editor commands, Markdown while typing, code colors |
 | `internal/vault/` | Local storage (`vault.go`), sync and account (`sync.go`), the recovery key's replacement (`recovery.go`), backups and restoring (`backup.go`), links between notes (`links.go`), the archive and read-only notes (`flags.go`), notebooks, versions and attachments |
 | `internal/archive/` | Writes an export and reads one back; `single.go` writes one note |
 | `internal/notesnook/` | Reads a Notesnook export into a vault |
+| `internal/spell/` | The spell checker of Windows |
+| `internal/shrink/` | Makes pictures smaller |
 | `internal/remote/` | HTTP client of the server |
 | `internal/servertest/` | Runs the real server for tests |
 | `.agents/docs/status.md` | **Read first:** current state, next task, to-dos |

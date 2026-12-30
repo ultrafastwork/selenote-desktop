@@ -16,7 +16,7 @@ import (
 
 // newsFiles are the notes of each version, by its number. They come with the app, so showing them asks nobody on the web. The release script publishes the same files.
 //
-//go:embed news/*.md
+//go:embed news/*.md news/id/*.md
 var newsFiles embed.FS
 
 // newsKey is where NSGo's storage has the version whose news the user has seen. It is not encrypted.
@@ -43,12 +43,15 @@ func versionParts(version string) []int {
 	return out
 }
 
-// releases are the versions with notes, the newest first.
+// releases are the versions with notes, the newest first, in the language of the app where they are written in it.
 func releases(files fs.FS) []release {
 	names, _ := fs.Glob(files, "news/*.md")
 	var out []release
 	for _, name := range names {
 		if text, err := fs.ReadFile(files, name); err == nil {
+			if own, err := fs.ReadFile(files, strings.Replace(name, "news/", "news/"+speaking()+"/", 1)); speaking() != "" && err == nil {
+				text = own
+			}
 			out = append(out, release{strings.TrimSuffix(strings.TrimPrefix(name, "news/"), ".md"), string(text)})
 		}
 	}
@@ -111,18 +114,18 @@ func (s *state) openNews() {
 }
 
 func (s *state) newsPanel(cx *core.Scope) core.Node {
-	title, about := "What's new", ""
+	title, about := say("What's new"), ""
 	if s.updated {
-		title, about = "Selenote was updated", "You now have version "+runningVersion()+"."
+		title, about = say("Selenote was updated"), sayf("You now have version %s.", runningVersion())
 	}
 	var items []core.Node
 	for _, r := range s.news {
 		items = append(items, core.View{TestID: "release", Style: core.Style{Gap: 8, FlexShrink: core.NoShrink}, Children: []core.Node{
-			core.Text{Content: "Version " + r.version, Role: core.RoleHeader, Style: ui.TypeBody.Merge(core.Style{FontWeight: core.FontWeightSemibold, Color: core.ColorAccent})},
+			core.Text{Content: sayf("Version %s", r.version), Role: core.RoleHeader, Style: ui.TypeBody.Merge(core.Style{FontWeight: core.FontWeightSemibold, Color: core.ColorAccent})},
 			releaseNotes("", func() string { return r.notes }),
 		}})
 	}
-	return s.dialog(title, about, []core.Node{ui.Button{Text: "Done", TestID: "close-news", OnPress: func() { s.openPanel(panelNone) }}},
+	return s.dialog(title, about, []core.Node{ui.Button{Text: say("Done"), TestID: "close-news", OnPress: func() { s.openPanel(panelNone) }}},
 		core.Scroll{TestID: "news", Style: core.Style{MaxHeight: core.Pt(400)}, Children: []core.Node{core.View{Style: core.Style{Gap: 20, Padding: core.Edges{Right: 14}}, Children: items}}})
 }
 

@@ -32,22 +32,22 @@ func sectionTitle(section string, notebooks []vault.Notebook) string {
 	switch section {
 
 	case sectionNotes:
-		return "Notes"
+		return say("Notes")
 	case sectionStarred:
-		return "Favorites"
+		return say("Favorites")
 	case sectionArchive:
-		return "Archive"
+		return say("Archive")
 	case sectionTrash:
-		return "Trash"
+		return say("Trash")
 	}
 	return "#" + strings.TrimPrefix(section, tagPrefix)
 }
 
 func colorName(color string) string {
 	if color == "" {
-		return "None"
+		return say("None")
 	}
-	return strings.ToUpper(color[:1]) + color[1:]
+	return say(strings.ToUpper(color[:1]) + color[1:])
 }
 
 // shelved is a notebook with how deep it is in others.
@@ -181,19 +181,19 @@ func rows(notes []vault.Note, section string, now time.Time) []row {
 
 func group(n vault.Note, now time.Time) string {
 	if n.Pinned {
-		return "Pinned"
+		return say("Pinned")
 	}
 	at := n.Updated.In(now.Location())
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	switch {
 	case !at.Before(today):
-		return "Today"
+		return say("Today")
 	case !at.Before(today.AddDate(0, 0, -1)):
-		return "Yesterday"
+		return say("Yesterday")
 	case !at.Before(today.AddDate(0, 0, -7)):
-		return "Last 7 days"
+		return say("Last 7 days")
 	}
-	return at.Format("January 2006")
+	return dated(at, "January 2006")
 }
 
 type tagCount struct {
@@ -258,7 +258,7 @@ func heading(n vault.Note) string {
 	if line, _, _ := strings.Cut(strings.TrimSpace(n.Text), "\n"); line != "" {
 		return line
 	}
-	return "Untitled note"
+	return say("Untitled note")
 }
 
 // preview is the start of a note's text.
@@ -283,7 +283,7 @@ func cleanTags(tags []string) []string {
 }
 
 // orders are how the notebooks and tags of the sidebar can be sorted.
-var orders = []struct{ name, label string }{{"", "A to Z"}, {"desc", "Z to A"}, {"count", "Most notes first"}}
+var orders = []struct{ name, label string }{{"", later("A to Z")}, {"desc", later("Z to A")}, {"count", later("Most notes first")}}
 
 // inOrder compares two names with their numbers of notes in one of orders.
 func inOrder(order, a, b string, na, nb int) int {

@@ -63,125 +63,128 @@ func (s *state) settings(cx *core.Scope) []ui.SettingsCategory {
 
 	var themes []choice[int]
 	for i, l := range looks {
-		themes = append(themes, choice[int]{i, l.label})
+		themes = append(themes, choice[int]{i, say(l.label)})
 	}
 	now := time.Now()
 	var days []choice[string]
 	for _, d := range dates {
-		days = append(days, choice[string]{d.name, now.Format(d.long)})
+		days = append(days, choice[string]{d.name, dated(now, d.long)})
 	}
 
-	places := []choice[string]{{"", "None"}}
+	places := []choice[string]{{"", say("None")}}
 	for _, b := range shelve(s.notebooks.GetUntracked()) {
 		places = append(places, choice[string]{b.ID, notebookPath(b.ID, s.notebooks.GetUntracked())})
 	}
 
-	account := []ui.SettingsItem{{ID: "account", Title: "Sync account", Description: "Keep your notes on more than one device. Your server stores only encrypted notes.", Control: button("Turn on sync…", "connect-sync", open(panelConnect))}}
+	account := []ui.SettingsItem{{ID: "account", Title: say("Sync account"), Description: say("Keep your notes on more than one device. Your server stores only encrypted notes."), Control: button(say("Turn on sync…"), "connect-sync", open(panelConnect))}}
 	if s.server.GetUntracked() != "" {
 		account = []ui.SettingsItem{
-			{ID: "account", Title: "Sync account", DescriptionFunc: func() string { return "Signed in as " + s.email.Get() + " on " + s.server.Get() }, Control: button("Manage…", "account", open(panelAccount))},
-			{ID: "now", Title: "Sync now", DescriptionFunc: s.status.Get, Keywords: []string{"server", "refresh"}, Control: core.Dynamic(func(*core.Scope) core.Node {
+			{ID: "account", Title: say("Sync account"), DescriptionFunc: func() string { return sayf("Signed in as %s on %s", s.email.Get(), s.server.Get()) }, Control: button(say("Manage…"), "account", open(panelAccount))},
+			{ID: "now", Title: say("Sync now"), DescriptionFunc: s.status.Get, Keywords: []string{"server", "refresh"}, Control: core.Dynamic(func(*core.Scope) core.Node {
 				if s.signedOut.Get() {
-					return button("Sign in again…", "sign-in-again", open(panelReconnect))
+					return button(say("Sign in again…"), "sign-in-again", open(panelReconnect))
 				}
-				return ui.Button{Text: "Sync", TestID: "sync-now", Variant: ui.ButtonSecondary, Disabled: s.syncing.Get, OnPress: s.sync}
+				return ui.Button{Text: say("Sync"), TestID: "sync-now", Variant: ui.ButtonSecondary, Disabled: s.syncing.Get, OnPress: s.sync}
 			})},
 		}
 	}
 
-	hide := ui.SettingsItem{ID: "hide", Title: "Hide from screenshots", Description: "Keeps this window out of screenshots, recordings and screen sharing.", Keywords: []string{"privacy", "capture"},
-		Control: toggle("Hide from screenshots", "hide", func(p prefs) bool { return p.Hidden }, func(p *prefs, on bool) { p.Hidden = on })}
+	hide := ui.SettingsItem{ID: "hide", Title: say("Hide from screenshots"), Description: say("Keeps this window out of screenshots, recordings and screen sharing."), Keywords: []string{"privacy", "capture"},
+		Control: toggle(say("Hide from screenshots"), "hide", func(p prefs) bool { return p.Hidden }, func(p *prefs, on bool) { p.Hidden = on })}
 	if !desktop.CanExcludeWindowsFromCapture(s.window) {
-		hide.Description, hide.Control = "This computer cannot keep a window out of screenshots.", ui.Switch{Label: "Hide from screenshots", TestID: "hide", Checked: func() bool { return false }, Disabled: func() bool { return true }}
+		hide.Description, hide.Control = say("This computer cannot keep a window out of screenshots."), ui.Switch{Label: say("Hide from screenshots"), TestID: "hide", Checked: func() bool { return false }, Disabled: func() bool { return true }}
 	}
 
 	atLogin := core.NewSignal(cx, false)
 	desktop.LaunchAtLogin(cx, atLogin.Set)
 
 	return []ui.SettingsCategory{
-		{ID: pageSync, Section: "Account", Title: "Sync", Icon: lucide.RefreshCw, Groups: []ui.SettingsGroup{{Title: "Sync", Items: account}}},
-		{ID: pageKeys, Section: "Account", Title: "Password and recovery", Icon: lucide.KeyRound, Groups: []ui.SettingsGroup{{Title: "Password and recovery", Items: []ui.SettingsItem{
-			{ID: "password", Title: "Password", Description: "It opens your notes on every device.", Control: button("Change…", "change-password", open(panelPassword))},
-			{ID: "recovery", Title: "Recovery key", Description: "Make a new one if you lost yours or someone may have seen it.", Control: button("Make new key…", "new-recovery", open(panelRecovery))},
+		{ID: pageSync, Section: say("Account"), Title: say("Sync"), Icon: lucide.RefreshCw, Groups: []ui.SettingsGroup{{Title: say("Sync"), Items: account}}},
+		{ID: pageKeys, Section: say("Account"), Title: say("Password and recovery"), Icon: lucide.KeyRound, Groups: []ui.SettingsGroup{{Title: say("Password and recovery"), Items: []ui.SettingsItem{
+			{ID: "password", Title: say("Password"), Description: say("It opens your notes on every device."), Control: button(say("Change…"), "change-password", open(panelPassword))},
+			{ID: "recovery", Title: say("Recovery key"), Description: say("Make a new one if you lost yours or someone may have seen it."), Control: button(say("Make new key…"), "new-recovery", open(panelRecovery))},
 		}}}},
 
-		{ID: pageAppearance, Section: "Customization", Title: "Appearance", Icon: lucide.Palette, Groups: []ui.SettingsGroup{{Title: "Theme", Items: []ui.SettingsItem{
-			{ID: "theme", Title: "Color scheme", Description: "Light, dark, or whichever Windows uses.", Keywords: []string{"dark mode"},
-				Control: pick("Color scheme", "theme", themes, func() int { return look(s.app) }, func(i int) { setLook(s.app, i) })},
-			{ID: "colors", Title: "Theme", Description: "The colors of the app, each with a light and a dark side.", Keywords: []string{"colors", "accent"},
-				Control: pick("Theme", "colors", themeChoices(), func() string { return s.prefs.Get().Theme }, func(v string) { s.prefer(func(p *prefs) { p.Theme = v }) })},
-			{ID: "zoom", Title: "Text size", Description: "Of all text in the app, notes too. Ctrl with +, - or 0 does the same.", Keywords: []string{"zoom", "larger", "smaller"},
-				Control: pick("Text size", "zoom", zooms, func() int { return s.prefs.Get().Zoom }, func(v int) { s.prefer(func(p *prefs) { p.Zoom = v }) })},
+		{ID: pageAppearance, Section: say("Customization"), Title: say("Appearance"), Icon: lucide.Palette, Groups: []ui.SettingsGroup{{Title: say("General"), Items: []ui.SettingsItem{
+			{ID: "language", Title: say("Language"), Description: say("Of the app. Your notes stay as you wrote them."), Keywords: []string{"language", "bahasa", "indonesia", "english"},
+				Control: pick(say("Language"), "language", translated(languages), func() string { return s.prefs.Get().Language }, func(v string) { s.prefer(func(p *prefs) { p.Language = v }) })},
+		}}, {Title: say("Theme"), Items: []ui.SettingsItem{
+			{ID: "theme", Title: say("Color scheme"), Description: say("Light, dark, or whichever Windows uses."), Keywords: []string{"dark mode"},
+				Control: pick(say("Color scheme"), "theme", themes, func() int { return look(s.app) }, func(i int) { setLook(s.app, i) })},
+			{ID: "colors", Title: say("Theme"), Description: say("The colors of the app, each with a light and a dark side."), Keywords: []string{"colors", "accent"},
+				Control: pick(say("Theme"), "colors", translated(themeChoices()), func() string { return s.prefs.Get().Theme }, func(v string) { s.prefer(func(p *prefs) { p.Theme = v }) })},
+			{ID: "zoom", Title: say("Text size"), Description: say("Of all text in the app, notes too. Ctrl with +, - or 0 does the same."), Keywords: []string{"zoom", "larger", "smaller"},
+				Control: pick(say("Text size"), "zoom", translated(zooms), func() int { return s.prefs.Get().Zoom }, func(v int) { s.prefer(func(p *prefs) { p.Zoom = v }) })},
 		}}}},
-		{ID: pageBehaviour, Section: "Customization", Title: "Behaviour", Icon: lucide.SlidersHorizontal, Groups: []ui.SettingsGroup{
-			{Title: "General", Items: []ui.SettingsItem{
-				{ID: "first-tab", Title: "First sidebar tab", Description: "The tab that shows when you unlock.",
-					Control: pick("First sidebar tab", "first-tab", firstTabs, func() string { return s.prefs.Get().FirstTab }, func(v string) { s.prefer(func(p *prefs) { p.FirstTab = v }) })},
+		{ID: pageBehaviour, Section: say("Customization"), Title: say("Behaviour"), Icon: lucide.SlidersHorizontal, Groups: []ui.SettingsGroup{
+			{Title: say("General"), Items: []ui.SettingsItem{
+				{ID: "first-tab", Title: say("First sidebar tab"), Description: say("The tab that shows when you unlock."),
+					Control: pick(say("First sidebar tab"), "first-tab", translated(firstTabs), func() string { return s.prefs.Get().FirstTab }, func(v string) { s.prefer(func(p *prefs) { p.FirstTab = v }) })},
 			}},
-			{Title: "Date and time", Items: []ui.SettingsItem{
-				{ID: "date", Title: "Date format", Description: "How days are written.",
-					Control: pick("Date format", "date", days, func() string { return s.prefs.Get().Date }, func(v string) { s.prefer(func(p *prefs) { p.Date = v }) })},
-				{ID: "clock", Title: "Time format", Description: "How the time of day is written.",
-					Control: pick("Time format", "clock", clocks, func() string { return s.prefs.Get().Clock }, func(v string) { s.prefer(func(p *prefs) { p.Clock = v }) })},
+			{Title: say("Date and time"), Items: []ui.SettingsItem{
+				{ID: "date", Title: say("Date format"), Description: say("How days are written."),
+					Control: pick(say("Date format"), "date", days, func() string { return s.prefs.Get().Date }, func(v string) { s.prefer(func(p *prefs) { p.Date = v }) })},
+				{ID: "clock", Title: say("Time format"), Description: say("How the time of day is written."),
+					Control: pick(say("Time format"), "clock", translated(clocks), func() string { return s.prefs.Get().Clock }, func(v string) { s.prefer(func(p *prefs) { p.Clock = v }) })},
 			}},
-			{Title: "Trash", Items: []ui.SettingsItem{
-				{ID: "trash", Title: "Empty the trash", Description: "Deletes notes forever, on all your devices, once they have been in the trash this long.", Keywords: []string{"clear", "delete"},
-					Control: pick("Empty the trash", "trash-days", trashTimes, func() int { return s.prefs.Get().TrashDays }, s.keepTrash)},
-			}},
-		}},
-		{ID: pageEditor, Section: "Customization", Title: "Editor", Icon: lucide.PenLine, Groups: []ui.SettingsGroup{
-			{Title: "Text", Items: []ui.SettingsItem{
-				{ID: "font", Title: "Font", Description: "The font of your notes.",
-					Control: pick("Font", "font", fonts, func() string { return s.prefs.Get().Font }, func(v string) { s.prefer(func(p *prefs) { p.Font = v }) })},
-				{ID: "font-size", Title: "Font size", Description: fmt.Sprintf("From %d to %d.", minFont, maxFont),
-					Control: ui.NumberInput{Label: "Font size", TestID: "font-size", Min: minFont, Max: maxFont, Value: func() float64 { return float64(s.prefs.Get().FontSize) }, OnChange: func(v float64) { s.prefer(func(p *prefs) { p.FontSize = int(v) }) }, Style: core.Style{Width: core.Pt(80)}}},
-				{ID: "line-height", Title: "Line height", Description: "The space between lines.",
-					Control: pick("Line height", "line-height", lineHeights, func() string { return s.prefs.Get().LineHeight }, func(v string) { s.prefer(func(p *prefs) { p.LineHeight = v }) })},
-			}},
-			{Title: "Writing", Items: []ui.SettingsItem{
-				{ID: "new-title", Title: "Title of a new note", Description: "What a note is called until you name it.",
-					Control: pick("Title of a new note", "new-title", newTitles, func() string { return s.prefs.Get().NewTitle }, func(v string) { s.prefer(func(p *prefs) { p.NewTitle = v }) })},
-				{ID: "new-notebook", Title: "Notebook for new notes", Description: "Where a note goes that you do not start in a notebook. All your devices use the same one.", Keywords: []string{"default"},
-					Control: pick("Notebook for new notes", "default-notebook", places, s.usual.Get, s.useNotebook)},
-				{ID: "spelling", Title: "Spell check", Description: "Underlines words that are written wrong. Windows checks them on this computer, and none is sent anywhere.", Keywords: []string{"spelling", "typo"},
-					Control: toggle("Spell check", "spelling", func(p prefs) bool { return !p.NoSpelling }, func(p *prefs, on bool) { p.NoSpelling = !on })},
-				{ID: "languages", Title: "Languages and your words", Description: "What the spell check knows.", Keywords: []string{"dictionary", "spelling"}, Control: button("Choose…", "choose-spelling", s.openSpelling)},
-				{ID: "tools", Title: "Toolbar buttons", Description: "Which formatting has a button over the note.", Keywords: []string{"formatting", "customize"}, Control: button("Choose…", "choose-tools", open(panelTools))},
-				{ID: "small-pictures", Title: "Make pictures smaller", Description: "Fits new pictures into 2000 pixels, which saves space and makes sync faster. The original is not kept. Pictures already in your notes do not change.", Keywords: []string{"image", "compress", "photo"},
-					Control: toggle("Make pictures smaller", "small-pictures", func(p prefs) bool { return p.SmallPictures }, func(p *prefs, on bool) { p.SmallPictures = on })},
-				{ID: "markdown", Title: "Markdown shortcuts", Description: "Turns what you type, such as # or **bold**, into formatting.",
-					Control: toggle("Markdown shortcuts", "markdown", func(p prefs) bool { return !p.NoMarkdown }, func(p *prefs, on bool) { p.NoMarkdown = !on })},
+			{Title: say("Trash"), Items: []ui.SettingsItem{
+				{ID: "trash", Title: say("Empty the trash"), Description: say("Deletes notes forever, on all your devices, once they have been in the trash this long."), Keywords: []string{"clear", "delete"},
+					Control: pick(say("Empty the trash"), "trash-days", translated(trashTimes), func() int { return s.prefs.Get().TrashDays }, s.keepTrash)},
 			}},
 		}},
-		{ID: pageDesktop, Section: "Customization", Title: "Desktop", Icon: lucide.Monitor, Groups: []ui.SettingsGroup{{Title: "Desktop", Items: []ui.SettingsItem{
-			{ID: "login", Title: "Start with Windows", Description: "Opens Selenote, locked, when you sign in to Windows.", Keywords: []string{"startup", "login"},
-				Control: ui.Switch{Label: "Start with Windows", TestID: "at-login", Checked: atLogin.Get, OnChange: func(on bool) {
+		{ID: pageEditor, Section: say("Customization"), Title: say("Editor"), Icon: lucide.PenLine, Groups: []ui.SettingsGroup{
+			{Title: say("Text"), Items: []ui.SettingsItem{
+				{ID: "font", Title: say("Font"), Description: say("The font of your notes."),
+					Control: pick(say("Font"), "font", translated(fonts), func() string { return s.prefs.Get().Font }, func(v string) { s.prefer(func(p *prefs) { p.Font = v }) })},
+				{ID: "font-size", Title: say("Font size"), Description: sayf("From %d to %d.", minFont, maxFont),
+					Control: ui.NumberInput{Label: say("Font size"), TestID: "font-size", Min: minFont, Max: maxFont, Value: func() float64 { return float64(s.prefs.Get().FontSize) }, OnChange: func(v float64) { s.prefer(func(p *prefs) { p.FontSize = int(v) }) }, Style: core.Style{Width: core.Pt(80)}}},
+				{ID: "line-height", Title: say("Line height"), Description: say("The space between lines."),
+					Control: pick(say("Line height"), "line-height", translated(lineHeights), func() string { return s.prefs.Get().LineHeight }, func(v string) { s.prefer(func(p *prefs) { p.LineHeight = v }) })},
+			}},
+			{Title: say("Writing"), Items: []ui.SettingsItem{
+				{ID: "new-title", Title: say("Title of a new note"), Description: say("What a note is called until you name it."),
+					Control: pick(say("Title of a new note"), "new-title", translated(newTitles), func() string { return s.prefs.Get().NewTitle }, func(v string) { s.prefer(func(p *prefs) { p.NewTitle = v }) })},
+				{ID: "new-notebook", Title: say("Notebook for new notes"), Description: say("Where a note goes that you do not start in a notebook. All your devices use the same one."), Keywords: []string{"default"},
+					Control: pick(say("Notebook for new notes"), "default-notebook", places, s.usual.Get, s.useNotebook)},
+				{ID: "spelling", Title: say("Spell check"), Description: say("Underlines words that are written wrong. Windows checks them on this computer, and none is sent anywhere."), Keywords: []string{"spelling", "typo"},
+					Control: toggle(say("Spell check"), "spelling", func(p prefs) bool { return !p.NoSpelling }, func(p *prefs, on bool) { p.NoSpelling = !on })},
+				{ID: "languages", Title: say("Languages and your words"), Description: say("What the spell check knows."), Keywords: []string{"dictionary", "spelling"}, Control: button(say("Choose…"), "choose-spelling", s.openSpelling)},
+				{ID: "tools", Title: say("Toolbar buttons"), Description: say("Which formatting has a button over the note."), Keywords: []string{"formatting", "customize"}, Control: button(say("Choose…"), "choose-tools", open(panelTools))},
+				{ID: "small-pictures", Title: say("Make pictures smaller"), Description: say("Fits new pictures into 2000 pixels, which saves space and makes sync faster. The original is not kept. Pictures already in your notes do not change."), Keywords: []string{"image", "compress", "photo"},
+					Control: toggle(say("Make pictures smaller"), "small-pictures", func(p prefs) bool { return p.SmallPictures }, func(p *prefs, on bool) { p.SmallPictures = on })},
+				{ID: "markdown", Title: say("Markdown shortcuts"), Description: say("Turns what you type, such as # or **bold**, into formatting."),
+					Control: toggle(say("Markdown shortcuts"), "markdown", func(p prefs) bool { return !p.NoMarkdown }, func(p *prefs, on bool) { p.NoMarkdown = !on })},
+			}},
+		}},
+		{ID: pageDesktop, Section: say("Customization"), Title: say("Desktop"), Icon: lucide.Monitor, Groups: []ui.SettingsGroup{{Title: say("Desktop"), Items: []ui.SettingsItem{
+			{ID: "login", Title: say("Start with Windows"), Description: say("Opens Selenote, locked, when you sign in to Windows."), Keywords: []string{"startup", "login"},
+				Control: ui.Switch{Label: say("Start with Windows"), TestID: "at-login", Checked: atLogin.Get, OnChange: func(on bool) {
 					desktop.SetLaunchAtLogin(cx, on)
 					desktop.LaunchAtLogin(cx, atLogin.Set) // Windows can refuse
 				}}},
-			{ID: "minimize", Title: "Minimize to the system tray", Description: "The minimize button hides the window behind an icon by the clock.",
-				Control: toggle("Minimize to the system tray", "minimize-tray", func(p prefs) bool { return p.MinimizeToTray }, func(p *prefs, on bool) { p.MinimizeToTray = on })},
-			{ID: "close", Title: "Close to the system tray", Description: "The close button hides the window too, and Selenote keeps running. Your notes still lock by themselves.",
-				Control: toggle("Close to the system tray", "close-tray", func(p prefs) bool { return p.CloseToTray }, func(p *prefs, on bool) { p.CloseToTray = on })},
+			{ID: "minimize", Title: say("Minimize to the system tray"), Description: say("The minimize button hides the window behind an icon by the clock."),
+				Control: toggle(say("Minimize to the system tray"), "minimize-tray", func(p prefs) bool { return p.MinimizeToTray }, func(p *prefs, on bool) { p.MinimizeToTray = on })},
+			{ID: "close", Title: say("Close to the system tray"), Description: say("The close button hides the window too, and Selenote keeps running. Your notes still lock by themselves."),
+				Control: toggle(say("Close to the system tray"), "close-tray", func(p prefs) bool { return p.CloseToTray }, func(p *prefs, on bool) { p.CloseToTray = on })},
 		}}}},
 
-		{ID: pagePrivacy, Section: "Privacy and security", Title: "Lock and privacy", Icon: lucide.ShieldCheck, Groups: []ui.SettingsGroup{
-			{Title: "Lock", Items: []ui.SettingsItem{
-				{ID: "lock", Title: "Lock when you are away", Description: "How long the computer may go unused before Selenote asks for your password.", Keywords: []string{"timeout", "idle"},
-					Control: pick("Lock when you are away", "lock-after", lockTimes, func() int { return s.prefs.Get().LockAfter }, func(v int) { s.prefer(func(p *prefs) { p.LockAfter = v }) })},
+		{ID: pagePrivacy, Section: say("Privacy and security"), Title: say("Lock and privacy"), Icon: lucide.ShieldCheck, Groups: []ui.SettingsGroup{
+			{Title: say("Lock"), Items: []ui.SettingsItem{
+				{ID: "lock", Title: say("Lock when you are away"), Description: say("How long the computer may go unused before Selenote asks for your password."), Keywords: []string{"timeout", "idle"},
+					Control: pick(say("Lock when you are away"), "lock-after", translated(lockTimes), func() int { return s.prefs.Get().LockAfter }, func(v int) { s.prefer(func(p *prefs) { p.LockAfter = v }) })},
 			}},
-			{Title: "Privacy", Items: []ui.SettingsItem{hide}},
+			{Title: say("Privacy"), Items: []ui.SettingsItem{hide}},
 		}},
 
-		{ID: pageBackup, Section: "Your notes", Title: "Backup", Icon: lucide.DatabaseBackup, Groups: []ui.SettingsGroup{{Title: "Backup", Items: s.backupItems(button)}}},
-		{ID: pageFiles, Section: "Your notes", Title: "Import and export", Icon: lucide.ArrowDownUp, Groups: []ui.SettingsGroup{{Title: "Import and export", Items: []ui.SettingsItem{
-			{ID: "import", Title: "Import notes", Description: "From Notesnook, or from a file that Selenote exported.", Control: button("Import…", "import", s.openImport)},
-			{ID: "export", Title: "Export notes", Description: "Saves all your notes and attachments in one file, which is not encrypted.", Control: button("Export…", "export", s.openExport)},
-		}}, {Title: "Attachments", Items: []ui.SettingsItem{
-			{ID: "attachments", Title: "All attachments", Description: "The pictures and files in your notes, their size, and the notes that have them.", Control: button("Show…", "attachments", s.openAttached)},
+		{ID: pageBackup, Section: say("Your notes"), Title: say("Backup"), Icon: lucide.DatabaseBackup, Groups: []ui.SettingsGroup{{Title: say("Backup"), Items: s.backupItems(button)}}},
+		{ID: pageFiles, Section: say("Your notes"), Title: say("Import and export"), Icon: lucide.ArrowDownUp, Groups: []ui.SettingsGroup{{Title: say("Import and export"), Items: []ui.SettingsItem{
+			{ID: "import", Title: say("Import notes"), Description: say("From Notesnook, or from a file that Selenote exported."), Control: button(say("Import…"), "import", s.openImport)},
+			{ID: "export", Title: say("Export notes"), Description: say("Saves all your notes and attachments in one file, which is not encrypted."), Control: button(say("Export…"), "export", s.openExport)},
+		}}, {Title: say("Attachments"), Items: []ui.SettingsItem{
+			{ID: "attachments", Title: say("All attachments"), Description: say("The pictures and files in your notes, their size, and the notes that have them."), Control: button(say("Show…"), "attachments", s.openAttached)},
 		}}}},
 
-		{ID: pageUpdates, Section: "About", Title: "Updates", Icon: lucide.CloudDownload, Groups: []ui.SettingsGroup{{Title: "Updates", Items: s.updateItems(cx)}}},
+		{ID: pageUpdates, Section: say("About"), Title: say("Updates"), Icon: lucide.CloudDownload, Groups: []ui.SettingsGroup{{Title: say("Updates"), Items: s.updateItems(cx)}}},
 	}
 }
 
@@ -245,12 +248,12 @@ func (s *state) settingsPanel(cx *core.Scope) core.Node {
 			}})
 		}
 		if len(out) == 0 {
-			return core.Text{TestID: "no-settings", Content: "No settings match.", Style: ui.TypeBody.Merge(core.Style{Padding: core.Edges{Top: 20}, Color: core.ColorTextMuted})}
+			return core.Text{TestID: "no-settings", Content: say("No settings match."), Style: ui.TypeBody.Merge(core.Style{Padding: core.Edges{Top: 20}, Color: core.ColorTextMuted})}
 		}
 		return out
 	}
 	window := cx.Env().Window
-	return ui.Dialog{Open: func() bool { return true }, Label: "Settings", TestID: "settings", Bare: true,
+	return ui.Dialog{Open: func() bool { return true }, Label: say("Settings"), TestID: "settings", Bare: true,
 		OnOpenChange: func(open bool, _ base.Reason) {
 			if !open {
 				s.openPanel(panelNone)
@@ -264,7 +267,7 @@ func (s *state) settingsPanel(cx *core.Scope) core.Node {
 				return core.Style{Background: colors.Surface(), BorderColor: colors.Line()}
 			}, Children: []core.Node{
 				core.View{Style: core.Style{Padding: core.Edges{Top: 12, Bottom: 8, Left: 10, Right: 10}, FlexShrink: core.NoShrink}, Children: []core.Node{
-					ui.Input{Label: "Search settings", Placeholder: "Search settings", TestID: "search-settings", Value: query.Get, OnChange: query.Set}}},
+					ui.Input{Label: say("Search settings"), Placeholder: say("Search settings"), TestID: "search-settings", Value: query.Get, OnChange: query.Set}}},
 				ui.Sidebar{Sections: sections, Selected: func() string {
 					if query.Get() != "" {
 						return ""
@@ -279,11 +282,11 @@ func (s *state) settingsPanel(cx *core.Scope) core.Node {
 				core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, FlexShrink: core.NoShrink, Padding: core.Edges{Top: 12, Bottom: 2, Left: 24, Right: 12}}, Children: []core.Node{
 					core.Text{TestID: "settings-title", Role: core.RoleHeader, MaxLines: 1, ContentFunc: func() string {
 						if query.Get() != "" {
-							return "Search results"
+							return say("Search results")
 						}
 						return shown().Title
 					}, Style: ui.TypeHeading.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
-					ui.IconButton{Icon: lucide.X, Label: "Close", TestID: "close-settings", OnPress: func() { s.openPanel(panelNone) }},
+					ui.IconButton{Icon: lucide.X, Label: say("Close"), TestID: "close-settings", OnPress: func() { s.openPanel(panelNone) }},
 				}},
 				core.Scroll{Style: fill, Children: []core.Node{core.View{Style: core.Style{Padding: core.Edges{Left: 24, Right: 24, Bottom: 24}}, Children: []core.Node{
 					s.issue(cx),
@@ -312,13 +315,13 @@ func (s *state) shortenDialog() core.Node {
 			s.shorten.Set(shorten{})
 		}
 	},
-		TitleFunc: func() string { return "Delete " + plural(s.shorten.Get().notes, "note") + " forever now?" },
+		TitleFunc: func() string { return sayf("Delete %s forever now?", plural(s.shorten.Get().notes, "note")) },
 		DescriptionFunc: func() string {
-			return "In the trash for more than " + plural(s.shorten.Get().days, "day") + " already. This removes them from all your devices and cannot be undone."
+			return sayf("In the trash for more than %s already. This removes them from all your devices and cannot be undone.", plural(s.shorten.Get().days, "day"))
 		},
 		Actions: []ui.AlertAction{
-			{Text: "Cancel", Variant: ui.ButtonSecondary, Role: core.AlertCancel},
-			{Text: "Delete forever", Variant: ui.ButtonDanger, Role: core.AlertDestructive, TestID: "confirm-shorten", OnPress: func() {
+			{Text: say("Cancel"), Variant: ui.ButtonSecondary, Role: core.AlertCancel},
+			{Text: say("Delete forever"), Variant: ui.ButtonDanger, Role: core.AlertDestructive, TestID: "confirm-shorten", OnPress: func() {
 				days := s.shorten.GetUntracked().days
 				s.prefer(func(p *prefs) { p.TrashDays = days })
 				s.clean()

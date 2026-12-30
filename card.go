@@ -40,7 +40,7 @@ func (s *state) cardNode(cx *core.Scope, p richeditor.NodeProps) core.Node {
 		}},
 	}
 	if p.Editor.Editable() {
-		children = append(children, ui.IconButton{Icon: lucide.Pencil, Label: "Edit card", TestID: "edit-card", OnPress: func() {
+		children = append(children, ui.IconButton{Icon: lucide.Pencil, Label: say("Edit card"), TestID: "edit-card", OnPress: func() {
 			if c := notedoc.CardOn(p.Editor.State(), p.Pos()); c.Exists {
 				s.editCard(p.Editor, c)
 			}
@@ -48,7 +48,7 @@ func (s *state) cardNode(cx *core.Scope, p richeditor.NodeProps) core.Node {
 	}
 	// It looks like something to press, and says that it leaves the app.
 	children = append(children, core.Icon{SVG: lucide.ExternalLink(), Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), Margin: core.Symmetric(0, 6), FlexShrink: core.NoShrink, Color: core.ColorTextMuted}})
-	return core.View{TestID: "card", Role: core.RoleLink, LabelFunc: func() string { return title() + ", opens in your browser" },
+	return core.View{TestID: "card", Role: core.RoleLink, LabelFunc: func() string { return sayf("%s, opens in your browser", title()) },
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, Padding: core.Symmetric(8, 12), BorderWidth: 1, CornerRadius: ui.RadiusControl, AlignSelf: core.AlignStart, MaxWidth: core.Pct(100), Width: core.Pt(440), Cursor: core.CursorPointer, Hover: &core.Style{Background: ui.ColorInset}},
 		StyleFunc: func() core.Style {
 			return outline(colors, p, core.Style{BorderColor: colors.Line(), Background: colors.Surface()})
@@ -63,7 +63,7 @@ func (s *state) cardPanel(cx *core.Scope) core.Node {
 	change := func(c richeditor.Command) {
 		// A sync may have put a newer version of the note in the editor.
 		if s.draft == nil || s.draft.session != about.session || !about.session.Run(c) {
-			s.problem.Set("The card cannot be put there. Close this and try again.")
+			s.problem.Set(say("The card cannot be put there. Close this and try again."))
 			return
 		}
 		s.openPanel(panelNone)
@@ -71,20 +71,20 @@ func (s *state) cardPanel(cx *core.Scope) core.Node {
 	}
 	save := func() {
 		if notedoc.WebAddress(href.GetUntracked()) == "" {
-			s.problem.Set("Enter the address of a web page or video, such as example.com.")
+			s.problem.Set(say("Enter the address of a web page or video, such as example.com."))
 			return
 		}
 		change(notedoc.SetCard(about.card, href.GetUntracked(), title.GetUntracked()))
 	}
-	heading, footer := "Add web page or video", []core.Node{s.cancel(), s.submit("Save", "save-card", save)}
+	heading, footer := say("Add web page or video"), []core.Node{s.cancel(), s.submit(say("Save"), "save-card", save)}
 	if about.card.Exists {
-		heading = "Edit card"
-		remove := ui.Button{Text: "Remove card", TestID: "remove-card", Variant: ui.ButtonDanger, OnPress: func() { change(notedoc.RemoveCard(about.card)) }}
+		heading = say("Edit card")
+		remove := ui.Button{Text: say("Remove card"), TestID: "remove-card", Variant: ui.ButtonDanger, OnPress: func() { change(notedoc.RemoveCard(about.card)) }}
 		footer = append([]core.Node{remove}, footer...)
 	}
-	return s.dialog(heading, "The note shows a card that opens the page in your browser. Selenote loads nothing from the site.", footer,
-		s.field("Address or embed code", "card-href", href, false, true, save),
-		s.field("Title (optional)", "card-name", title, false, false, save),
+	return s.dialog(heading, say("The note shows a card that opens the page in your browser. Selenote loads nothing from the site."), footer,
+		s.field(say("Address or embed code"), "card-href", href, false, true, save),
+		s.field(say("Title (optional)"), "card-name", title, false, false, save),
 		s.issue(cx),
 	)
 }

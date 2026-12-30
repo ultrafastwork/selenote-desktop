@@ -57,9 +57,9 @@ func (s *state) pastePicture(here func() bool) {
 		switch {
 		case !here():
 		case core.ErrorCode(err) == core.CodeQuotaExceeded:
-			s.notice.Set("The picture is too large to paste.")
+			s.notice.Set(say("The picture is too large to paste."))
 		case err != nil || !ok:
-			s.notice.Set("The picture on the clipboard cannot be read. Save it as a file and attach that.")
+			s.notice.Set(say("The picture on the clipboard cannot be read. Save it as a file and attach that."))
 		default:
 			name := "Picture " + time.Now().Format("2006-01-02 150405") + ".png"
 			s.add([]attachment{{name, func() ([]byte, error) { return img.PNG, nil }}})

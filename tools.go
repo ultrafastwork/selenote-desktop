@@ -20,24 +20,24 @@ type toolChoice struct {
 
 // toolChoices are in the order of the toolbar.
 var toolChoices = []toolChoice{
-	{"undo", "Undo", lucide.Undo2, true},
-	{"redo", "Redo", lucide.Redo2, true},
-	{"bold", "Bold", lucide.Bold, true},
-	{"italic", "Italic", lucide.Italic, true},
-	{"underline", "Underline", lucide.Underline, true},
-	{"strike", "Strikethrough", lucide.Strikethrough, true},
-	{"code", "Inline code", lucide.Code, true},
-	{"highlight", "Highlight", lucide.Highlighter, true},
-	{"color", "Text color", lucide.Baseline, true},
-	{"link", "Link", lucide.Link, true},
-	{string(notedoc.BulletList), "Bulleted list", lucide.List, false},
-	{string(notedoc.OrderedList), "Numbered list", lucide.ListOrdered, false},
-	{string(notedoc.TaskList), "Checklist", lucide.ListChecks, false},
-	{string(notedoc.Quote), "Quote", lucide.TextQuote, false},
-	{string(notedoc.CodeBlock), "Code block", lucide.SquareCode, false},
-	{"attach", "Attachment", lucide.Paperclip, false},
-	{"table", "Table", lucide.Table, false},
-	{"clear", "Clear formatting", lucide.RemoveFormatting, false},
+	{"undo", later("Undo"), lucide.Undo2, true},
+	{"redo", later("Redo"), lucide.Redo2, true},
+	{"bold", later("Bold"), lucide.Bold, true},
+	{"italic", later("Italic"), lucide.Italic, true},
+	{"underline", later("Underline"), lucide.Underline, true},
+	{"strike", later("Strikethrough"), lucide.Strikethrough, true},
+	{"code", later("Inline code"), lucide.Code, true},
+	{"highlight", later("Highlight"), lucide.Highlighter, true},
+	{"color", later("Text color"), lucide.Baseline, true},
+	{"link", later("Link"), lucide.Link, true},
+	{string(notedoc.BulletList), later("Bulleted list"), lucide.List, false},
+	{string(notedoc.OrderedList), later("Numbered list"), lucide.ListOrdered, false},
+	{string(notedoc.TaskList), later("Checklist"), lucide.ListChecks, false},
+	{string(notedoc.Quote), later("Quote"), lucide.TextQuote, false},
+	{string(notedoc.CodeBlock), later("Code block"), lucide.SquareCode, false},
+	{"attach", later("Attachment"), lucide.Paperclip, false},
+	{"table", later("Table"), lucide.Table, false},
+	{"clear", later("Clear formatting"), lucide.RemoveFormatting, false},
 }
 
 // noTools stands for a toolbar without any of them, as "" is the usual one.
@@ -100,16 +100,16 @@ func (s *state) toolsPanel(cx *core.Scope) core.Node {
 		for _, t := range of {
 			rows = append(rows, core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, Height: core.Pt(34)}, Children: []core.Node{
 				core.Icon{SVG: t.icon(), Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), FlexShrink: core.NoShrink, Color: core.ColorTextMuted}},
-				core.Text{Content: t.label, MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
-				ui.Switch{Label: t.label, TestID: "tool-on-" + t.id, Checked: func() bool { return s.prefs.Get().hasTool(t.id) }, OnChange: func(on bool) { s.prefer(func(p *prefs) { p.setTool(t.id, on) }) }},
+				core.Text{Content: say(t.label), MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
+				ui.Switch{Label: say(t.label), TestID: "tool-on-" + t.id, Checked: func() bool { return s.prefs.Get().hasTool(t.id) }, OnChange: func(on bool) { s.prefer(func(p *prefs) { p.setTool(t.id, on) }) }},
 			}})
 		}
 		return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(0), MinWidth: core.Pt(0)}, Children: rows}
 	}
 	half := (len(toolChoices) + 1) / 2
-	return s.dialog("Toolbar buttons", "What has no button here is still in the toolbar's menus. A narrow window shows fewer.", []core.Node{
-		ui.Button{Text: "Use the usual ones", TestID: "usual-tools", Variant: ui.ButtonSecondary, Disabled: func() bool { return s.prefs.Get().Tools == "" }, OnPress: func() { s.prefer(func(p *prefs) { p.Tools = "" }) }},
-		ui.Button{Text: "Done", TestID: "close-tools", OnPress: func() { s.openPanel(panelNone) }}},
+	return s.dialog(say("Toolbar buttons"), say("What has no button here is still in the toolbar's menus. A narrow window shows fewer."), []core.Node{
+		ui.Button{Text: say("Use the usual ones"), TestID: "usual-tools", Variant: ui.ButtonSecondary, Disabled: func() bool { return s.prefs.Get().Tools == "" }, OnPress: func() { s.prefer(func(p *prefs) { p.Tools = "" }) }},
+		ui.Button{Text: say("Done"), TestID: "close-tools", OnPress: func() { s.openPanel(panelNone) }}},
 		core.View{Style: core.Style{Direction: core.Row, Gap: 28}, Children: []core.Node{column(toolChoices[:half]), column(toolChoices[half:])}},
 		s.issue(cx),
 	)

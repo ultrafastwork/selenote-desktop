@@ -11,7 +11,6 @@ Older versions of Selenote do not know a new document type or attribute. What th
 ## No order
 
 - **Reminders:** reminders with notifications, notes that expire.
-- **Editor:** spell check, a choice of toolbar buttons, image compression.
 - **Privacy:** a separate password for chosen notes (Selenote locks everything together), two-step login for sync, unlocking with a security key. These change the key design: write it in `encryption.md` and agree on it with the user first.
 - **Sharing:** publishing a note as a web page. Publishing gives the server readable text, so it needs the user's decision first.
-- **App:** phone and web apps, a web clipper, more themes, zoom, other languages, the first day of the week.
+- **App:** phone and web apps, a web clipper, the first day of the week, languages besides English and Indonesian.

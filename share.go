@@ -23,14 +23,14 @@ type form struct {
 }
 
 var forms = []form{
-	{"page", "Web page", "For anyone, in any browser. Pictures are inside; of other files only the name.", ".html", func(_ context.Context, v *vault.Vault, n vault.Note) ([]byte, []string, error) {
+	{"page", later("Web page"), later("For anyone, in any browser. Pictures are inside; of other files only the name."), ".html", func(_ context.Context, v *vault.Vault, n vault.Note) ([]byte, []string, error) {
 		return archive.Page(v, n, heading(n), false)
 	}},
-	{"markdown", "Markdown", "For other editors. Of pictures and files only the name.", ".md", func(_ context.Context, _ *vault.Vault, n vault.Note) ([]byte, []string, error) {
+	{"markdown", later("Markdown"), later("For other editors. Of pictures and files only the name."), ".md", func(_ context.Context, _ *vault.Vault, n vault.Note) ([]byte, []string, error) {
 		text, err := archive.Markdown(n)
 		return []byte(text), nil, err
 	}},
-	{"selenote", "Selenote file", "For another Selenote, which can import it. It has all of the note: attachments, tags, color and the names of its notebooks.", ".zip", func(ctx context.Context, v *vault.Vault, n vault.Note) ([]byte, []string, error) {
+	{"selenote", later("Selenote file"), later("For another Selenote, which can import it. It has all of the note: attachments, tags, color and the names of its notebooks."), ".zip", func(ctx context.Context, v *vault.Vault, n vault.Note) ([]byte, []string, error) {
 		var b bytes.Buffer
 		rep, err := archive.ExportNote(ctx, v, n, &b)
 		return b.Bytes(), rep.Problems, err
@@ -50,7 +50,7 @@ func (s *state) share(p panel, id string) {
 	}
 	n, ok := s.vault.Get(id)
 	if !ok {
-		s.notice.Set("There is nothing in this note yet.")
+		s.notice.Set(say("There is nothing in this note yet."))
 		return
 	}
 	s.sharing = n
@@ -88,15 +88,15 @@ func (s *state) exportNotePanel(cx *core.Scope) core.Node {
 			if s.vault != v || s.panel.GetUntracked() != panelExportNote {
 				return
 			}
-			s.window.SaveFile(core.SaveOptions{Name: archive.FileName(heading(n)) + f.ext, Data: data, Title: "Export this note"}, func(ok bool, path string, err error) {
+			s.window.SaveFile(core.SaveOptions{Name: archive.FileName(heading(n)) + f.ext, Data: data, Title: say("Export this note")}, func(ok bool, path string, err error) {
 				switch {
 				case s.vault != v:
 				case err != nil:
-					s.problem.Set("The file was not saved: " + err.Error())
+					s.problem.Set(sayf("The file was not saved: %s", err.Error()))
 				case ok:
-					text := "Saved as " + path + "."
+					text := sayf("Saved as %s.", path)
 					if len(problems) > 0 {
-						text += "\n\nNot everything is in it:\n" + firstOf(problems)
+						text += "\n\n" + say("Not everything is in it:") + "\n" + firstOf(problems)
 					}
 					report.Set(text)
 					saved.Set(path)
@@ -106,19 +106,19 @@ func (s *state) exportNotePanel(cx *core.Scope) core.Node {
 	}
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		if path := saved.Get(); path != "" {
-			return s.dialog("Note exported", "The file is not encrypted. Anyone who has it can read this note.", []core.Node{
-				ui.Button{Text: "Show in folder", TestID: "show-note", Variant: ui.ButtonSecondary, OnPress: func() { s.window.RevealFile(path, func(error) {}) }},
-				ui.Button{Text: "Done", TestID: "note-exported", OnPress: func() { s.openPanel(panelNone) }},
+			return s.dialog(say("Note exported"), say("The file is not encrypted. Anyone who has it can read this note."), []core.Node{
+				ui.Button{Text: say("Show in folder"), TestID: "show-note", Variant: ui.ButtonSecondary, OnPress: func() { s.window.RevealFile(path, func(error) {}) }},
+				ui.Button{Text: say("Done"), TestID: "note-exported", OnPress: func() { s.openPanel(panelNone) }},
 			}, core.Text{TestID: "note-report", ContentFunc: report.Get, Selectable: core.SelectableOn, Style: ui.TypeBody})
 		}
 		var options []core.Node
 		for i, f := range forms {
-			options = append(options, ui.Radio{TestID: "form-" + f.id, Text: f.name, Checked: func() bool { return chosen.Get() == i }, OnChange: func(bool) { chosen.Set(i) }, Disabled: s.busy.Get})
+			options = append(options, ui.Radio{TestID: "form-" + f.id, Text: say(f.name), Checked: func() bool { return chosen.Get() == i }, OnChange: func(bool) { chosen.Set(i) }, Disabled: s.busy.Get})
 		}
-		return s.dialog("Export this note", heading(n), []core.Node{s.cancel(), s.submit("Save as…", "save-note", save)},
-			ui.RadioGroup{Label: "Kind of file", Style: core.Style{Gap: 12}, Children: options},
-			core.Text{TestID: "form-about", ContentFunc: func() string { return forms[chosen.Get()].about }, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, MinHeight: core.Pt(40)})},
-			warning(notEncrypted),
+		return s.dialog(say("Export this note"), heading(n), []core.Node{s.cancel(), s.submit(say("Save as…"), "save-note", save)},
+			ui.RadioGroup{Label: say("Kind of file"), Style: core.Style{Gap: 12}, Children: options},
+			core.Text{TestID: "form-about", ContentFunc: func() string { return say(forms[chosen.Get()].about) }, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, MinHeight: core.Pt(40)})},
+			warning(say(notEncrypted)),
 			s.issue(cx),
 		)
 	})
@@ -134,7 +134,7 @@ const noNetwork = "http://127.0.0.1:9"
 func (s *state) printPanel(cx *core.Scope) core.Node {
 	n, v := s.sharing, s.vault
 	page, ready, view := core.NewSignal(cx, ""), core.NewSignal(cx, false), new(core.Ref)
-	const unable = "This computer cannot show the page to print. Selenote needs Microsoft Edge WebView2 for it, which is part of Windows 11. You can export the note as a web page instead."
+	unable := say("This computer cannot show the page to print. Selenote needs Microsoft Edge WebView2 for it, which is part of Windows 11. You can export the note as a web page instead.")
 	if !cx.Env().HasWebView() {
 		s.problem.Set(unable)
 	} else {
@@ -154,17 +154,17 @@ func (s *state) printPanel(cx *core.Scope) core.Node {
 		// Printing holds the page until its window closes, so the answer must not wait for it.
 		view.Evaluate("(() => { setTimeout(() => window.print(), 0); return true })()", func(_ string, err error) {
 			if err != nil && !errors.Is(err, core.ErrWebViewClosed) {
-				s.problem.Set("The note could not be printed. Try again.")
+				s.problem.Set(say("The note could not be printed. Try again."))
 			}
 		})
 	}
 	tall := min(max(cx.Env().Window().Height-260, 240), 640)
-	d := s.dialog("Print", "Choose a printer, or Save as PDF in the same list.", []core.Node{s.cancel(),
-		ui.Button{Text: "Print again…", TestID: "print", Variant: ui.ButtonSecondary, Disabled: func() bool { return !ready.Get() }, OnPress: print}},
+	d := s.dialog(say("Print"), say("Choose a printer, or Save as PDF in the same list."), []core.Node{s.cancel(),
+		ui.Button{Text: say("Print again…"), TestID: "print", Variant: ui.ButtonSecondary, Disabled: func() bool { return !ready.Get() }, OnPress: print}},
 		core.Show{When: cx.Env().HasWebView, Then: func(*core.Scope) core.Node {
 			return core.View{Style: core.Style{Height: core.Pt(tall), CornerRadius: ui.RadiusControl, Overflow: core.Hidden, Background: core.RGB(0xffffff), BorderWidth: 1, BorderColor: ui.ColorFaint}, Children: []core.Node{
 				core.Show{When: func() bool { return page.Get() != "" }, Then: func(*core.Scope) core.Node {
-					return core.WebView{Ref: view, TestID: "print-page", Label: "The page to print", Style: fill, Source: core.WebHTML(page.GetUntracked(), printAddress),
+					return core.WebView{Ref: view, TestID: "print-page", Label: say("The page to print"), Style: fill, Source: core.WebHTML(page.GetUntracked(), printAddress),
 						Incognito: true, Proxy: core.WebProxy{URL: noNetwork}, Subresources: &core.WebSubresources{Schemes: []string{"data"}}, AllowNavigation: []string{strings.Trim(strings.TrimPrefix(printAddress, "https://"), "/")},
 						OnLoad: func(core.WebNavigation) {
 							if !ready.GetUntracked() {
@@ -180,7 +180,7 @@ func (s *state) printPanel(cx *core.Scope) core.Node {
 				}},
 			}}
 		}},
-		core.Text{Content: "A PDF or a printed page is not encrypted.", Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
+		core.Text{Content: say("A PDF or a printed page is not encrypted."), Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
 		s.issue(cx),
 	).(ui.Dialog)
 	d.Style = core.Style{Width: core.Pt(900), MaxWidth: core.Pct(100)}

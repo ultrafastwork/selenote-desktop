@@ -227,9 +227,9 @@ func (s *state) textMenu(cx *core.Scope, d *draft) func(core.ContextMenuEvent) {
 					items = append(items, core.MenuItem{Label: t, OnSelect: func() { notedoc.ReplaceWord(v, word, t) }})
 				}
 				if len(to) == 0 {
-					items = append(items, core.MenuItem{Label: "No suggestions", Disabled: true})
+					items = append(items, core.MenuItem{Label: say("No suggestions"), Disabled: true})
 				}
-				items = append(items, core.MenuItem{Separator: true}, core.MenuItem{Label: "Add to My Words", OnSelect: func() { s.keepWord(word.Text) }}, core.MenuItem{Separator: true})
+				items = append(items, core.MenuItem{Separator: true}, core.MenuItem{Label: say("Add to My Words"), OnSelect: func() { s.keepWord(word.Text) }}, core.MenuItem{Separator: true})
 				cx.PopupMenu(append(items, editItems(cx, v)...), e.PagePosition, nil)
 			})
 		}()
@@ -278,11 +278,11 @@ func editItems(cx *core.Scope, v *richeditor.Session) []core.MenuItem {
 	}
 	none, fixed := v.State().Selection.Empty(), !v.Editable()
 	return []core.MenuItem{
-		{Label: "Cut", Disabled: none || fixed, OnSelect: func() { copied(v.Cut()) }},
-		{Label: "Copy", Disabled: none, OnSelect: func() { copied(v.Copy()) }},
-		{Label: "Paste", Disabled: fixed, OnSelect: func() { core.FocusedRef(cx).Paste() }},
+		{Label: say("Cut"), Disabled: none || fixed, OnSelect: func() { copied(v.Cut()) }},
+		{Label: say("Copy"), Disabled: none, OnSelect: func() { copied(v.Copy()) }},
+		{Label: say("Paste"), Disabled: fixed, OnSelect: func() { core.FocusedRef(cx).Paste() }},
 		{Separator: true},
-		{Label: "Select All", OnSelect: func() { v.Run(richeditor.SelectAll) }},
+		{Label: say("Select All"), OnSelect: func() { v.Run(richeditor.SelectAll) }},
 	}
 }
 
@@ -345,19 +345,19 @@ func (s *state) spellingPanel(cx *core.Scope) core.Node {
 		children = append(children, core.Scroll{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)}, Children: []core.Node{core.Dynamic(rows)}})
 		return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(0), MinWidth: core.Pt(0), Gap: 8, Height: core.Pt(300)}, Children: children}
 	}
-	return ui.Dialog{Open: func() bool { return true }, Title: "Spell check", Description: "Windows checks the words on this computer, and none of them is sent anywhere. A word is right if one of the languages knows it.", TestID: "dialog",
+	return ui.Dialog{Open: func() bool { return true }, Title: say("Spell check"), Description: say("Windows checks the words on this computer, and none of them is sent anywhere. A word is right if one of the languages knows it."), TestID: "dialog",
 		OnOpenChange: func(open bool, _ base.Reason) {
 			if !open {
 				s.openPanel(panelNone)
 			}
 		},
 		Style:  core.Style{Width: core.Pt(620), MaxWidth: core.Pct(100)},
-		Footer: []core.Node{ui.Button{Text: "Done", TestID: "close-spelling", OnPress: func() { s.openPanel(panelNone) }}},
+		Footer: []core.Node{ui.Button{Text: say("Done"), TestID: "close-spelling", OnPress: func() { s.openPanel(panelNone) }}},
 		Children: []core.Node{core.View{Style: core.Style{Direction: core.Row, Gap: 28}, Children: []core.Node{
-			column("Languages", nil, func(*core.Scope) core.Node {
+			column(say("Languages"), nil, func(*core.Scope) core.Node {
 				all := s.spelling.languages.Get()
 				if len(all) == 0 {
-					return quiet("no-languages", "Windows has no language to check here.")
+					return quiet("no-languages", say("Windows has no language to check here."))
 				}
 				// The user's own first, as Windows may have dozens.
 				all = slices.Clone(all)
@@ -368,18 +368,18 @@ func (s *state) spellingPanel(cx *core.Scope) core.Node {
 				}
 				return out
 			}),
-			column("My words", core.View{Style: core.Style{Direction: core.Row, Gap: 8, FlexShrink: core.NoShrink}, Children: []core.Node{
-				ui.Input{Label: "Add a word", Placeholder: "Add a word", TestID: "new-word", Value: word.Get, OnChange: word.Set, OnSubmit: func(string) { add() }, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}},
-				ui.IconButton{Icon: lucide.Plus, Label: "Add", TestID: "add-word", OnPress: add},
+			column(say("My words"), core.View{Style: core.Style{Direction: core.Row, Gap: 8, FlexShrink: core.NoShrink}, Children: []core.Node{
+				ui.Input{Label: say("Add a word"), Placeholder: say("Add a word"), TestID: "new-word", Value: word.Get, OnChange: word.Set, OnSubmit: func(string) { add() }, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}},
+				ui.IconButton{Icon: lucide.Plus, Label: say("Add"), TestID: "add-word", OnPress: add},
 			}}, func(*core.Scope) core.Node {
 				words := s.spelling.words.Get()
 				if len(words) == 0 {
-					return quiet("no-words", "Right-click an underlined word in a note to add it. Your words are encrypted with your notes.")
+					return quiet("no-words", say("Right-click an underlined word in a note to add it. Your words are encrypted with your notes."))
 				}
 				var out core.Group
 				for _, w := range words {
 					out = append(out, core.View{Style: core.Style{Borders: core.Edges{Bottom: 1}, FlexShrink: core.NoShrink}, StyleFunc: func() core.Style { return core.Style{BorderColor: colors.Line()} }, Children: []core.Node{
-						row(name(w), ui.IconButton{Icon: lucide.X, Label: "Remove " + w, TestID: "drop-word", OnPress: func() { s.dropWord(w) }})}})
+						row(name(w), ui.IconButton{Icon: lucide.X, Label: sayf("Remove %s", w), TestID: "drop-word", OnPress: func() { s.dropWord(w) }})}})
 				}
 				return out
 			}),

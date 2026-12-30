@@ -19,6 +19,7 @@ func (s *state) root(cx *core.Scope) core.Node {
 	return core.View{Style: core.Style{FlexGrow: 1}, StyleFunc: func() core.Style {
 		return core.Style{Background: colors.Background(), Color: colors.Text()}
 	}, Children: []core.Node{core.Dynamic(func(cx *core.Scope) core.Node {
+		s.told.Get()
 		switch s.screen.Get() {
 		case screenCreate:
 			return s.createScreen(cx)
@@ -78,10 +79,10 @@ func link(text, id string, press func()) core.Node {
 }
 
 func (s *state) welcomeScreen(cx *core.Scope) core.Node {
-	return s.card(cx, "Welcome to Selenote", "Your notes are encrypted on this device. Nobody else can read them, and that includes the server you sync with.",
-		ui.Button{Text: "Create a new vault", TestID: "go-create", OnPress: func() { s.show(screenCreate) }},
-		ui.Button{Text: "Sign in to an existing one", TestID: "go-signin", Variant: ui.ButtonSecondary, OnPress: func() { s.show(screenSignIn) }},
-		ui.Button{Text: "Restore a backup", TestID: "go-restore", Variant: ui.ButtonSecondary, OnPress: func() { s.show(screenRestore) }},
+	return s.card(cx, say("Welcome to Selenote"), say("Your notes are encrypted on this device. Nobody else can read them, and that includes the server you sync with."),
+		ui.Button{Text: say("Create a new vault"), TestID: "go-create", OnPress: func() { s.show(screenCreate) }},
+		ui.Button{Text: say("Sign in to an existing one"), TestID: "go-signin", Variant: ui.ButtonSecondary, OnPress: func() { s.show(screenSignIn) }},
+		ui.Button{Text: say("Restore a backup"), TestID: "go-restore", Variant: ui.ButtonSecondary, OnPress: func() { s.show(screenRestore) }},
 	)
 }
 
@@ -90,7 +91,7 @@ func (s *state) createScreen(cx *core.Scope) core.Node {
 	create := func() {
 		p := password.GetUntracked()
 		if p != repeat.GetUntracked() {
-			s.problem.Set("The two passwords differ.")
+			s.problem.Set(say("The two passwords differ."))
 			return
 		}
 		var v *vault.Vault
@@ -103,29 +104,29 @@ func (s *state) createScreen(cx *core.Scope) core.Node {
 			s.enter(v, screenRecoveryKey)
 		})
 	}
-	return s.card(cx, "Create your vault", "Choose a password of at least 10 characters. It cannot be reset without the recovery key you get next.",
-		s.field("Password", "password", password, true, true, create),
-		s.field("Repeat password", "repeat", repeat, true, false, create),
+	return s.card(cx, say("Create your vault"), say("Choose a password of at least 10 characters. It cannot be reset without the recovery key you get next."),
+		s.field(say("Password"), "password", password, true, true, create),
+		s.field(say("Repeat password"), "repeat", repeat, true, false, create),
 		s.issue(cx),
-		s.submit("Create vault", "create", create),
-		link("Back", "back", func() { s.show(screenWelcome) }),
+		s.submit(say("Create vault"), "create", create),
+		link(say("Back"), "back", func() { s.show(screenWelcome) }),
 	)
 }
 
 func (s *state) recoveryKeyScreen(cx *core.Scope) core.Node {
 	colors := ui.ColorsOf(cx)
 	noted := core.NewSignal(cx, false)
-	return s.card(cx, "Write down your recovery key", "It is the only way back in if you forget your password. It is shown once, and any earlier key no longer works. Keep it on paper or in a password manager, away from this computer. If you lose it, make a new one in the settings while you still know your password.",
+	return s.card(cx, say("Write down your recovery key"), say("It is the only way back in if you forget your password. It is shown once, and any earlier key no longer works. Keep it on paper or in a password manager, away from this computer. If you lose it, make a new one in the settings while you still know your password."),
 		core.View{Style: core.Style{Padding: core.All(14), CornerRadius: ui.RadiusControl}, StyleFunc: func() core.Style {
 			return core.Style{Background: colors.Inset()}
 		}, Children: []core.Node{
 			core.Text{TestID: "recovery-key", ContentFunc: s.recovery.Get, Selectable: core.SelectableOn, Style: ui.TypeCode.Merge(core.Style{FontSize: 15, LineHeight: 24})},
 		}},
-		ui.Button{Text: "Copy for one minute", Icon: lucide.Copy, Variant: ui.ButtonSecondary, OnPress: func() {
+		ui.Button{Text: say("Copy for one minute"), Icon: lucide.Copy, Variant: ui.ButtonSecondary, OnPress: func() {
 			cx.SetClipboard(s.recovery.GetUntracked(), core.ClipboardOptions{Sensitive: true, Expire: time.Minute})
 		}},
-		ui.Checkbox{Text: "I have saved my recovery key", TestID: "noted", Checked: noted.Get, OnChange: noted.Set},
-		ui.Button{Text: "Continue", TestID: "continue", Disabled: func() bool { return !noted.Get() }, OnPress: func() {
+		ui.Checkbox{Text: say("I have saved my recovery key"), TestID: "noted", Checked: noted.Get, OnChange: noted.Set},
+		ui.Button{Text: say("Continue"), TestID: "continue", Disabled: func() bool { return !noted.Get() }, OnPress: func() {
 			s.recovery.Set("")
 			s.show(screenNotes)
 		}},
@@ -142,11 +143,11 @@ func (s *state) unlockScreen(cx *core.Scope) core.Node {
 			return err
 		}, func() { s.enter(v, screenNotes) })
 	}
-	return s.card(cx, "Unlock Selenote", "Enter your password to open your notes.",
-		s.field("Password", "password", password, true, true, unlock),
+	return s.card(cx, say("Unlock Selenote"), say("Enter your password to open your notes."),
+		s.field(say("Password"), "password", password, true, true, unlock),
 		s.issue(cx),
-		s.submit("Unlock", "unlock", unlock),
-		link("I forgot my password", "forgot", func() { s.show(screenRecover) }),
+		s.submit(say("Unlock"), "unlock", unlock),
+		link(say("I forgot my password"), "forgot", func() { s.show(screenRecover) }),
 	)
 }
 
@@ -155,7 +156,7 @@ func (s *state) recoverScreen(cx *core.Scope) core.Node {
 	recover := func() {
 		k, p, r := key.GetUntracked(), password.GetUntracked(), repeat.GetUntracked()
 		if p != r {
-			s.problem.Set("The two passwords differ.")
+			s.problem.Set(say("The two passwords differ."))
 			return
 		}
 		var v *vault.Vault
@@ -164,13 +165,13 @@ func (s *state) recoverScreen(cx *core.Scope) core.Node {
 			return err
 		}, func() { s.enter(v, screenNotes) })
 	}
-	return s.card(cx, "Recover your vault", "Enter your recovery key and choose a new password. A vault that syncs needs its server to be reachable for this.",
-		s.field("Recovery key", "recovery", key, false, true, recover),
-		s.field("New password", "password", password, true, false, recover),
-		s.field("Repeat password", "repeat", repeat, true, false, recover),
+	return s.card(cx, say("Recover your vault"), say("Enter your recovery key and choose a new password. A vault that syncs needs its server to be reachable for this."),
+		s.field(say("Recovery key"), "recovery", key, false, true, recover),
+		s.field(say("New password"), "password", password, true, false, recover),
+		s.field(say("Repeat password"), "repeat", repeat, true, false, recover),
 		s.issue(cx),
-		s.submit("Set new password", "recover", recover),
-		link("Back", "back", func() { s.show(screenUnlock) }),
+		s.submit(say("Set new password"), "recover", recover),
+		link(say("Back"), "back", func() { s.show(screenUnlock) }),
 	)
 }
 
@@ -184,13 +185,13 @@ func (s *state) signInScreen(cx *core.Scope) core.Node {
 			return err
 		}, func() { s.enter(v, screenNotes) })
 	}
-	return s.card(cx, "Sign in", "Bring the notes of an account you have on a sync server to this device.",
-		s.field("Server", "server", server, false, true, signIn),
-		s.field("Email", "email", email, false, false, signIn),
-		s.field("Password", "password", password, true, false, signIn),
+	return s.card(cx, say("Sign in"), say("Bring the notes of an account you have on a sync server to this device."),
+		s.field(say("Server"), "server", server, false, true, signIn),
+		s.field(say("Email"), "email", email, false, false, signIn),
+		s.field(say("Password"), "password", password, true, false, signIn),
 		s.issue(cx),
-		s.submit("Sign in", "signin", signIn),
-		link("Back", "back", func() { s.show(screenWelcome) }),
+		s.submit(say("Sign in"), "signin", signIn),
+		link(say("Back"), "back", func() { s.show(screenWelcome) }),
 	)
 }
 
@@ -279,13 +280,13 @@ func (s *state) questionDialog() core.Node {
 		TitleFunc:       func() string { return s.asking.Get().title },
 		DescriptionFunc: func() string { return s.asking.Get().about },
 		Actions: []ui.AlertAction{
-			{Text: "Cancel", Variant: ui.ButtonSecondary, Role: core.AlertCancel},
+			{Text: say("Cancel"), Variant: ui.ButtonSecondary, Role: core.AlertCancel},
 			{TextFunc: func() string { return s.asking.Get().action }, Variant: ui.ButtonDanger, Role: core.AlertDestructive, TestID: "confirm-question", OnPress: func() { s.asking.GetUntracked().do() }},
 		}}
 }
 
 func (s *state) cancel() core.Node {
-	return ui.Button{Text: "Cancel", Variant: ui.ButtonSecondary, Disabled: s.busy.Get, OnPress: func() { s.openPanel(panelNone) }}
+	return ui.Button{Text: say("Cancel"), Variant: ui.ButtonSecondary, Disabled: s.busy.Get, OnPress: func() { s.openPanel(panelNone) }}
 }
 
 func (s *state) connectPanel(cx *core.Scope) core.Node {
@@ -298,12 +299,12 @@ func (s *state) connectPanel(cx *core.Scope) core.Node {
 			s.sync()
 		})
 	}
-	return s.dialog("Turn on sync", "This makes an account on your server. The server stores only encrypted notes.",
-		[]core.Node{s.cancel(), s.submit("Create account", "connect", connect)},
-		s.field("Server", "server", server, false, true, connect),
-		s.field("Email", "email", email, false, false, connect),
-		s.field("Vault password", "password", password, true, false, connect),
-		s.field("Recovery key", "recovery", recovery, false, false, connect),
+	return s.dialog(say("Turn on sync"), say("This makes an account on your server. The server stores only encrypted notes."),
+		[]core.Node{s.cancel(), s.submit(say("Create account"), "connect", connect)},
+		s.field(say("Server"), "server", server, false, true, connect),
+		s.field(say("Email"), "email", email, false, false, connect),
+		s.field(say("Vault password"), "password", password, true, false, connect),
+		s.field(say("Recovery key"), "recovery", recovery, false, false, connect),
 		s.issue(cx),
 	)
 }
@@ -317,10 +318,10 @@ func (s *state) accountPanel(cx *core.Scope) core.Node {
 			s.openPanel(panelNone)
 		})
 	}
-	return s.dialog("Sync", "Signed in as "+s.email.GetUntracked()+" on "+s.server.GetUntracked()+". Turning sync off keeps your notes here and on the server.",
+	return s.dialog(say("Sync"), sayf("Signed in as %s on %s. Turning sync off keeps your notes here and on the server.", s.email.GetUntracked(), s.server.GetUntracked()),
 		[]core.Node{
-			ui.Button{Text: "Turn off sync", TestID: "disconnect", Variant: ui.ButtonDanger, Busy: s.busy.Get, OnPress: disconnect},
-			ui.Button{Text: "Done", OnPress: func() { s.openPanel(panelNone) }},
+			ui.Button{Text: say("Turn off sync"), TestID: "disconnect", Variant: ui.ButtonDanger, Busy: s.busy.Get, OnPress: disconnect},
+			ui.Button{Text: say("Done"), OnPress: func() { s.openPanel(panelNone) }},
 		},
 		s.issue(cx),
 	)
@@ -331,16 +332,16 @@ func (s *state) passwordPanel(cx *core.Scope) core.Node {
 	change := func() {
 		c, p, v := current.GetUntracked(), password.GetUntracked(), s.vault
 		if p != repeat.GetUntracked() {
-			s.problem.Set("The two passwords differ.")
+			s.problem.Set(say("The two passwords differ."))
 			return
 		}
 		s.work(func(ctx context.Context) error { return v.ChangePassword(ctx, c, p) }, func() { s.openPanel(panelNone) })
 	}
-	return s.dialog("Change password", "Your other devices will ask for the new password. Your recovery key stays the same.",
-		[]core.Node{s.cancel(), s.submit("Change password", "change", change)},
-		s.field("Current password", "current", current, true, true, change),
-		s.field("New password", "password", password, true, false, change),
-		s.field("Repeat password", "repeat", repeat, true, false, change),
+	return s.dialog(say("Change password"), say("Your other devices will ask for the new password. Your recovery key stays the same."),
+		[]core.Node{s.cancel(), s.submit(say("Change password"), "change", change)},
+		s.field(say("Current password"), "current", current, true, true, change),
+		s.field(say("New password"), "password", password, true, false, change),
+		s.field(say("Repeat password"), "repeat", repeat, true, false, change),
 		s.issue(cx),
 	)
 }
@@ -364,9 +365,9 @@ func (s *state) recoveryPanel(cx *core.Scope) core.Node {
 			s.sync()
 		})
 	}
-	return s.dialog("New recovery key", "Make a new one if you lost your recovery key or someone else may have seen it. The key you have now stops working at once. If you sync, the server must be reachable, and your other devices learn of it at their next sync.",
-		[]core.Node{s.cancel(), s.submit("Make new key", "replace-recovery", replace)},
-		s.field("Vault password", "password", password, true, true, replace),
+	return s.dialog(say("New recovery key"), say("Make a new one if you lost your recovery key or someone else may have seen it. The key you have now stops working at once. If you sync, the server must be reachable, and your other devices learn of it at their next sync."),
+		[]core.Node{s.cancel(), s.submit(say("Make new key"), "replace-recovery", replace)},
+		s.field(say("Vault password"), "password", password, true, true, replace),
 		s.issue(cx),
 	)
 }
@@ -380,9 +381,9 @@ func (s *state) reconnectPanel(cx *core.Scope) core.Node {
 			s.sync()
 		})
 	}
-	return s.dialog("Sign in again", "The server ended this device's session. If you changed your password on another device, enter the new one.",
-		[]core.Node{s.cancel(), s.submit("Sign in", "reconnect", reconnect)},
-		s.field("Password", "password", password, true, true, reconnect),
+	return s.dialog(say("Sign in again"), say("The server ended this device's session. If you changed your password on another device, enter the new one."),
+		[]core.Node{s.cancel(), s.submit(say("Sign in"), "reconnect", reconnect)},
+		s.field(say("Password"), "password", password, true, true, reconnect),
 		s.issue(cx),
 	)
 }

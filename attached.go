@@ -2,7 +2,6 @@ package main
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -82,7 +81,7 @@ func (s *state) attachedPanel(cx *core.Scope) core.Node {
 				return s.attachedRow(of[i], colors)
 			})
 		}}
-	return ui.Dialog{Open: func() bool { return true }, Title: "Attachments", Description: "The pictures and files of all your notes, also of those in the archive and the trash. What only an earlier version of a note has is not listed.", TestID: "dialog",
+	return ui.Dialog{Open: func() bool { return true }, Title: say("Attachments"), Description: say("The pictures and files of all your notes, also of those in the archive and the trash. What only an earlier version of a note has is not listed."), TestID: "dialog",
 		OnOpenChange: func(open bool, _ base.Reason) {
 			if !open {
 				s.openPanel(panelNone)
@@ -91,14 +90,14 @@ func (s *state) attachedPanel(cx *core.Scope) core.Node {
 		Style: core.Style{Width: core.Pt(680), MaxWidth: core.Pct(100)},
 		Children: []core.Node{
 			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8}, Children: []core.Node{
-				ui.Input{Label: "Find an attachment", Placeholder: "Find by name or note", TestID: "find-attachment", Value: query.Get, OnChange: query.Set, AutoFocus: true, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}},
-				pick("Order", "attachment-order", []choice[bool]{{false, "By name"}, {true, "Largest first"}}, largest.Get, largest.Set),
+				ui.Input{Label: say("Find an attachment"), Placeholder: say("Find by name or note"), TestID: "find-attachment", Value: query.Get, OnChange: query.Set, AutoFocus: true, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}},
+				pick(say("Order"), "attachment-order", []choice[bool]{{false, say("By name")}, {true, say("Largest first")}}, largest.Get, largest.Set),
 			}},
 			core.View{Style: core.Style{Height: core.Pt(364), Borders: core.Edges{Top: 1, Bottom: 1}}, StyleFunc: line, Children: []core.Node{
 				core.Show{When: func() bool { return len(shown.Get()) > 0 }, Then: func(*core.Scope) core.Node { return list }, Else: func(*core.Scope) core.Node {
 					return core.View{Style: core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}, Children: []core.Node{
 						core.Text{TestID: "no-attachments", ContentFunc: func() string {
-							return either(len(all.Get()) == 0, "Your notes have no attachments yet.", "No attachments match.")
+							return either(len(all.Get()) == 0, say("Your notes have no attachments yet."), say("No attachments match."))
 						}, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted})},
 					}}
 				}},
@@ -106,7 +105,7 @@ func (s *state) attachedPanel(cx *core.Scope) core.Node {
 			core.Text{TestID: "attachment-summary", ContentFunc: func() string { return attachedSummary(shown.Get()) }, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
 			s.issue(cx),
 		},
-		Footer: []core.Node{ui.Button{Text: "Close", TestID: "close-attachments", Variant: ui.ButtonSecondary, OnPress: func() { s.openPanel(panelNone) }}},
+		Footer: []core.Node{ui.Button{Text: say("Close"), TestID: "close-attachments", Variant: ui.ButtonSecondary, OnPress: func() { s.openPanel(panelNone) }}},
 	}
 }
 
@@ -118,30 +117,30 @@ func (s *state) attachedRow(a vault.Attachment, colors ui.Colors) core.Node {
 			s.openLinked(n.ID)
 		}
 	}
-	name := cmp.Or(strings.TrimSpace(a.Name), "Unnamed")
-	size := "Not on this device yet"
+	name := cmp.Or(strings.TrimSpace(a.Name), say("Unnamed"))
+	size := say("Not on this device yet")
 	if a.Size >= 0 {
 		size = sizeText(a.Size)
 	}
 	place := func(n vault.Note) string {
 		switch {
 		case !n.Trashed.IsZero():
-			return heading(n) + " (in the trash)"
+			return sayf("%s (in the trash)", heading(n))
 		case n.Archived:
-			return heading(n) + " (archived)"
+			return sayf("%s (archived)", heading(n))
 		}
 		return heading(n)
 	}
 	var notes core.Node
 	if len(a.Notes) == 1 {
 		n := a.Notes[0]
-		notes = attachedIn(place(n), lucide.FileText, core.View{Role: core.RoleButton, Label: "Open the note " + place(n), TestID: "attachment-note", OnPress: func(core.PressEvent) { open(n)() }}, colors)
+		notes = attachedIn(place(n), lucide.FileText, core.View{Role: core.RoleButton, Label: sayf("Open the note %s", place(n)), TestID: "attachment-note", OnPress: func(core.PressEvent) { open(n)() }}, colors)
 	} else {
 		var items []core.Node
 		for _, n := range a.Notes {
 			items = append(items, ui.MenuItem{Text: place(n), Icon: lucide.FileText, TestID: "attachment-in", OnSelect: open(n)})
 		}
-		label := fmt.Sprintf("%d notes", len(a.Notes))
+		label := plural(len(a.Notes), "note")
 		notes = ui.Menu{TestID: "attachment-notes", Label: label, Align: core.AlignEnd, MaxHeight: 320, Trigger: ui.Button{Variant: ui.ButtonGhost, Style: core.Style{Height: core.Pt(26), Padding: core.Symmetric(0, 8), FlexShrink: core.NoShrink}},
 			Face: attachedFace(label, lucide.Files), Children: items}
 	}
@@ -152,7 +151,7 @@ func (s *state) attachedRow(a vault.Attachment, colors ui.Colors) core.Node {
 			core.Text{Content: size, MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
 		}},
 		notes,
-		ui.IconButton{Icon: lucide.Download, Label: "Save a copy", TestID: "copy-attachment", Disabled: func() bool { return a.Size < 0 }, OnPress: func() { s.saveCopy(a.ID, a.Name) }},
+		ui.IconButton{Icon: lucide.Download, Label: say("Save a copy"), TestID: "copy-attachment", Disabled: func() bool { return a.Size < 0 }, OnPress: func() { s.saveCopy(a.ID, a.Name) }},
 	}}
 }
 

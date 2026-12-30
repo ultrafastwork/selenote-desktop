@@ -74,9 +74,13 @@ func TestLookLightShare(t *testing.T)   { drawLook(t, "light", core.AppearanceLi
 func TestLookDarkExtras(t *testing.T)   { drawLook(t, "dark", core.AppearanceDark, 1240, drawExtras) }
 func TestLookLightExtras(t *testing.T)  { drawLook(t, "light", core.AppearanceLight, 940, drawExtras) }
 func TestLookLightSidebar(t *testing.T) { drawLook(t, "light", core.AppearanceLight, 940, drawSidebar) }
-func TestLookLight(t *testing.T)        { drawLook(t, "light", core.AppearanceLight, 940, nil) }
-func TestLookLightNotes(t *testing.T)   { drawLook(t, "light", core.AppearanceLight, 940, drawNotes) }
-func TestLookLightMenus(t *testing.T)   { drawLook(t, "light", core.AppearanceLight, 940, drawMenus) }
+func TestLookDarkIndonesian(t *testing.T) {
+	drawLook(t, "dark-id", core.AppearanceDark, 1240, drawMenus)
+}
+func TestLookLightIndonesian(t *testing.T) { drawLook(t, "light-id", core.AppearanceLight, 940, nil) }
+func TestLookLight(t *testing.T)           { drawLook(t, "light", core.AppearanceLight, 940, nil) }
+func TestLookLightNotes(t *testing.T)      { drawLook(t, "light", core.AppearanceLight, 940, drawNotes) }
+func TestLookLightMenus(t *testing.T)      { drawLook(t, "light", core.AppearanceLight, 940, drawMenus) }
 
 func init() {
 	decodeImage = func(_ context.Context, data []byte, _ core.DecodeImageOptions) (core.DecodedImage, error) {
@@ -150,6 +154,9 @@ func drawLook(t *testing.T, name string, appearance core.Appearance, width core.
 	app := nsgotest.StartApp(t, func(app *core.Scope) {
 		s = start(app, "none")
 		app.SetAppearance(appearance)
+		if strings.HasSuffix(name, "-id") {
+			s.prefer(func(p *prefs) { p.Language = "id" })
+		}
 	}, nsgotest.Size(width, 780))
 	app.Screenshot(name + "/welcome")
 	app.Press("id:go-restore")

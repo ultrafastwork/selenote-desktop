@@ -55,16 +55,16 @@ func (s *state) flagItems(ids func() []string) core.Node {
 	readOnly := func() bool { return every(s.notesOf(ids()), isReadOnly) }
 	return core.Group{
 		core.Dynamic(func(*core.Scope) core.Node {
-			text, icon, on := "Make read-only", lucide.PencilOff, !readOnly()
+			text, icon, on := say("Make read-only"), lucide.PencilOff, !readOnly()
 			if !on {
-				text, icon = "Allow editing", lucide.Pencil
+				text, icon = say("Allow editing"), lucide.Pencil
 			}
 			return ui.MenuItem{Text: text, Icon: icon, TestID: "read-only", OnSelect: func() { s.protect(on, ids()...) }}
 		}),
 		core.Dynamic(func(*core.Scope) core.Node {
-			text, icon, on := "Archive", lucide.Archive, !archived()
+			text, icon, on := sayAs("to do", "Archive"), lucide.Archive, !archived()
 			if !on {
-				text, icon = "Take out of the archive", lucide.ArchiveRestore
+				text, icon = say("Take out of the archive"), lucide.ArchiveRestore
 			}
 			return ui.MenuItem{Text: text, Icon: icon, TestID: "archive", OnSelect: func() { s.archive(on, ids()...) }}
 		}),

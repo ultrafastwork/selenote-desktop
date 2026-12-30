@@ -63,9 +63,9 @@ func notUnderstood(tex string) string {
 		if d.Severity == untie.SeverityError {
 			from, to := min(int(d.Range.Start), len(tex)), min(int(d.Range.End), len(tex))
 			if part := strings.TrimSpace(tex[from:max(from, to)]); part != "" {
-				return "Not understood: " + part
+				return sayf("Not understood: %s", part)
 			}
-			return "Something is missing at the end, such as a closing }."
+			return say("Something is missing at the end, such as a closing }.")
 		}
 	}
 	return ""
@@ -79,7 +79,7 @@ func (s *state) formulaPanel(cx *core.Scope) core.Node {
 	change := func(c richeditor.Command) {
 		// A sync may have put a newer version of the note in the editor.
 		if s.draft == nil || s.draft.session != about.session || !about.session.Run(c) {
-			s.problem.Set("The formula cannot be put there. Close this and try again.")
+			s.problem.Set(say("The formula cannot be put there. Close this and try again."))
 			return
 		}
 		s.openPanel(panelNone)
@@ -88,19 +88,19 @@ func (s *state) formulaPanel(cx *core.Scope) core.Node {
 	empty := func() bool { return strings.TrimSpace(tex.Get()) == "" }
 	save := func() {
 		if strings.TrimSpace(tex.GetUntracked()) == "" {
-			s.problem.Set("Write a formula first.")
+			s.problem.Set(say("Write a formula first."))
 			return
 		}
 		change(notedoc.SetFormula(about.formula, tex.GetUntracked(), block.GetUntracked()))
 	}
-	title, footer := "Add formula", []core.Node{s.cancel(), s.submit("Save", "save-formula", save)}
+	title, footer := say("Add formula"), []core.Node{s.cancel(), s.submit(say("Save"), "save-formula", save)}
 	if about.formula.Exists {
-		title = "Edit formula"
-		remove := ui.Button{Text: "Remove formula", TestID: "remove-formula", Variant: ui.ButtonDanger, OnPress: func() { change(notedoc.RemoveFormula(about.formula)) }}
+		title = say("Edit formula")
+		remove := ui.Button{Text: say("Remove formula"), TestID: "remove-formula", Variant: ui.ButtonDanger, OnPress: func() { change(notedoc.RemoveFormula(about.formula)) }}
 		footer = append([]core.Node{remove}, footer...)
 	}
-	return s.dialog(title, `Write it in TeX, such as \frac{1}{2}, \sqrt{x} or x^2. Shift+Enter starts a new line, Enter saves.`, footer,
-		ui.Input{Label: "Formula", TestID: "formula-tex", Value: tex.Get, AutoFocus: true, Multiline: true, SubmitBehavior: core.SubmitBehaviorSubmit,
+	return s.dialog(title, say(`Write it in TeX, such as \frac{1}{2}, \sqrt{x} or x^2. Shift+Enter starts a new line, Enter saves.`), footer,
+		ui.Input{Label: say("Formula"), TestID: "formula-tex", Value: tex.Get, AutoFocus: true, Multiline: true, SubmitBehavior: core.SubmitBehaviorSubmit,
 			Placeholder: `x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}`, Style: core.Style{FontFamily: core.FontMonospace, MaxHeight: core.Pt(160)},
 			OnChange: func(t string) {
 				s.problem.Set("")
@@ -111,7 +111,7 @@ func (s *state) formulaPanel(cx *core.Scope) core.Node {
 			Children: []core.Node{
 				core.Show{When: empty,
 					Then: func(*core.Scope) core.Node {
-						return core.Text{Content: "The formula shows here.", Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}
+						return core.Text{Content: say("The formula shows here."), Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}
 					},
 					Else: func(*core.Scope) core.Node {
 						return core.Dynamic(func(*core.Scope) core.Node {
@@ -119,7 +119,7 @@ func (s *state) formulaPanel(cx *core.Scope) core.Node {
 						})
 					}},
 			}},
-		ui.Checkbox{Text: "On a line of its own", TestID: "formula-block", Checked: block.Get, OnChange: block.Set},
+		ui.Checkbox{Text: say("On a line of its own"), TestID: "formula-block", Checked: block.Get, OnChange: block.Set},
 		core.Show{When: func() bool { return notUnderstood(tex.Get()) != "" }, Then: func(*core.Scope) core.Node {
 			return core.Text{TestID: "formula-error", ContentFunc: func() string { return notUnderstood(tex.Get()) }, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorDanger})}
 		}},

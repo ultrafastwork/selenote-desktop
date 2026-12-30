@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -76,7 +75,7 @@ func (s *state) list(cx *core.Scope) core.Node {
 	return core.View{Style: fill, Children: []core.Node{
 		s.listTop(cx),
 		s.selectionBar(),
-		core.View{Ref: notes, Style: fill, Children: []core.Node{ui.List{Label: "Notes", TestID: "notes", Style: fill,
+		core.View{Ref: notes, Style: fill, Children: []core.Node{ui.List{Label: say("Notes"), TestID: "notes", Style: fill,
 			Count: func() int { return len(s.rows.Get()) }, EstimatedSize: 84,
 			Key:       func(i int) any { return at(i).note.ID },
 			RowLabel:  func(i int) string { return heading(at(i).note) },
@@ -90,17 +89,17 @@ func (s *state) list(cx *core.Scope) core.Node {
 			Empty: core.Text{Style: ui.TypeBody.Merge(core.Style{Padding: core.Symmetric(8, 14), Color: core.ColorTextMuted}), ContentFunc: func() string {
 				switch {
 				case s.query.Get() != "":
-					return "No notes match."
+					return say("No notes match.")
 				case s.section.Get() == sectionTrash:
-					return "The trash is empty."
+					return say("The trash is empty.")
 				case s.section.Get() == sectionArchive:
-					return "The archive is empty. Archive a note from its menu to keep it out of the other lists."
+					return say("The archive is empty. Archive a note from its menu to keep it out of the other lists.")
 				case s.section.Get() == sectionStarred:
-					return "No favorites yet. Star a note to find it here."
+					return say("No favorites yet. Star a note to find it here.")
 				case strings.HasPrefix(s.section.Get(), notebookPrefix):
-					return "This notebook is empty. Press + to write a note in it."
+					return say("This notebook is empty. Press + to write a note in it.")
 				}
-				return "No notes yet. Press + to write one."
+				return say("No notes yet. Press + to write one.")
 			}},
 		}}},
 	}}
@@ -119,10 +118,10 @@ func (s *state) sectionName() string {
 func (s *state) listTop(cx *core.Scope) core.Node {
 	colors := ui.ColorsOf(cx)
 	newNote := func() core.Node {
-		return ui.IconButton{Icon: lucide.Plus, Label: "New note", Shortcut: keyNew, TestID: "new", Variant: ui.IconButtonFilled, Size: 28, Fill: colors.AccentFill, Tint: colors.OnAccent, OnPress: s.newNote}
+		return ui.IconButton{Icon: lucide.Plus, Label: say("New note"), Shortcut: keyNew, TestID: "new", Variant: ui.IconButtonFilled, Size: 28, Fill: colors.AccentFill, Tint: colors.OnAccent, OnPress: s.newNote}
 	}
 	search := func(where string) core.Node {
-		return ui.Input{Label: "Search notes", Placeholder: where, TestID: "search", Value: s.query.Get, OnChange: s.search}
+		return ui.Input{Label: say("Search notes"), Placeholder: where, TestID: "search", Value: s.query.Get, OnChange: s.search}
 	}
 	// Only another notebook or name builds this again. Every search reads the notebooks anew, and must keep the keyboard.
 	type place struct{ id, name string }
@@ -136,7 +135,7 @@ func (s *state) listTop(cx *core.Scope) core.Node {
 		if b := in.Get(); b.id != "" {
 			return core.Group{
 				core.View{Style: bar.Merge(core.Style{Padding: core.Edges{Top: 10, Left: 12, Right: 12, Bottom: 10}}), Children: []core.Node{
-					core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{search("Search in " + b.name)}},
+					core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{search(sayf("Search in %s", b.name))}},
 					newNote(),
 				}},
 				s.notebookHeader(cx, b.id),
@@ -146,7 +145,7 @@ func (s *state) listTop(cx *core.Scope) core.Node {
 			core.View{Style: bar, Children: []core.Node{
 				core.Text{TestID: "section", Role: core.RoleHeader, MaxLines: 1, ContentFunc: s.sectionName, Style: ui.TypeHeading.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
 				core.Show{When: func() bool { return s.section.Get() == sectionTrash && s.counts.Get().trash > 0 }, Then: func(*core.Scope) core.Node {
-					return ui.Button{Text: "Empty", TestID: "empty-trash", Variant: ui.ButtonGhost, OnPress: func() {
+					return ui.Button{Text: sayAs("to do", "Empty"), TestID: "empty-trash", Variant: ui.ButtonGhost, OnPress: func() {
 						var ids []string
 						for _, n := range s.vault.Notes("") {
 							if !n.Trashed.IsZero() {
@@ -158,7 +157,7 @@ func (s *state) listTop(cx *core.Scope) core.Node {
 				}},
 				newNote(),
 			}},
-			core.View{Style: core.Style{Padding: core.Edges{Left: 12, Right: 12, Bottom: 8}}, Children: []core.Node{search("Search")}},
+			core.View{Style: core.Style{Padding: core.Edges{Left: 12, Right: 12, Bottom: 8}}, Children: []core.Node{search(say("Search"))}},
 		}
 	})
 }
@@ -231,10 +230,10 @@ func (s *state) tabBar(cx *core.Scope) core.Node {
 				return core.Style{Color: colors.Muted(), BorderColors: core.EdgeColors{Top: colors.Surface(), Right: colors.Line()}, Hover: &core.Style{Background: colors.Hover()}}
 			}, Children: []core.Node{
 				core.Text{ContentFunc: title, MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
-				ui.IconButton{Icon: lucide.X, Label: "Close tab", Size: 20, IconSize: 12, TestID: "close-tab", OnPress: func() { s.closeTab(id) }},
+				ui.IconButton{Icon: lucide.X, Label: say("Close tab"), Size: 20, IconSize: 12, TestID: "close-tab", OnPress: func() { s.closeTab(id) }},
 			}}
 	}
-	return core.View{Role: core.RoleTabList, Label: "Open notes", Style: core.Style{Direction: core.Row, Height: core.Pt(barHeight), FlexShrink: core.NoShrink, Borders: core.Edges{Bottom: 1}, Overflow: core.Hidden}, StyleFunc: func() core.Style {
+	return core.View{Role: core.RoleTabList, Label: say("Open notes"), Style: core.Style{Direction: core.Row, Height: core.Pt(barHeight), FlexShrink: core.NoShrink, Borders: core.Edges{Bottom: 1}, Overflow: core.Hidden}, StyleFunc: func() core.Style {
 		return core.Style{Background: colors.Surface(), BorderColor: colors.Line()}
 	}, Children: []core.Node{
 		core.Each(s.tabs.Get, func(id string) string { return id }, func(cx *core.Scope, id func() string, _ func() int) core.Node { return tab(cx, id()) }),
@@ -244,10 +243,10 @@ func (s *state) tabBar(cx *core.Scope) core.Node {
 func (s *state) nothingOpen(cx *core.Scope) core.Node {
 	return core.View{Style: fill.Merge(core.Style{AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 14}), Children: []core.Node{
 		core.Icon{SVG: lucide.LockKeyhole(), Style: core.Style{Width: core.Pt(44), Height: core.Pt(44), Color: ui.ColorFaint}},
-		core.Text{Content: "Select a note, or start a new one.", Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted})},
-		ui.Button{Text: "New note", Icon: lucide.Plus, OnPress: s.newNote},
+		core.Text{Content: say("Select a note, or start a new one."), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted})},
+		ui.Button{Text: say("New note"), Icon: lucide.Plus, OnPress: s.newNote},
 		core.Show{When: func() bool { return s.saveErr.Get() != "" }, Then: func(*core.Scope) core.Node {
-			return core.Text{TestID: "save-error", ContentFunc: func() string { return "Not saved. " + s.saveErr.Get() }, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})}
+			return core.Text{TestID: "save-error", ContentFunc: func() string { return sayf("Not saved. %s", s.saveErr.Get()) }, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})}
 		}},
 	}}
 }
@@ -261,13 +260,13 @@ func (s *state) eraseDialog() core.Node {
 	},
 		TitleFunc: func() string {
 			if n := len(s.erasing.Get()); n > 1 {
-				return fmt.Sprintf("Delete %d notes forever?", n)
+				return sayf("Delete %d notes forever?", n)
 			}
-			return "Delete this note forever?"
+			return say("Delete this note forever?")
 		},
-		Description: "This removes it from all your devices and cannot be undone.",
+		Description: say("This removes it from all your devices and cannot be undone."),
 		Actions: []ui.AlertAction{
-			{Text: "Cancel", Variant: ui.ButtonSecondary, Role: core.AlertCancel},
-			{Text: "Delete forever", Variant: ui.ButtonDanger, Role: core.AlertDestructive, TestID: "confirm-delete", OnPress: func() { s.deleteForever(s.erasing.GetUntracked()...) }},
+			{Text: say("Cancel"), Variant: ui.ButtonSecondary, Role: core.AlertCancel},
+			{Text: say("Delete forever"), Variant: ui.ButtonDanger, Role: core.AlertDestructive, TestID: "confirm-delete", OnPress: func() { s.deleteForever(s.erasing.GetUntracked()...) }},
 		}}
 }

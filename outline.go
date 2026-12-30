@@ -96,9 +96,9 @@ func (s *state) outlineButton(cx *core.Scope, o *contents) core.Node {
 		return ui.IconButton{Icon: lucide.TableOfContents, TestID: "outline-button", Size: 16, IconSize: 13, Style: core.Style{Margin: core.Symmetric(0, 6), FlexShrink: core.NoShrink},
 			LabelFunc: func() string {
 				if s.outlineShown(o) {
-					return "Hide table of contents"
+					return say("Hide table of contents")
 				}
-				return "Table of contents"
+				return say("Table of contents")
 			},
 			Tint: tint(func() bool { return s.outlineShown(o) }), OnPress: func() { s.toggleOutline(o) }}
 	}}
@@ -146,7 +146,7 @@ func (s *state) outlinePanel(cx *core.Scope, o *contents) core.Node {
 					return core.Style{Color: core.ColorText}
 				}}}}}
 		}
-		return core.View{TestID: "outline", Role: core.RoleGroup, Label: "Table of contents", Style: core.Style{Width: core.Pt(outlineWidth), FlexShrink: core.NoShrink, MinHeight: core.Pt(0), Borders: core.Edges{Left: 1}}, StyleFunc: func() core.Style {
+		return core.View{TestID: "outline", Role: core.RoleGroup, Label: say("Table of contents"), Style: core.Style{Width: core.Pt(outlineWidth), FlexShrink: core.NoShrink, MinHeight: core.Pt(0), Borders: core.Edges{Left: 1}}, StyleFunc: func() core.Style {
 			style := core.Style{BorderColor: colors.Line(), Background: colors.Background()}
 			if o.over() {
 				style = style.Merge(core.Style{Position: core.Absolute, Top: core.Pt(0), Bottom: core.Pt(0), Right: core.Pt(0), ZIndex: 1, Background: colors.Surface(),
@@ -155,8 +155,8 @@ func (s *state) outlinePanel(cx *core.Scope, o *contents) core.Node {
 			return style
 		}, Children: []core.Node{
 			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Padding: core.Edges{Top: 10, Bottom: 4, Left: 18, Right: 8}, FlexShrink: core.NoShrink}, Children: []core.Node{
-				core.Text{Content: "Contents", MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{FlexGrow: 1, FontWeight: core.FontWeightSemibold, Color: core.ColorTextMuted})},
-				ui.IconButton{Icon: lucide.X, Label: "Hide table of contents", TestID: "close-outline", Size: 22, IconSize: 14, OnPress: func() { s.toggleOutline(o) }},
+				core.Text{Content: say("Contents"), MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{FlexGrow: 1, FontWeight: core.FontWeightSemibold, Color: core.ColorTextMuted})},
+				ui.IconButton{Icon: lucide.X, Label: say("Hide table of contents"), TestID: "close-outline", Size: 22, IconSize: 14, OnPress: func() { s.toggleOutline(o) }},
 			}},
 			ui.Sidebar{TestID: "outline-headings", Selected: func() string { return strconv.Itoa(at.Get()) }, OnSelect: func(id string) {
 				i, err := strconv.Atoi(id)
@@ -173,7 +173,7 @@ func (s *state) outlinePanel(cx *core.Scope, o *contents) core.Node {
 					out.Items = append(out.Items, item(i))
 				}
 				if len(out.Items) == 0 {
-					out.Note = nothing("The headings of this note show here.")
+					out.Note = nothing(say("The headings of this note show here."))
 				}
 				return []ui.SidebarSection{out}
 			}},

@@ -109,9 +109,9 @@ var looks = []struct {
 	mode        core.Appearance
 	icon        func() *core.SVG
 }{
-	{"system", "Same as Windows", core.AppearanceSystem, lucide.SunMoon},
-	{"light", "Light", core.AppearanceLight, lucide.Sun},
-	{"dark", "Dark", core.AppearanceDark, lucide.Moon},
+	{"system", later("Same as Windows"), core.AppearanceSystem, lucide.SunMoon},
+	{"light", later("Light"), core.AppearanceLight, lucide.Sun},
+	{"dark", later("Dark"), core.AppearanceDark, lucide.Moon},
 }
 
 // look is the index of the appearance the user chose. It follows a change.

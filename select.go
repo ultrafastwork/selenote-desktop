@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
@@ -150,25 +149,25 @@ func (s *state) noteMenu(cx *core.Scope, ids func() []string) core.Node {
 		}
 		if notes.trashed {
 			return append(out,
-				ui.MenuItem{Text: "Restore", Icon: lucide.RotateCcw, TestID: "menu-restore", OnSelect: func() { s.restore(ids()...) }},
-				ui.MenuItem{Text: "Delete forever", Icon: lucide.Trash, TestID: "menu-delete-forever", Variant: ui.MenuItemDanger, OnSelect: func() { s.erasing.Set(ids()) }})
+				ui.MenuItem{Text: say("Restore"), Icon: lucide.RotateCcw, TestID: "menu-restore", OnSelect: func() { s.restore(ids()...) }},
+				ui.MenuItem{Text: say("Delete forever"), Icon: lucide.Trash, TestID: "menu-delete-forever", Variant: ui.MenuItemDanger, OnSelect: func() { s.erasing.Set(ids()) }})
 		}
 		if notes.count == 1 {
-			out = append(out, ui.MenuItem{Text: "Open in new tab", Icon: lucide.Plus, OnSelect: func() { s.openNote(ids()[0], true) }})
+			out = append(out, ui.MenuItem{Text: say("Open in new tab"), Icon: lucide.Plus, OnSelect: func() { s.openNote(ids()[0], true) }})
 		}
-		pin, star := "Pin", "Add to favorites"
+		pin, star := say("Pin"), say("Add to favorites")
 		if notes.pinned {
-			pin = "Unpin"
+			pin = say("Unpin")
 		}
 		if notes.starred {
-			star = "Remove from favorites"
+			star = say("Remove from favorites")
 		}
 		return append(out,
 			ui.MenuItem{Text: pin, Icon: lucide.Pin, TestID: "menu-pin", OnSelect: func() { s.markAll(ids(), func(n *vault.Note) { n.Pinned = !notes.pinned }) }},
 			ui.MenuItem{Text: star, Icon: lucide.Star, TestID: "menu-star", OnSelect: func() { s.markAll(ids(), func(n *vault.Note) { n.Starred = !notes.starred }) }},
 			core.Group(s.organize(ids)),
 			ui.MenuSeparator{},
-			ui.MenuItem{Text: "Move to trash", Icon: lucide.Trash, TestID: "menu-trash", Variant: ui.MenuItemDanger, OnSelect: func() { s.trash(ids()...) }})
+			ui.MenuItem{Text: say("Move to trash"), Icon: lucide.Trash, TestID: "menu-trash", Variant: ui.MenuItemDanger, OnSelect: func() { s.trash(ids()...) }})
 	})
 }
 
@@ -177,7 +176,7 @@ func (s *state) selectionBar() core.Node {
 	return core.Show{When: func() bool { return s.chosen() != nil }, Then: func(cx *core.Scope) core.Node {
 		colors := ui.ColorsOf(cx)
 		ids, opened := s.held(cx, s.chosen)
-		return core.View{TestID: "selection-bar", Role: core.RoleGroup, Label: "Selected notes",
+		return core.View{TestID: "selection-bar", Role: core.RoleGroup, Label: say("Selected notes"),
 			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 2, FlexShrink: core.NoShrink, Padding: core.Edges{Top: 4, Bottom: 4, Left: 14, Right: 12}, Borders: core.Edges{Top: 1, Bottom: 1}},
 			StyleFunc: func() core.Style {
 				return core.Style{BorderColor: colors.Line(), Background: colors.Surface()}
@@ -186,19 +185,19 @@ func (s *state) selectionBar() core.Node {
 					cx.OnKeyWith("escape", core.KeyOptions{When: core.KeyNotEditing}, s.deselect)
 					return nil
 				}},
-				core.Text{TestID: "selected", MaxLines: 1, ContentFunc: func() string { return fmt.Sprintf("%d selected", len(s.chosen())) }, Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
+				core.Text{TestID: "selected", MaxLines: 1, ContentFunc: func() string { return sayf("%d selected", len(s.chosen())) }, Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
 				core.Show{When: func() bool { return s.section.Get() == sectionTrash }, Then: func(*core.Scope) core.Node {
 					return core.Group{
-						ui.IconButton{Icon: lucide.RotateCcw, Label: "Restore", TestID: "restore-selected", OnPress: func() { s.restore(s.chosen()...) }},
-						ui.IconButton{Icon: lucide.Trash, Label: "Delete forever", TestID: "erase-selected", OnPress: func() { s.erasing.Set(s.chosen()) }},
+						ui.IconButton{Icon: lucide.RotateCcw, Label: say("Restore"), TestID: "restore-selected", OnPress: func() { s.restore(s.chosen()...) }},
+						ui.IconButton{Icon: lucide.Trash, Label: say("Delete forever"), TestID: "erase-selected", OnPress: func() { s.erasing.Set(s.chosen()) }},
 					}
 				}, Else: func(*core.Scope) core.Node {
 					return core.Group{
-						ui.Menu{TestID: "selection-menu", Align: core.AlignEnd, OnOpenChange: opened, Trigger: ui.Button{Icon: lucide.Ellipsis, Label: "Change the selected notes", Variant: ui.ButtonGhost, Side: 28}, Children: []core.Node{s.noteMenu(cx, ids)}},
-						ui.IconButton{Icon: lucide.Trash, Label: "Move to trash", TestID: "trash-selected", OnPress: func() { s.trash(s.chosen()...) }},
+						ui.Menu{TestID: "selection-menu", Align: core.AlignEnd, OnOpenChange: opened, Trigger: ui.Button{Icon: lucide.Ellipsis, Label: say("Change the selected notes"), Variant: ui.ButtonGhost, Side: 28}, Children: []core.Node{s.noteMenu(cx, ids)}},
+						ui.IconButton{Icon: lucide.Trash, Label: say("Move to trash"), TestID: "trash-selected", OnPress: func() { s.trash(s.chosen()...) }},
 					}
 				}},
-				ui.IconButton{Icon: lucide.X, Label: "Clear the selection", Shortcut: "escape", TestID: "deselect", OnPress: s.deselect},
+				ui.IconButton{Icon: lucide.X, Label: say("Clear the selection"), Shortcut: "escape", TestID: "deselect", OnPress: s.deselect},
 			}}
 	}}
 }
@@ -219,7 +218,7 @@ func (s *state) tagItems(ids func() []string) core.Node {
 		if len(out) > 0 {
 			out = append(out, ui.MenuSeparator{})
 		}
-		return append(out, ui.MenuItem{Text: "New tag…", Icon: lucide.Plus, TestID: "in-new-tag", OnSelect: func() {
+		return append(out, ui.MenuItem{Text: say("New tag…"), Icon: lucide.Plus, TestID: "in-new-tag", OnSelect: func() {
 			s.tagging = ids()
 			s.openPanel(panelTag)
 		}})
@@ -245,7 +244,7 @@ func (s *state) tagPanel(cx *core.Scope) core.Node {
 	add := func() {
 		tags := cleanTags(strings.Split(name.GetUntracked(), ","))
 		if len(tags) == 0 {
-			s.problem.Set("Write a tag.")
+			s.problem.Set(say("Write a tag."))
 			return
 		}
 		s.openPanel(panelNone)
@@ -255,8 +254,8 @@ func (s *state) tagPanel(cx *core.Scope) core.Node {
 			}
 		})
 	}
-	return s.dialog("New tag", "Added to "+plural(len(ids), "note")+". Separate several tags with commas.", []core.Node{s.cancel(), s.submit("Add", "save-tag", add)},
-		s.field("Tag", "tag-name", name, false, true, add),
+	return s.dialog(say("New tag"), sayf("Added to %s. Separate several tags with commas.", plural(len(ids), "note")), []core.Node{s.cancel(), s.submit(say("Add"), "save-tag", add)},
+		s.field(say("Tag"), "tag-name", name, false, true, add),
 		s.issue(cx),
 	)
 }

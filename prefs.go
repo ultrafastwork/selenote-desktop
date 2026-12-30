@@ -29,9 +29,11 @@ type prefs struct {
 	NoMarkdown bool   `json:"noMarkdown,omitempty"`
 	// Languages are the tags of those that words are checked in, with commas between, "" for the user's in Windows.
 	NoSpelling bool   `json:"noSpelling,omitempty"`
-	Languages  string `json:"languages,omitempty"`
+	Languages  string `json:"spellLanguages,omitempty"`
 	// Outline shows the table of contents beside a note.
 	Outline bool `json:"outline,omitempty"`
+	// Language is what the app speaks, "" for that of Windows.
+	Language string `json:"language,omitempty"`
 	// Theme is the name of the colors, and Zoom the size of all text in percent, 0 for the usual.
 	Theme string `json:"theme,omitempty"`
 	Zoom  int    `json:"zoom,omitempty"`
@@ -62,13 +64,13 @@ const (
 )
 
 var (
-	lockTimes   = []choice[int]{{1, "1 minute"}, {2, "2 minutes"}, {5, "5 minutes"}, {10, "10 minutes"}, {15, "15 minutes"}, {30, "30 minutes"}, {60, "1 hour"}}
-	fonts       = []choice[string]{{"", "Sans serif"}, {"serif", "Serif"}, {"mono", "Monospace"}}
-	lineHeights = []choice[string]{{"compact", "Compact"}, {"", "Normal"}, {"wide", "Wide"}}
-	newTitles   = []choice[string]{{"", "Empty"}, {"date", "Date"}, {"datetime", "Date and time"}}
-	firstTabs   = []choice[string]{{"", "Home"}, {tabNotebooks, "Notebooks"}, {tabTags, "Tags"}}
-	clocks      = []choice[string]{{"", "24-hour"}, {"12", "12-hour"}}
-	trashTimes  = []choice[int]{{0, "Never"}, {7, "After 7 days"}, {30, "After 30 days"}, {90, "After 90 days"}, {365, "After 1 year"}}
+	lockTimes   = []choice[int]{{1, later("1 minute")}, {2, later("2 minutes")}, {5, later("5 minutes")}, {10, later("10 minutes")}, {15, later("15 minutes")}, {30, later("30 minutes")}, {60, later("1 hour")}}
+	fonts       = []choice[string]{{"", later("Sans serif")}, {"serif", later("Serif")}, {"mono", later("Monospace")}}
+	lineHeights = []choice[string]{{"compact", later("Compact")}, {"", later("Normal")}, {"wide", later("Wide")}}
+	newTitles   = []choice[string]{{"", later("Empty")}, {"date", later("Date")}, {"datetime", later("Date and time")}}
+	firstTabs   = []choice[string]{{"", later("Home")}, {tabNotebooks, later("Notebooks")}, {tabTags, later("Tags")}}
+	clocks      = []choice[string]{{"", later("24-hour")}, {"12", later("12-hour")}}
+	trashTimes  = []choice[int]{{0, later("Never")}, {7, later("After 7 days")}, {30, later("After 30 days")}, {90, later("After 90 days")}, {365, later("After 1 year")}}
 )
 
 // dates are the ways to write a day, by name: in full, and within this year.
@@ -108,6 +110,7 @@ func (p prefs) checked() prefs {
 	}
 	p.Theme = known(p.Theme, "", themeChoices())
 	p.Zoom = known(p.Zoom, 0, zooms)
+	p.Language = known(p.Language, "", languages)
 	return p
 }
 
@@ -129,7 +132,7 @@ func (s *state) prefer(change func(*prefs)) {
 		err = s.app.Storage().SetItem(prefsKey, string(text))
 	}
 	if err != nil {
-		s.problem.Set("This setting could not be kept.")
+		s.problem.Set(say("This setting could not be kept."))
 		return
 	}
 	s.problem.Set("")
@@ -148,7 +151,7 @@ func (p prefs) date() (long, short string) {
 // day writes a day in full.
 func (p prefs) day(at time.Time) string {
 	long, _ := p.date()
-	return at.Format(long)
+	return dated(at, long)
 }
 
 func (p prefs) clock(at time.Time) string {
@@ -166,7 +169,7 @@ func (p prefs) when(at, now time.Time) string {
 	case now.Format(time.DateOnly) == at.Format(time.DateOnly):
 		return p.clock(at)
 	case now.Year() == at.Year():
-		return at.Format(short)
+		return dated(at, short)
 	}
 	return p.day(at)
 }
@@ -262,10 +265,10 @@ func (s *state) newTray() *desktop.Tray {
 		OnClick: s.showWindow,
 		Menu: func() []desktop.MenuItem {
 			return []desktop.MenuItem{
-				{Label: "Open Selenote", OnSelect: s.showWindow},
-				{Label: "Lock", Disabled: s.screen.GetUntracked() != screenNotes, OnSelect: s.lock},
+				{Label: say("Open Selenote"), OnSelect: s.showWindow},
+				{Label: say("Lock"), Disabled: s.screen.GetUntracked() != screenNotes, OnSelect: s.lock},
 				{Separator: true},
-				{Role: desktop.MenuQuit},
+				{Label: say("Quit Selenote"), Role: desktop.MenuQuit},
 			}
 		},
 	})

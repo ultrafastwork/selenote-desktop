@@ -155,8 +155,11 @@ func Import(ctx context.Context, v *vault.Vault, r *zip.Reader, progress func(do
 	return im.report, nil
 }
 
+// Say writes what people read in the language of the app, which replaces it.
+var Say = fmt.Sprintf
+
 func (im *importer) problem(format string, args ...any) {
-	im.report.Problems = append(im.report.Problems, fmt.Sprintf(format, args...))
+	im.report.Problems = append(im.report.Problems, Say(format, args...))
 }
 
 // shelf finds notebooks by their path, making those that are missing.

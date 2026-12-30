@@ -95,34 +95,34 @@ type view struct {
 const when = "2 Jan 2006 15:04"
 
 func writePage(w io.Writer, n vault.Note, notebooks []string, color, body string) error {
-	about := []string{"Created " + n.Created.Local().Format(when) + ", edited " + n.Updated.Local().Format(when)}
+	about := []string{Say("Created %s, edited %s", Dated(n.Created.Local(), when), Dated(n.Updated.Local(), when))}
 	add := func(label string, values []string) {
 		if len(values) > 0 {
 			about = append(about, label+": "+strings.Join(values, ", "))
 		}
 	}
-	add("Notebooks", notebooks)
-	add("Tags", n.Tags)
+	add(Say("Notebooks"), notebooks)
+	add(Say("Tags"), n.Tags)
 	if color != "" {
-		add("Color", []string{color})
+		add(Say("Color"), []string{color})
 	}
 	if n.Starred {
-		about = append(about, "Favorite")
+		about = append(about, Say("Favorite"))
 	}
 	if n.Pinned {
-		about = append(about, "Pinned")
+		about = append(about, Say("Pinned"))
 	}
 	if n.Archived {
-		about = append(about, "Archived")
+		about = append(about, Say("Archived"))
 	}
 	if n.ReadOnly {
-		about = append(about, "Read-only")
+		about = append(about, Say("Read-only"))
 	}
-	return pages.ExecuteTemplate(w, "note", view{Title: cmp.Or(n.Title, "Untitled"), Look: template.CSS(look), About: about, Body: template.HTML(body)})
+	return pages.ExecuteTemplate(w, "note", view{Title: cmp.Or(n.Title, Say("Untitled")), Look: template.CSS(look), About: about, Body: template.HTML(body)})
 }
 
 func writeIndex(w io.Writer, notes []note, now time.Time) error {
-	v := view{Title: "Notes from Selenote", Look: template.CSS(look), About: []string{"Exported " + now.Format(when), "These files are not encrypted: anyone who has them can read them."}}
+	v := view{Title: Say("Notes from Selenote"), Look: template.CSS(look), About: []string{Say("Exported %s", Dated(now, when)), Say("These files are not encrypted: anyone who has them can read them.")}}
 	for _, n := range notes {
 		v.Notes = append(v.Notes, entry{template.URL(link("index.html", n.Page)), strings.TrimSuffix(n.Page, ".html")})
 	}

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/base/richeditor"
@@ -26,9 +25,9 @@ const (
 func remoteImage(cx *core.Scope, p richeditor.NodeProps) core.Node {
 	return core.Text{Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted}), ContentFunc: func() string {
 		if alt := p.Node().AttrStr("alt"); alt != "" {
-			return "[Image not loaded: " + alt + "]"
+			return sayf("[Image not loaded: %s]", alt)
 		}
-		return "[Image not loaded]"
+		return say("[Image not loaded]")
 	}}
 }
 
@@ -39,7 +38,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 	if err != nil {
 		// Showing an empty editor would invite writing over the note.
 		return core.View{Style: core.Style{Padding: core.All(24)}, Children: []core.Node{
-			core.Text{Content: "This note cannot be shown. A newer version of Selenote may have written it.", Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})}}}
+			core.Text{Content: say("This note cannot be shown. A newer version of Selenote may have written it."), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})}}}
 	}
 	d.session = session
 	s.app.Post(s.spellSoon)
@@ -75,14 +74,14 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 	switch {
 	case trashed:
 		top = bar(core.Edges{Bottom: 1},
-			core.Text{Content: "This note is in the trash.", Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, Padding: core.Symmetric(0, 6), Color: core.ColorTextMuted})},
-			ui.Button{Text: "Restore", Icon: lucide.RotateCcw, TestID: "restore", Variant: ui.ButtonSecondary, OnPress: func() { s.restore(d.note.ID) }},
-			ui.Button{Text: "Delete forever", TestID: "delete-forever", Variant: ui.ButtonDanger, OnPress: func() { s.erasing.Set([]string{d.note.ID}) }})
+			core.Text{Content: say("This note is in the trash."), Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, Padding: core.Symmetric(0, 6), Color: core.ColorTextMuted})},
+			ui.Button{Text: say("Restore"), Icon: lucide.RotateCcw, TestID: "restore", Variant: ui.ButtonSecondary, OnPress: func() { s.restore(d.note.ID) }},
+			ui.Button{Text: say("Delete forever"), TestID: "delete-forever", Variant: ui.ButtonDanger, OnPress: func() { s.erasing.Set([]string{d.note.ID}) }})
 	case locked:
 		top = bar(core.Edges{Bottom: 1},
 			core.Icon{SVG: lucide.PencilOff(), Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), Margin: core.Edges{Left: 6}, FlexShrink: core.NoShrink, Color: core.ColorTextMuted}},
-			core.Text{TestID: "is-read-only", Content: "This note is read-only.", MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Padding: core.Symmetric(0, 4), Color: core.ColorTextMuted})},
-			ui.Button{Text: "Allow editing", TestID: "allow-editing", Variant: ui.ButtonGhost, OnPress: func() { s.protect(false, d.note.ID) }},
+			core.Text{TestID: "is-read-only", Content: say("This note is read-only."), MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Padding: core.Symmetric(0, 4), Color: core.ColorTextMuted})},
+			ui.Button{Text: say("Allow editing"), TestID: "allow-editing", Variant: ui.ButtonGhost, OnPress: func() { s.protect(false, d.note.ID) }},
 			s.actions(d))
 	}
 	plain := core.Style{Background: core.Transparent, BorderColor: core.Transparent, Padding: core.All(core.Zero)}
@@ -96,7 +95,7 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 					core.Show{When: func() bool { return s.notebooksOf(d) != "" }, Then: func(*core.Scope) core.Node {
 						return core.Text{TestID: "notebooks-of", MaxLines: 1, ContentFunc: func() string { return s.notebooksOf(d) }, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}
 					}},
-					ui.Input{Ref: name, Label: "Title", Placeholder: "Note title", TestID: "title", Value: title.Get, Readonly: locked,
+					ui.Input{Ref: name, Label: say("Title"), Placeholder: say("Note title"), TestID: "title", Value: title.Get, Readonly: locked,
 						Style: plain.Merge(core.Style{Height: core.Pt(52), FontSize: 28, FontWeight: core.FontWeightSemibold}),
 						OnChange: func(t string) {
 							title.Set(t)
@@ -105,16 +104,16 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 						},
 						OnSubmit: func(string) { session.Focus() }},
 					core.Show{When: func() bool { return !trashed }, Then: func(*core.Scope) core.Node {
-						return ui.TagInput{Label: "Tags", TestID: "tags", Placeholder: "Add a tag",
+						return ui.TagInput{Label: say("Tags"), TestID: "tags", Placeholder: say("Add a tag"),
 							Tags:        func() []string { s.marks.Get(); return d.note.Tags },
 							OnChange:    func(tags []string) { s.mark(d.note.ID, func(n *vault.Note) { n.Tags = cleanTags(tags) }) },
-							RemoveLabel: func(tag string) string { return "Remove tag " + tag },
+							RemoveLabel: func(tag string) string { return sayf("Remove tag %s", tag) },
 							Style:       plain}
 					}},
 				),
 				core.View{Ref: text, Style: fill, OnLayout: func(b core.Bounds) { toc.height = b.Size.Height; toc.follow() }, OnFileDrop: s.dropFiles, Children: []core.Node{s.withTextMenu(d, uirich.View{Editor: session, Ref: toc.view,
 					OnScroll: func(core.ScrollEvent) { toc.follow() }, OnContentSizeChange: func(core.Size) { toc.follow() },
-					TestID: "editor", Label: "Note", Placeholder: "Start writing…",
+					TestID: "editor", Label: say("Note"), Placeholder: say("Start writing…"),
 					NodeViews: s.nodeViews(), LinkHint: s.linkHint(!locked),
 					OnChange: func(int) { s.changed(); s.spellSoon() }, OnPasteFiles: s.pasteFiles,
 					Styles: richeditor.Styles{Marks: noteMarks(d.as.text()), Nodes: noteNodes, Content: d.as.text().Merge(core.Style{Gap: 10, Width: core.Pct(100), MaxWidth: core.Pt(pageWidth), AlignSelf: core.AlignCenter, Padding: core.Edges{Top: 10, Bottom: 48, Left: pageInset, Right: pageInset}})},
@@ -126,16 +125,12 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 			return bar(core.Edges{Top: 1}, core.Text{TestID: "notice", ContentFunc: s.notice.Get, Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1), Color: core.ColorDanger})})
 		}},
 		core.Show{When: func() bool { return s.saveErr.Get() != "" }, Then: func(*core.Scope) core.Node {
-			return bar(core.Edges{Top: 1}, core.Text{TestID: "save-error", ContentFunc: func() string { return "Not saved. " + s.saveErr.Get() }, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})})
+			return bar(core.Edges{Top: 1}, core.Text{TestID: "save-error", ContentFunc: func() string { return sayf("Not saved. %s", s.saveErr.Get()) }, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})})
 		}},
 		bar(core.Edges{Top: 1},
 			core.Text{TestID: "words", Style: ui.TypeCaption.Merge(core.Style{Padding: core.Symmetric(0, 6), Color: core.ColorTextMuted}), ContentFunc: func() string {
 				rev.Get()
-				n := len(strings.Fields(session.Text()))
-				if n == 1 {
-					return "1 word"
-				}
-				return fmt.Sprintf("%d words", n)
+				return plural(len(strings.Fields(session.Text())), "word")
 			}},
 			s.outlineButton(cx, toc),
 			core.View{Style: core.Style{FlexGrow: 1}},
@@ -144,16 +139,16 @@ func (s *state) editor(cx *core.Scope, d *draft) core.Node {
 				s.marks.Get()
 				switch {
 				case s.attaching.Get():
-					return "Attaching…"
+					return say("Attaching…")
 				case s.saveErr.Get() != "":
-					return "Not saved"
+					return say("Not saved")
 				case s.unsaved.Get():
-					return "Saving…"
+					return say("Saving…")
 				case !d.kept:
-					return "New note"
+					return say("New note")
 				}
 				p, at := s.prefs.Get(), d.note.Updated.Local()
-				return "Saved, edited " + p.day(at) + " " + p.clock(at)
+				return sayf("Saved, edited %s", p.day(at)+" "+p.clock(at))
 			}},
 		),
 	}}
@@ -164,7 +159,7 @@ func (s *state) notebooksOf(d *draft) string {
 	s.marks.Get()
 	var out []string
 	if d.note.Archived {
-		out = append(out, "Archived")
+		out = append(out, say("Archived"))
 	}
 	for _, id := range d.note.Notebooks {
 		if name := notebookPath(id, s.notebooks.Get()); name != "" {
@@ -189,12 +184,12 @@ func (s *state) actions(d *draft) core.Node {
 		}
 	}
 	return core.View{Style: core.Style{Direction: core.Row, Gap: 2, FlexShrink: core.NoShrink}, Children: []core.Node{
-		ui.IconButton{Icon: lucide.Search, Label: "Find in note", Shortcut: keyFind, TestID: "open-find", OnPress: func() { s.openFind(false) }},
-		ui.IconButton{Icon: lucide.Pin, LabelFunc: label(pinned, "Unpin", "Pin"), Selected: pinned, TestID: "pin", OnPress: func() { s.mark(d.note.ID, togglePin) }},
-		ui.IconButton{Icon: lucide.Star, LabelFunc: label(starred, "Remove from favorites", "Add to favorites"), Selected: starred, TestID: "star", OnPress: func() { s.mark(d.note.ID, toggleStar) }},
-		ui.Menu{TestID: "note-menu", Align: core.AlignEnd, Trigger: ui.Button{Icon: lucide.Ellipsis, Label: "Notebooks, color and history", Variant: ui.ButtonGhost, Side: 28},
+		ui.IconButton{Icon: lucide.Search, Label: say("Find in note"), Shortcut: keyFind, TestID: "open-find", OnPress: func() { s.openFind(false) }},
+		ui.IconButton{Icon: lucide.Pin, LabelFunc: label(pinned, say("Unpin"), say("Pin")), Selected: pinned, TestID: "pin", OnPress: func() { s.mark(d.note.ID, togglePin) }},
+		ui.IconButton{Icon: lucide.Star, LabelFunc: label(starred, say("Remove from favorites"), say("Add to favorites")), Selected: starred, TestID: "star", OnPress: func() { s.mark(d.note.ID, toggleStar) }},
+		ui.Menu{TestID: "note-menu", Align: core.AlignEnd, Trigger: ui.Button{Icon: lucide.Ellipsis, Label: say("Notebooks, color and history"), Variant: ui.ButtonGhost, Side: 28},
 			Children: s.organize(func() []string { return []string{d.note.ID} })},
-		ui.IconButton{Icon: lucide.Trash, Label: "Move to trash", TestID: "delete", OnPress: func() { s.trashOpen(d) }},
+		ui.IconButton{Icon: lucide.Trash, Label: say("Move to trash"), TestID: "delete", OnPress: func() { s.trashOpen(d) }},
 	}}
 }
 

@@ -101,7 +101,7 @@ func (s *state) navigation(cx *core.Scope) core.Node {
 			s.quickButton(),
 			s.lockButton(),
 			s.settingsButton(),
-			ui.IconButton{Icon: lucide.PanelLeft, Label: "Fold the sidebar", TestID: "fold-sidebar", OnPress: func() {
+			ui.IconButton{Icon: lucide.PanelLeft, Label: say("Fold the sidebar"), TestID: "fold-sidebar", OnPress: func() {
 				if s.peek.GetUntracked() {
 					s.peek.Set(false)
 					return
@@ -109,16 +109,16 @@ func (s *state) navigation(cx *core.Scope) core.Node {
 				s.keepStrip(true)
 			}},
 		}},
-		core.View{Style: bar.Merge(core.Style{Padding: core.Edges{Left: 8, Right: 6}}), Role: core.RoleGroup, Label: "Sidebar", StyleFunc: line, Children: []core.Node{
-			tab(tabHome, "Home", lucide.House),
-			tab(tabNotebooks, "Notebooks", lucide.Notebook),
-			tab(tabTags, "Tags", lucide.Hash),
+		core.View{Style: bar.Merge(core.Style{Padding: core.Edges{Left: 8, Right: 6}}), Role: core.RoleGroup, Label: say("Sidebar"), StyleFunc: line, Children: []core.Node{
+			tab(tabHome, say("Home"), lucide.House),
+			tab(tabNotebooks, say("Notebooks"), lucide.Notebook),
+			tab(tabTags, say("Tags"), lucide.Hash),
 			core.View{Style: core.Style{FlexGrow: 1}},
 			core.Dynamic(func(*core.Scope) core.Node {
 				switch name := s.tab.Get(); name {
 				case tabNotebooks:
 					return core.Group{
-						ui.IconButton{Icon: lucide.Plus, Label: "New notebook", TestID: "new-notebook", OnPress: func() { s.nameNotebook(naming{}) }},
+						ui.IconButton{Icon: lucide.Plus, Label: say("New notebook"), TestID: "new-notebook", OnPress: func() { s.nameNotebook(naming{}) }},
 						s.sortMenu(name),
 					}
 				case tabTags:
@@ -131,15 +131,15 @@ func (s *state) navigation(cx *core.Scope) core.Node {
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			switch s.tab.Get() {
 			case tabNotebooks:
-				return core.Group{s.notebookTree(cx), s.filter("Filter notebooks", "filter-notebooks", s.notebookFilter)}
+				return core.Group{s.notebookTree(cx), s.filter(say("Filter notebooks"), "filter-notebooks", s.notebookFilter)}
 			case tabTags:
-				return core.Group{s.tagList(), s.filter("Filter tags", "filter-tags", s.tagFilter)}
+				return core.Group{s.tagList(), s.filter(say("Filter tags"), "filter-tags", s.tagFilter)}
 			}
 			return s.home()
 		}),
 		core.Show{When: func() bool { return s.backupIssue.Get() != "" }, Then: func(*core.Scope) core.Node {
 			return core.View{Style: core.Style{Direction: core.Row, Padding: core.Edges{Top: 4, Bottom: 4, Left: 6}, FlexShrink: core.NoShrink}, Children: []core.Node{
-				ui.Button{Text: failedBackup, TestID: "backup-failed", Icon: lucide.TriangleAlert, Variant: ui.ButtonGhost, OnPress: s.openBackups},
+				ui.Button{Text: say(failedBackup), TestID: "backup-failed", Icon: lucide.TriangleAlert, Variant: ui.ButtonGhost, OnPress: s.openBackups},
 			}}
 		}},
 		s.updateNotice(cx),
@@ -202,19 +202,19 @@ func (s *state) home() core.Node {
 		}
 		out := []ui.SidebarSection{{Items: top}}
 		if len(colored) > 0 {
-			out = append(out, ui.SidebarSection{Title: "Colors", Collapsible: true, Items: colored})
+			out = append(out, ui.SidebarSection{Title: say("Colors"), Collapsible: true, Items: colored})
 		}
-		pinned := ui.SidebarSection{Title: "Shortcuts", Collapsible: true}
+		pinned := ui.SidebarSection{Title: say("Shortcuts"), Collapsible: true}
 		for _, p := range s.shortcuts() {
 			it := ui.SidebarItem{ID: p.section, Text: p.name, Icon: p.icon, IconTint: tint(s.in(p.section)), Trailing: s.number(p.of), TestID: "shortcut",
-				Menu: []core.Node{ui.MenuItem{Text: "Remove from shortcuts", Icon: lucide.PinOff, TestID: "unpin", OnSelect: func() { s.pin(p.section, false) }}}}
+				Menu: []core.Node{ui.MenuItem{Text: say("Remove from shortcuts"), Icon: lucide.PinOff, TestID: "unpin", OnSelect: func() { s.pin(p.section, false) }}}}
 			if tag, ok := strings.CutPrefix(p.section, tagPrefix); ok {
 				it.Menu = s.tagMenu(tag, func() bool { return true })
 			}
 			pinned.Items = append(pinned.Items, it)
 		}
 		if len(pinned.Items) == 0 {
-			pinned.Note = core.Text{Content: "Right-click a notebook or a tag to keep it here.", Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}
+			pinned.Note = core.Text{Content: say("Right-click a notebook or a tag to keep it here."), Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}
 		}
 		return append(out, pinned)
 	}}
@@ -267,9 +267,9 @@ func (s *state) pin(section string, on bool) {
 func (s *state) pinItem(section string, pinned func() bool) core.Node {
 	return core.Dynamic(func(*core.Scope) core.Node {
 		if pinned() {
-			return ui.MenuItem{Text: "Remove from shortcuts", Icon: lucide.PinOff, TestID: "unpin", OnSelect: func() { s.pin(section, false) }}
+			return ui.MenuItem{Text: say("Remove from shortcuts"), Icon: lucide.PinOff, TestID: "unpin", OnSelect: func() { s.pin(section, false) }}
 		}
-		return ui.MenuItem{Text: "Add to shortcuts", Icon: lucide.Pin, TestID: "pin-shortcut", OnSelect: func() { s.pin(section, true) }}
+		return ui.MenuItem{Text: say("Add to shortcuts"), Icon: lucide.Pin, TestID: "pin-shortcut", OnSelect: func() { s.pin(section, true) }}
 	})
 }
 
@@ -289,9 +289,9 @@ func (s *state) notebookTree(cx *core.Scope) core.Node {
 			out.Items = append(out.Items, s.notebookItem(b.ID, tree.Get))
 		}
 		if len(out.Items) == 0 {
-			out.Note = nothing("No notebooks yet. Press + to make one.")
+			out.Note = nothing(say("No notebooks yet. Press + to make one."))
 			if s.notebookFilter.Get() != "" {
-				out.Note = nothing("No notebooks match.")
+				out.Note = nothing(say("No notebooks match."))
 			}
 		}
 		return []ui.SidebarSection{out}
@@ -321,9 +321,9 @@ func (s *state) notebookItem(id string, tree func() []branch) ui.SidebarItem {
 					return lucide.ChevronDown()
 				}, LabelFunc: func() string {
 					if now().folded {
-						return "Unfold"
+						return say("Unfold")
 					}
-					return "Fold"
+					return say("Fold")
 				}, OnPress: func() { s.fold(id, !s.folded.GetUntracked()[id]) }}
 			}, Else: func(*core.Scope) core.Node {
 				color := tint(s.in(notebookPrefix + id))
@@ -340,11 +340,11 @@ func (s *state) notebookItem(id string, tree func() []branch) ui.SidebarItem {
 	}}
 	return ui.SidebarItem{ID: notebookPrefix + id, LabelFunc: name, TextFunc: name, Content: content, TestID: "notebook", Menu: []core.Node{
 		s.pinItem(notebookPrefix+id, func() bool { return now().Pinned }),
-		ui.MenuItem{Text: "New notebook inside…", Icon: lucide.Plus, TestID: "new-inside", OnSelect: func() { s.nameNotebook(naming{parent: id}) }},
+		ui.MenuItem{Text: say("New notebook inside…"), Icon: lucide.Plus, TestID: "new-inside", OnSelect: func() { s.nameNotebook(naming{parent: id}) }},
 		s.notebookItems(id),
-		ui.MenuItem{Text: "Edit…", Icon: lucide.Pencil, OnSelect: func() { s.editNotebook(id) }},
+		ui.MenuItem{Text: say("Edit…"), Icon: lucide.Pencil, OnSelect: func() { s.editNotebook(id) }},
 		ui.MenuSeparator{},
-		ui.MenuItem{Text: "Delete…", Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: func() { s.removing.Set(id) }},
+		ui.MenuItem{Text: say("Delete…"), Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: func() { s.removing.Set(id) }},
 	}}
 }
 
@@ -371,9 +371,9 @@ func (s *state) tagList() core.Node {
 			out.Items = append(out.Items, it)
 		}
 		if len(out.Items) == 0 {
-			out.Note = nothing("No tags yet. Add one under a note's title.")
+			out.Note = nothing(say("No tags yet. Add one under a note's title."))
 			if s.tagFilter.Get() != "" {
-				out.Note = nothing("No tags match.")
+				out.Note = nothing(say("No tags match."))
 			}
 		}
 		return []ui.SidebarSection{out}
@@ -389,23 +389,23 @@ func (s *state) filter(label, id string, value *core.Signal[string]) core.Node {
 func (s *state) sortMenu(tab string) core.Node {
 	var items []core.Node
 	for _, o := range orders {
-		items = append(items, ui.MenuItem{Text: o.label, TestID: "sort-" + o.name, Checked: func() bool { return s.sortOf(tab) == o.name }, OnSelect: func() {
+		items = append(items, ui.MenuItem{Text: say(o.label), TestID: "sort-" + o.name, Checked: func() bool { return s.sortOf(tab) == o.name }, OnSelect: func() {
 			s.app.Storage().SetItem(sortKey+tab, o.name)
 		}})
 	}
-	return ui.Menu{TestID: "sort", Align: core.AlignEnd, Trigger: ui.Button{Icon: lucide.ArrowUpDown, Label: "Sort", Variant: ui.ButtonGhost, Side: 28}, Children: items}
+	return ui.Menu{TestID: "sort", Align: core.AlignEnd, Trigger: ui.Button{Icon: lucide.ArrowUpDown, Label: say("Sort"), Variant: ui.ButtonGhost, Side: 28}, Children: items}
 }
 
 func (s *state) lockButton() core.Node {
-	return ui.IconButton{Icon: lucide.Lock, Label: "Lock", Shortcut: keyLock, TestID: "lock", OnPress: s.lock}
+	return ui.IconButton{Icon: lucide.Lock, Label: say("Lock"), Shortcut: keyLock, TestID: "lock", OnPress: s.lock}
 }
 
 func (s *state) syncButton() core.Node {
 	return ui.IconButton{Icon: lucide.RefreshCw, TestID: "sync", LabelFunc: func() string {
 		if s.server.Get() == "" {
-			return "Turn on sync"
+			return say("Turn on sync")
 		}
-		return "Sync now"
+		return say("Sync now")
 	}, Disabled: s.syncing.Get, OnPress: func() {
 		switch {
 		case s.server.GetUntracked() == "":
@@ -419,7 +419,7 @@ func (s *state) syncButton() core.Node {
 }
 
 func (s *state) settingsButton() core.Node {
-	return ui.IconButton{Icon: lucide.Settings, Label: "Settings", Shortcut: keySettings, TestID: "open-settings", OnPress: s.openSettings}
+	return ui.IconButton{Icon: lucide.Settings, Label: say("Settings"), Shortcut: keySettings, TestID: "open-settings", OnPress: s.openSettings}
 }
 
 // strip is the sidebar as icons only.
@@ -444,15 +444,15 @@ func (s *state) strip(cx *core.Scope) core.Node {
 	group := core.Style{AlignItems: core.AlignCenter, Gap: 4, FlexShrink: core.NoShrink}
 	return core.View{Style: fill.Merge(core.Style{AlignItems: core.AlignCenter, Gap: 6, Padding: core.Edges{Top: 6, Bottom: 6}}), Children: []core.Node{
 		core.View{Style: group, Children: []core.Node{
-			ui.IconButton{Icon: lucide.PanelLeft, Label: "Open the sidebar", Size: size, IconSize: 17, TestID: "open-sidebar", OnPress: func() {
+			ui.IconButton{Icon: lucide.PanelLeft, Label: say("Open the sidebar"), Size: size, IconSize: 17, TestID: "open-sidebar", OnPress: func() {
 				if s.narrow.GetUntracked() {
 					s.peek.Set(true)
 					return
 				}
 				s.keepStrip(false)
 			}},
-			ui.IconButton{Icon: lucide.Notebook, Label: "Notebooks", Size: size, IconSize: 17, TestID: "strip-notebooks", Selected: shown(notebookPrefix), Tint: tint(shown(notebookPrefix)), OnPress: open(tabNotebooks)},
-			ui.IconButton{Icon: lucide.Hash, Label: "Tags", Size: size, IconSize: 17, TestID: "strip-tags", Selected: shown(tagPrefix), Tint: tint(shown(tagPrefix)), OnPress: open(tabTags)},
+			ui.IconButton{Icon: lucide.Notebook, Label: say("Notebooks"), Size: size, IconSize: 17, TestID: "strip-notebooks", Selected: shown(notebookPrefix), Tint: tint(shown(notebookPrefix)), OnPress: open(tabNotebooks)},
+			ui.IconButton{Icon: lucide.Hash, Label: say("Tags"), Size: size, IconSize: 17, TestID: "strip-tags", Selected: shown(tagPrefix), Tint: tint(shown(tagPrefix)), OnPress: open(tabTags)},
 			rule(),
 		}},
 		core.Scroll{Style: fill.Merge(core.Style{Width: core.Pt(stripWidth - 1)}), Children: []core.Node{core.View{Style: group, Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node {
@@ -477,7 +477,7 @@ func (s *state) strip(cx *core.Scope) core.Node {
 		})}}}},
 		core.View{Style: group, Children: []core.Node{
 			core.Show{When: func() bool { return s.backupIssue.Get() != "" }, Then: func(*core.Scope) core.Node {
-				return ui.IconButton{Icon: lucide.TriangleAlert, Label: failedBackup, TestID: "backup-failed", OnPress: s.openBackups}
+				return ui.IconButton{Icon: lucide.TriangleAlert, Label: say(failedBackup), TestID: "backup-failed", OnPress: s.openBackups}
 			}},
 			s.checkButton(cx), s.quickButton(), s.syncButton(), s.settingsButton(), s.lockButton(),
 		}},

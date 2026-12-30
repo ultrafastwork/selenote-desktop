@@ -80,8 +80,14 @@ type Report struct {
 	Problems []string
 }
 
+// Say and Dated write what people read in the language of the app, which replaces them.
+var (
+	Say   = fmt.Sprintf
+	Dated = func(at time.Time, layout string) string { return at.Format(layout) }
+)
+
 func (r *Report) problem(format string, args ...any) {
-	r.Problems = append(r.Problems, fmt.Sprintf(format, args...))
+	r.Problems = append(r.Problems, Say(format, args...))
 }
 
 // names gives out names that differ, whatever the case: Windows takes "a" and "A" for one.

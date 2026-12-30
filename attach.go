@@ -37,7 +37,7 @@ func (s *state) toNote() {
 }
 
 func (s *state) chooseFiles() {
-	s.window.PickFiles(core.PickFilesOptions{Multiple: true, Title: "Attach files", Button: "Attach"}, func(files []core.File, err error) {
+	s.window.PickFiles(core.PickFilesOptions{Multiple: true, Title: say("Attach files"), Button: say("Attach")}, func(files []core.File, err error) {
 		s.toNote()
 		if err != nil {
 			s.notice.Set(explain(err))
@@ -81,7 +81,7 @@ func (s *state) add(files []attachment) {
 		return
 	}
 	if s.attaching.GetUntracked() {
-		s.notice.Set("Not attached, because other files are still being attached. Try again in a moment.")
+		s.notice.Set(say("Not attached, because other files are still being attached. Try again in a moment."))
 		return
 	}
 	s.attaching.Set(true)
@@ -104,15 +104,15 @@ func (s *state) add(files []attachment) {
 				return
 			}
 			if s.draft != d {
-				s.notice.Set("The files were not attached, because another note was opened meanwhile. Attach them again.")
+				s.notice.Set(say("The files were not attached, because another note was opened meanwhile. Attach them again."))
 				return
 			}
 			if len(added) > 0 && !d.session.Run(notedoc.InsertFiles(added...)) {
-				s.notice.Set("The files cannot be put here. Move the caret and attach them again.")
+				s.notice.Set(say("The files cannot be put here. Move the caret and attach them again."))
 				return
 			}
 			if len(failed) > 0 {
-				s.notice.Set("Not attached. " + strings.Join(failed, " "))
+				s.notice.Set(sayf("Not attached. %s", strings.Join(failed, " ")))
 			}
 		})
 	}()
@@ -170,7 +170,7 @@ func (s *state) saveCopy(id, name string) {
 			s.window.SaveFile(core.SaveOptions{Name: fileName(name), Data: data}, func(_ bool, _ string, err error) {
 				s.toNote()
 				if err != nil {
-					tell("The copy was not saved: " + err.Error())
+					tell(sayf("The copy was not saved: %s", err.Error()))
 				}
 			})
 		})
@@ -263,7 +263,7 @@ func (s *state) picture(cx *core.Scope, p richeditor.NodeProps, id, name string)
 			Source: core.ImageSource{Pixels: img, Frozen: true}, ResizeMode: core.Contain, Label: name, TestID: "picture",
 			Style:     core.Style{Width: core.Pct(100), AspectRatio: float32(size.X) / float32(size.Y), CornerRadius: ui.RadiusControl},
 			StyleFunc: func() core.Style { return outline(colors, p, core.Style{}) },
-		}, Children: []core.Node{ui.MenuItem{Text: "Save a copy…", Icon: lucide.Download, OnSelect: func() { s.saveCopy(id, name) }}}}
+		}, Children: []core.Node{ui.MenuItem{Text: say("Save a copy…"), Icon: lucide.Download, OnSelect: func() { s.saveCopy(id, name) }}}}
 	})
 }
 
@@ -287,10 +287,10 @@ func (s *state) fileCard(cx *core.Scope, p richeditor.NodeProps, id, name string
 					if n := size(); n >= 0 {
 						return sizeText(n)
 					}
-					return "Not on this device yet"
+					return say("Not on this device yet")
 				}, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
 			}},
-			ui.IconButton{Icon: lucide.Download, Label: "Save a copy", TestID: "save-copy", Disabled: func() bool { return size() < 0 }, OnPress: func() { s.saveCopy(id, name) }},
+			ui.IconButton{Icon: lucide.Download, Label: say("Save a copy"), TestID: "save-copy", Disabled: func() bool { return size() < 0 }, OnPress: func() { s.saveCopy(id, name) }},
 		}}
 }
 
@@ -299,6 +299,6 @@ func sizeText(n int) string {
 	case n < 1<<20:
 		return fmt.Sprintf("%d KB", (n+1023)>>10)
 	default:
-		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
+		return sayf("%.1f MB", float64(n)/(1<<20))
 	}
 }
