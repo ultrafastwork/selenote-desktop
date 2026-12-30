@@ -123,7 +123,7 @@ func (s *state) newsPanel(cx *core.Scope) core.Node {
 		}})
 	}
 	return s.dialog(title, about, []core.Node{ui.Button{Text: "Done", TestID: "close-news", OnPress: func() { s.openPanel(panelNone) }}},
-		core.Scroll{Style: core.Style{MaxHeight: core.Pt(400)}, Children: []core.Node{core.View{Style: core.Style{Gap: 20}, Children: items}}})
+		core.Scroll{TestID: "news", Style: core.Style{MaxHeight: core.Pt(400)}, Children: []core.Node{core.View{Style: core.Style{Gap: 20, Padding: core.Edges{Right: 14}}, Children: items}}})
 }
 
 // releaseNotes draws Markdown of a release. A picture in it would load from the web, so none is shown.

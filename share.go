@@ -130,7 +130,7 @@ const printAddress = "https://selenote.invalid/"
 // noNetwork is a proxy that nobody answers at, so that the browser engine that prints reaches nothing, whatever it wants of its own.
 const noNetwork = "http://127.0.0.1:9"
 
-// printPanel shows a note as it will be on paper and prints it, by way of the browser engine that is part of Windows: NSGo cannot print. The engine keeps the page in memory, may load nothing, and has no way to the web.
+// printPanel shows a note as it will be on paper and opens the window that prints it, by way of the browser engine that is part of Windows: NSGo cannot print. The engine keeps the page in memory, may load nothing, and has no way to the web.
 func (s *state) printPanel(cx *core.Scope) core.Node {
 	n, v := s.sharing, s.vault
 	page, ready, view := core.NewSignal(cx, ""), core.NewSignal(cx, false), new(core.Ref)
@@ -158,14 +158,20 @@ func (s *state) printPanel(cx *core.Scope) core.Node {
 			}
 		})
 	}
-	d := s.dialog("Print", "Choose your printer in the next window, or save a PDF there.", []core.Node{s.cancel(),
-		ui.Button{Text: "Print…", TestID: "print", Disabled: func() bool { return !ready.Get() }, OnPress: print}},
+	tall := min(max(cx.Env().Window().Height-260, 240), 640)
+	d := s.dialog("Print", "Choose a printer, or Save as PDF in the same list.", []core.Node{s.cancel(),
+		ui.Button{Text: "Print again…", TestID: "print", Variant: ui.ButtonSecondary, Disabled: func() bool { return !ready.Get() }, OnPress: print}},
 		core.Show{When: cx.Env().HasWebView, Then: func(*core.Scope) core.Node {
-			return core.View{Style: core.Style{Height: core.Pt(440), CornerRadius: ui.RadiusControl, Overflow: core.Hidden, Background: core.RGB(0xffffff), BorderWidth: 1, BorderColor: ui.ColorFaint}, Children: []core.Node{
+			return core.View{Style: core.Style{Height: core.Pt(tall), CornerRadius: ui.RadiusControl, Overflow: core.Hidden, Background: core.RGB(0xffffff), BorderWidth: 1, BorderColor: ui.ColorFaint}, Children: []core.Node{
 				core.Show{When: func() bool { return page.Get() != "" }, Then: func(*core.Scope) core.Node {
 					return core.WebView{Ref: view, TestID: "print-page", Label: "The page to print", Style: fill, Source: core.WebHTML(page.GetUntracked(), printAddress),
 						Incognito: true, Proxy: core.WebProxy{URL: noNetwork}, Subresources: &core.WebSubresources{Schemes: []string{"data"}}, AllowNavigation: []string{strings.Trim(strings.TrimPrefix(printAddress, "https://"), "/")},
-						OnLoad: func(core.WebNavigation) { ready.Set(true) },
+						OnLoad: func(core.WebNavigation) {
+							if !ready.GetUntracked() {
+								ready.Set(true)
+								print() // its window opens inside the page, with a preview of its own
+							}
+						},
 						OnError: func(err error) {
 							if errors.Is(err, core.ErrWebEngineMissing) || !ready.GetUntracked() {
 								s.problem.Set(unable)
@@ -177,6 +183,6 @@ func (s *state) printPanel(cx *core.Scope) core.Node {
 		core.Text{Content: "A PDF or a printed page is not encrypted.", Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
 		s.issue(cx),
 	).(ui.Dialog)
-	d.Style = core.Style{Width: core.Pt(720), MaxWidth: core.Pct(100)}
+	d.Style = core.Style{Width: core.Pt(900), MaxWidth: core.Pct(100)}
 	return d
 }

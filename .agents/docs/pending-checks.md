@@ -16,13 +16,11 @@ What was new in 0.1.1 and 0.2.0 passed by hand on 2026-12-29, with importing by 
 
 What was new in 0.3.0 passed by hand that day too, in dark and light, at 100% display scaling. `TestCard` presses a card in a real window and sees one address opened, but answers for the browser itself.
 
-Not seen in one yet, from 0.4.0, all of which passes without windows in dark and light: renaming, combining and deleting a tag from the sidebar's menu; making a color with the color picker, changing and deleting it; the list of attachments, with saving a copy from it by the system's dialog.
+What was new in 0.4.0 and 0.5.0 passed by hand on 2026-12-30, in dark, in a trial copy: what's new after an update, and only once; printing, with a PDF saved by the system's dialog; locking while the print window is open; exporting a note as a web page, and "Show in folder"; combining two tags; making a color with the picker; the list of attachments. The web view's folder (`%TEMP%\nsgo\WebView2`) held no word of the printed note, neither while it showed nor afterwards.
 
-From 0.5.0, also passed without windows only:
+Not tried there: a press on the arrow button at the foot of the sidebar, a sheet from a real printer, and deleting a color to the end. All but the printer pass without windows.
 
-- **Printing**, before 0.5.0 is published: the page shows in the dialog, "Print…" opens the system's window, a PDF saved there is whole, and locking meanwhile closes it all. Afterwards look for the note's words in the trial copy's data folder: the web view must have left none. The paper itself was checked by printing a sample to PDF with Edge, without a window.
-- Exporting one note by the system's dialog, and "Show in folder".
-- The Help menu, and the notice of an update in the sidebar.
+A screenshot by an agent's desktop tools leaves out the web view until `msedgewebview2.exe` is allowed too: the page to print then looks empty.
 
 These need the user:
 

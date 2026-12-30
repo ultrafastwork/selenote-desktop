@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -170,10 +171,13 @@ func (s *state) updatePanel(cx *core.Scope) core.Node {
 		return s.dialog(versionName(), developmentCopy, []core.Node{done})
 	}
 	notes := core.NewMemo(cx, func() string { return updateStatus(s.app).Available.Notes.Markdown })
-	return s.dialog(versionName(), "", []core.Node{done, s.updateButton(cx)},
+	history := core.Show{When: func() bool { return notes.Get() == "" }, Then: func(*core.Scope) core.Node {
+		return ui.Button{Text: "What's new", TestID: "whats-new", Variant: ui.ButtonGhost, OnPress: s.openNews}
+	}}
+	return s.dialog(versionName(), "", []core.Node{history, done, s.updateButton(cx)},
 		core.Text{TestID: "update-state", ContentFunc: s.updateState, Style: ui.TypeBody},
 		core.Show{When: func() bool { return notes.Get() != "" }, Then: func(*core.Scope) core.Node {
-			return core.Scroll{Style: core.Style{MaxHeight: core.Pt(300)}, Children: []core.Node{releaseNotes("update-notes", notes.Get)}}
+			return core.Scroll{Style: core.Style{MaxHeight: core.Pt(300)}, Children: []core.Node{core.View{Style: core.Style{Padding: core.Edges{Right: 14}}, Children: []core.Node{releaseNotes("update-notes", notes.Get)}}}}
 		}},
 	)
 }
@@ -190,15 +194,23 @@ func (s *state) updateNews() string {
 	return ""
 }
 
-// updateNotice shows updateNews at the foot of the sidebar, or as an icon in its strip.
-func (s *state) updateNotice(cx *core.Scope, strip bool) core.Node {
+// updateNotice shows updateNews at the foot of the sidebar.
+func (s *state) updateNotice(cx *core.Scope) core.Node {
 	news := core.NewMemo(cx, s.updateNews)
 	return core.Show{When: func() bool { return news.Get() != "" }, Then: func(*core.Scope) core.Node {
-		if strip {
-			return ui.IconButton{Icon: lucide.CircleArrowUp, LabelFunc: news.Get, TestID: "update-notice", Tint: func() core.Color { return core.ColorAccent }, OnPress: s.openUpdate}
-		}
 		return core.View{Style: core.Style{Direction: core.Row, Padding: core.Edges{Top: 4, Bottom: 4, Left: 5}, FlexShrink: core.NoShrink}, Children: []core.Node{
 			ui.Button{TextFunc: news.Get, TestID: "update-notice", Icon: lucide.CircleArrowUp, Tint: func() core.Color { return core.ColorAccent }, Variant: ui.ButtonGhost, OnPress: s.openUpdate},
 		}}
 	}}
+}
+
+// checkButton looks for a newer version at any time, and stands out once there is one.
+func (s *state) checkButton(cx *core.Scope) core.Node {
+	news := core.NewMemo(cx, s.updateNews)
+	return ui.IconButton{Icon: lucide.CircleArrowUp, LabelFunc: func() string { return cmp.Or(news.Get(), "Check for updates") }, TestID: "check-updates", Tint: func() core.Color {
+		if news.Get() != "" {
+			return core.ColorAccent
+		}
+		return core.ColorText
+	}, OnPress: s.openUpdate}
 }

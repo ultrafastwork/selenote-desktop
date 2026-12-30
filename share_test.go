@@ -129,6 +129,7 @@ func TestPrint(t *testing.T) {
 	}
 	app.Navigate("id:print-page", core.WebNavigation{URL: printAddress})
 	app.Advance(time.Second)
+	app.AnswerScript("id:print-page", "true", "") // printing starts by itself
 	app.Press("id:print")
 	app.AnswerScript("id:print-page", "true", "")
 	app.Advance(time.Second)
