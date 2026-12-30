@@ -17,11 +17,15 @@ Updated 2026-12-30. Covers this repository and `../selenote-server`. Keep it cur
 - Version 0.5.0 was published on 2026-12-30, from `e8b057d`. Its files were downloaded without signing in and are the ones built. New in it: checking for updates outside the settings, what's new after an update, exporting one note, printing. It was tried by hand in a trial copy that day: [pending-checks.md](pending-checks.md).
 - Version 0.6.0 was published on 2026-12-30, from `f0300a7`. Its files were downloaded without signing in and are the ones built. New in it: spell check, Indonesian, themes, a size for all text, a choice of toolbar buttons and smaller pictures. It was tested only without windows. The user's own words are a new kind of item: the code of 0.2.0 to 0.5.0 kept them while saving, syncing and reopening. Restoring a backup with such code was not tried.
 - Version 0.7.0 was published on 2026-12-30, from `4190755`. Its files were downloaded without signing in and are the ones built. New in it: reminders and notes that expire, the fourth stage. The user agreed to how both work before they were made. All checks without windows passed on 2026-12-30; real notifications of Windows were not tried. The two new kinds of items were tried with the code of 0.2.0 to 0.6.0, which kept them through edits, syncs, reopening and restoring a backup.
+- The installed 0.6.0 updated itself to 0.7.0, which the user confirmed on 2026-12-30. They did not say on their own whether a notification came.
 
 ## Next
 
 The user's plan has six stages, one at a time; the first, organizing, is built with 0.4.0, the second, sharing without a server, with 0.5.0, the third, the editor and looks, with 0.6.0, and the fourth, reminders, with 0.7.0. Then: 5. A password for chosen notes, two-step login, security keys: only a proposal in `encryption.md` until the user agrees. 6. Publishing as a web page, phone and web apps, a clipper: ask first, and suggest one to start with.
-The user decides the order. The first two wait for the user.
+The user decides the order. **The next step is the fifth stage, in a new session: write the proposal, no code.** Nothing of it is written yet. The first two below wait for the user.
+
+Offered to the user and not answered: having Windows show a reminder while Selenote is closed, off at first, as Windows would keep its time unencrypted.
+
 
 1. Try a real Notesnook export. The user wants to do it later and has to make it: see [development.md](development.md).
 2. Deploy the server, once the user names a machine and a domain: `../selenote-server/.agents/docs/deployment.md`. It builds for Linux.
@@ -31,4 +35,5 @@ The user decides the order. The first two wait for the user.
 
 - The rest of [features.md](features.md).
 - Look at the real Notesnook only when the user offers it. Never open notes, the vault, the profile, authentication or the inbox there, and keep no pictures.
+- Folders of trial copies are left in `AppData\Roaming` and `AppData\Local`, with ids that end in `.trial` and `.check`. Look at what they hold and ask the user before deleting them. The one without an ending is the real vault.
 - Known gaps in [development.md](development.md).

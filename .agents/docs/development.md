@@ -49,6 +49,14 @@ All of it is in `internal/notedoc`, tested without a window.
 - The caption, language and copy button of a code block are drawn, not in the document. Colors are found again at each change, up to 40,000 characters.
 - `toolbar.go` measures its room and moves buttons into "More formatting" by their `keep`. `TestToolbarOnOneLine` guards it.
 
+Before anything new is kept in a note or the vault, try it with the code of older versions, from v0.2.0 to the latest:
+
+1. Make a `git worktree` of each tag, all in one empty folder outside the repository, with a junction there named `selenote-server` that points to the real one. Without it the sync tests are skipped, not failed: look for PASS.
+2. Put one test in each copy's `internal/vault` that makes the new thing by hand, as that code does not know it. Take it through saving, a sync, an edit on a second device, reopening and restoring a backup, and compare it and the notes after each step. Run the copies at the same time.
+3. Delete the junction itself first, never what it points to, then the worktrees.
+
+New things are best a new `Kind` of item beside the note, with what they say in fields that old code keeps, such as `Title` and `Pinned`: see `flags.go` and `dates.go`.
+
 What a note can hold, and older versions:
 
 - A note with a mark or node type that a version does not know is refused by it as a whole: "This note cannot be shown". It then never writes the document, so nothing is lost. Tried with the code of 0.1.1 and 0.2.0, on the marks and nodes added after 0.2.1: opening, tagging, copying and exporting such a note keep it as it was.
@@ -177,7 +185,7 @@ The user's own colors (`colors.go`, `internal/vault/colors.go`; how they are sto
 - `markAll` saves the notes one by one and stops at the first that fails. It only changes marks, never text, so the notes keep their place and get no version.
 - A copy of a note shares its attachments, which stay as long as any note or version names them.
 - A menu keeps the notes it was opened for (`held`).
-- `tools/check.ps1` draws the pictures in eight parts and runs the app's tests in two. Each part of the pictures builds the app for the web: with nineteen of them at once the computer was so busy that a test failed that passes alone. In one run no two tests may draw a picture of the same name.
+- `tools/check.ps1` draws the pictures in eight parts and runs the app's tests in two. Each part of the pictures builds the app for the web: with nineteen of them at once the computer was so busy that a test failed that passes alone. In one run no two tests may draw a picture of the same name. On 2026-12-30 all of it took about two and a half minutes on a busy laptop; tests that did not change come from the cache.
 
 ## Settings
 
@@ -252,6 +260,7 @@ $env:SELENOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 - A change of language saves the open note first, and builds the window and the editor again. If the note cannot be saved, nothing is built anew.
 - What the user wrote is never looked up. Tests and storage use names, never the texts.
 - News in another language are `news/<language>/<version>.md`. Without one, the English shows.
+- With the environment variable `SELENOTE_MISSING` set to a file, `TestLanguage` writes the texts without a translation there. The keys of `id.json` are sorted byte by byte and tell capitals apart ("New Note" and "New note"), which a PowerShell hash table does not.
 - To add a language: a file beside `id.json`, its months in `useLanguage`, its name in `languages`, and `plural` if it has a form for many.
 
 ## One note by itself
