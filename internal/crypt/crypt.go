@@ -11,6 +11,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"golang.org/x/crypto/argon2"
 	"golang.org/x/crypto/chacha20poly1305"
@@ -134,11 +135,12 @@ func UnwrapVaultKey(wrap, wrapped []byte) ([]byte, error) {
 
 // Box seals what a vault keeps, under keys derived from the vault key.
 type Box struct {
-	notes, files, local cipher.AEAD
+	notes, files, local, devices cipher.AEAD
 }
 
 func NewBox(vaultKey []byte) *Box {
-	return &Box{notes: newAEAD(derive(vaultKey, "selenote/v1/notes")), files: newAEAD(derive(vaultKey, "selenote/v1/files")), local: newAEAD(derive(vaultKey, "selenote/v1/local"))}
+	return &Box{notes: newAEAD(derive(vaultKey, "selenote/v1/notes")), files: newAEAD(derive(vaultKey, "selenote/v1/files")), local: newAEAD(derive(vaultKey, "selenote/v1/local")),
+		devices: newAEAD(derive(vaultKey, "selenote/v1/devices"))}
 }
 
 // SealNote encrypts revision rev of the note id. The id and the revision are bound to it, so a server can neither swap two notes nor pass an old revision off as a new one.
@@ -168,6 +170,29 @@ func (b *Box) OpenFile(id string, sealed []byte) ([]byte, error) {
 }
 
 func fileContext(id string) []byte { return []byte("selenote/v1/file/" + id) }
+
+// maxDevice keeps the sealed names of all devices equally long.
+const maxDevice = 200
+
+const deviceContext = "selenote/v1/device"
+
+// SealDevice encrypts the name of a device, cut to a length that no name should need.
+func (b *Box) SealDevice(name string) []byte {
+	for len(name) > maxDevice {
+		_, n := utf8.DecodeLastRuneInString(name)
+		name = name[:len(name)-n]
+	}
+	return seal(b.devices, pad([]byte(name)), []byte(deviceContext))
+}
+
+func (b *Box) OpenDevice(sealed []byte) (string, error) {
+	padded, err := open(b.devices, sealed, []byte(deviceContext))
+	if err != nil {
+		return "", err
+	}
+	name, err := unpad(padded)
+	return string(name), err
+}
 
 // SealLocal encrypts what stays on this device: settings and old versions of notes.
 func (b *Box) SealLocal(name string, plain []byte) []byte {

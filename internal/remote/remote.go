@@ -20,6 +20,13 @@ import (
 
 const maxResponse = 64 << 20
 
+// readStep is how much of an answer is read at once. Windows has to lock the memory for a read, and on a very busy computer a large one fails with WSAENOBUFS.
+const readStep = 64 << 10
+
+type steps struct{ io.ReadCloser }
+
+func (s steps) Read(p []byte) (int, error) { return s.ReadCloser.Read(p[:min(len(p), readStep)]) }
+
 // ErrInsecure refuses a server reached without TLS.
 var ErrInsecure = errors.New("remote: the server address must start with https://")
 
@@ -46,6 +53,31 @@ func Restored(err error) (history string, ok bool) {
 		return e.History, true
 	}
 	return "", false
+}
+
+// AccountDeleted reports whether err says that the account is no longer on the server.
+func AccountDeleted(err error) bool { return hasCode(err, http.StatusUnauthorized, "account_deleted") }
+
+// SignedOut reports whether err says that another device ended this one's session.
+func SignedOut(err error) bool { return hasCode(err, http.StatusUnauthorized, "signed_out") }
+
+// OtherAccount reports whether err says that the account is not the one this device knows, but a later one with the same email.
+func OtherAccount(err error) bool { return hasCode(err, http.StatusConflict, "other_account") }
+
+// WrongPassword reports whether err refuses the current password of someone who is signed in.
+func WrongPassword(err error) bool { return hasCode(err, http.StatusForbidden, "wrong_password") }
+
+// NoSession reports whether err says that the session to end is over already.
+func NoSession(err error) bool { return hasCode(err, http.StatusNotFound, "no_session") }
+
+// Unsupported reports whether err is from a server that does not know the request, as one that is older than this client. What a server says about anything else has a code.
+func Unsupported(err error) bool {
+	return hasCode(err, http.StatusNotFound, "") || hasCode(err, http.StatusMethodNotAllowed, "")
+}
+
+func hasCode(err error, status int, code string) bool {
+	var e *Error
+	return errors.As(err, &e) && e.Status == status && e.Code == code
 }
 
 type Session struct {
@@ -80,6 +112,15 @@ type NewRecovery struct {
 	WrappedKey []byte `json:"new_recovery_wrapped_key"`
 }
 
+// Device is a session as the list of them has it. Name is sealed, and empty for a device that gave none. Created is 0 when the server does not know it.
+type Device struct {
+	ID       string `json:"id"`
+	Created  int64  `json:"created"`
+	LastUsed int64  `json:"last_used"`
+	Name     []byte `json:"name"`
+	Current  bool   `json:"current"`
+}
+
 type Item struct {
 	ID   string `json:"id"`
 	Rev  int64  `json:"rev"`
@@ -103,7 +144,7 @@ type Result struct {
 	Conflict bool `json:"conflict"`
 }
 
-// Page is a part of the items a client lacks. Seq is how many changes the account has had, nil from a server that does not say.
+// Page is a part of the items a client lacks. Seq is the number of the account's last change, nil from a server that does not say.
 type Page struct {
 	Items []Item
 	More  bool
@@ -187,6 +228,26 @@ func (c *Client) Recover(ctx context.Context, p NewPassword) (Session, error) {
 
 func (c *Client) ReplaceRecovery(ctx context.Context, r NewRecovery) error {
 	return c.do(ctx, "PUT", "/v1/recovery-key", r, nil)
+}
+
+func (c *Client) Devices(ctx context.Context) ([]Device, error) {
+	var out struct{ Sessions []Device }
+	err := c.do(ctx, "GET", "/v1/sessions", nil, &out)
+	return out.Sessions, err
+}
+
+// NameDevice gives the session of this client a sealed name.
+func (c *Client) NameDevice(ctx context.Context, name []byte) error {
+	return c.do(ctx, "PUT", "/v1/sessions/current/name", map[string]any{"name": name}, nil)
+}
+
+// EndSession signs out another device.
+func (c *Client) EndSession(ctx context.Context, authKey []byte, id string) error {
+	return c.do(ctx, "POST", "/v1/sessions/end", map[string]any{"auth_key": authKey, "id": id}, nil)
+}
+
+func (c *Client) DeleteAccount(ctx context.Context, authKey []byte) error {
+	return c.do(ctx, "POST", "/v1/accounts/delete", map[string]any{"auth_key": authKey}, nil)
 }
 
 func (c *Client) Pull(ctx context.Context, since int64) (Page, error) {
@@ -286,6 +347,7 @@ func (c *Client) send(ctx context.Context, client *http.Client, method, path, mi
 	if err != nil {
 		return nil, err
 	}
+	res.Body = steps{res.Body}
 	if res.StatusCode < 200 || res.StatusCode > 299 {
 		defer res.Body.Close()
 		e := &Error{Status: res.StatusCode}

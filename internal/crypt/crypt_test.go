@@ -2,6 +2,8 @@ package crypt
 
 import (
 	"bytes"
+	"crypto/hkdf"
+	"crypto/sha256"
 	"encoding/hex"
 	"strings"
 	"testing"
@@ -45,6 +47,56 @@ func TestFileIsBoundToID(t *testing.T) {
 	}
 	if _, err := b.OpenNote(id, 1, sealed); err != ErrOpen {
 		t.Fatal("a file opened as a note")
+	}
+}
+
+func TestDeviceName(t *testing.T) {
+	b := NewBox(NewVaultKey())
+	size := len(b.SealDevice(""))
+	for _, name := range []string{"", "LAPTOP", "Ada's \u7535\u8111", strings.Repeat("x", 200)} {
+		sealed := b.SealDevice(name)
+		if got, err := b.OpenDevice(sealed); err != nil || got != name || len(sealed) != size {
+			t.Errorf("%q comes back as %q in %d bytes, not %d: %v", name, got, len(sealed), size, err)
+		}
+	}
+	long := b.SealDevice(strings.Repeat("\u7535", 90))
+	if got, err := b.OpenDevice(long); err != nil || got != strings.Repeat("\u7535", 66) || len(long) != size {
+		t.Errorf("a long name comes back as %q, %v", got, err)
+	}
+	if _, err := NewBox(NewVaultKey()).OpenDevice(long); err != ErrOpen {
+		t.Error("opened with another key")
+	}
+	if _, err := b.OpenDevice(b.SealNote(id, 1, []byte("a note"))); err != ErrOpen {
+		t.Error("a note opened as a name")
+	}
+	if _, err := b.OpenDevice(nil); err != ErrOpen {
+		t.Error("opened nothing")
+	}
+}
+
+// TestKnownBox keeps the labels of what vaults and servers hold from changing by accident, which would make it unreadable.
+func TestKnownBox(t *testing.T) {
+	key := bytes.Repeat([]byte{7}, KeySize)
+	b := NewBox(key)
+	for label, open := range map[string]func([]byte) ([]byte, error){
+		"notes selenote/v1/note/" + id + "/3": func(s []byte) ([]byte, error) { return b.OpenNote(id, 3, s) },
+		"files selenote/v1/file/" + id:        func(s []byte) ([]byte, error) { return b.OpenFile(id, s) },
+		"local account":                       func(s []byte) ([]byte, error) { return b.OpenLocal("account", s) },
+		"devices selenote/v1/device":          func(s []byte) ([]byte, error) { n, err := b.OpenDevice(s); return []byte(n), err },
+	} {
+		name, context, _ := strings.Cut(label, " ")
+		plain := pad([]byte("known"))
+		if name == "local" {
+			plain = []byte("known")
+		}
+		// What is written here must not come from the code that it checks.
+		k, err := hkdf.Key(sha256.New, key, nil, "selenote/v1/"+name, KeySize)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := open(seal(newAEAD(k), plain, []byte(context))); err != nil || string(got) != "known" {
+			t.Errorf("%s gives %q, %v", label, got, err)
+		}
 	}
 }
 
