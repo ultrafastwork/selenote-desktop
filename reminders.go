@@ -387,7 +387,7 @@ func (s *state) remindPanel(cx *core.Scope) core.Node {
 	about := s.aboutNotes(ids)
 	return s.dialog(say("Reminder"), about, footer,
 		s.dayPicker(say("When"), "remind-at", true, when, presets),
-		labelled(say("Repeat"), ui.Select[string]{Label: say("Repeat"), TestID: "remind-every", Options: optionsOf("remind-every", translated(repeats)), Value: every.Get, OnChange: every.Set, Style: core.Style{Width: core.Pct(100)}}),
+		labelled(say("Repeat"), ui.Select[string]{PopupStyle: solidPopup, Label: say("Repeat"), TestID: "remind-every", Options: optionsOf("remind-every", translated(repeats)), Value: every.Get, OnChange: every.Set, Style: core.Style{Width: core.Pct(100)}}),
 		explanation(say("Selenote reminds you while it runs, also when it is locked. If it was closed, you see the reminder once you unlock it. A note has one reminder.")),
 		core.Show{When: s.reminders.muted.Get, Then: func(*core.Scope) core.Node {
 			return warning(say("Windows does not let Selenote show notifications. Allow them in the settings of Windows, under Notifications."))

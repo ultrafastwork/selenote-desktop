@@ -222,7 +222,7 @@ func (s *state) actions(d *draft) core.Node {
 		ui.IconButton{Icon: lucide.Pin, LabelFunc: label(pinned, say("Unpin"), say("Pin")), Selected: pinned, TestID: "pin", OnPress: func() { s.mark(d.note.ID, togglePin) }},
 		ui.IconButton{Icon: lucide.Star, LabelFunc: label(starred, say("Remove from favorites"), say("Add to favorites")), Selected: starred, TestID: "star", OnPress: func() { s.mark(d.note.ID, toggleStar) }},
 		ui.Menu{TestID: "note-menu", Align: core.AlignEnd, Trigger: ui.Button{Icon: lucide.Ellipsis, Label: say("Notebooks, color and history"), Variant: ui.ButtonGhost, Side: 28},
-			Children: s.organize(func() []string { return []string{d.note.ID} })},
+			Children: solid(s.organize(func() []string { return []string{d.note.ID} }))},
 		ui.IconButton{Icon: lucide.Trash, Label: say("Move to trash"), TestID: "delete", OnPress: func() { s.trashOpen(d) }},
 	}}
 }

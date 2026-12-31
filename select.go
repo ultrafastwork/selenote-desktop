@@ -193,7 +193,7 @@ func (s *state) selectionBar() core.Node {
 					}
 				}, Else: func(*core.Scope) core.Node {
 					return core.Group{
-						ui.Menu{TestID: "selection-menu", Align: core.AlignEnd, OnOpenChange: opened, Trigger: ui.Button{Icon: lucide.Ellipsis, Label: say("Change the selected notes"), Variant: ui.ButtonGhost, Side: 28}, Children: []core.Node{s.noteMenu(cx, ids)}},
+						ui.Menu{TestID: "selection-menu", Align: core.AlignEnd, OnOpenChange: opened, Trigger: ui.Button{Icon: lucide.Ellipsis, Label: say("Change the selected notes"), Variant: ui.ButtonGhost, Side: 28}, Children: solid([]core.Node{s.noteMenu(cx, ids)})},
 						ui.IconButton{Icon: lucide.Trash, Label: say("Move to trash"), TestID: "trash-selected", OnPress: func() { s.trash(s.chosen()...) }},
 					}
 				}},

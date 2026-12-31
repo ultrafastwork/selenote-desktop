@@ -320,7 +320,7 @@ func (s *state) lockPanel(cx *core.Scope) core.Node {
 	}
 	var fields []core.Node
 	if about.on && len(locks) > 1 {
-		fields = append(fields, labelled(say("Lock"), ui.Select[string]{Label: say("Lock"), TestID: "choose-lock", Options: optionsOf("choose-lock", choices), Value: chosen.Get, OnChange: chosen.Set, Style: core.Style{Width: core.Pct(100)}}))
+		fields = append(fields, labelled(say("Lock"), ui.Select[string]{PopupStyle: solidPopup, Label: say("Lock"), TestID: "choose-lock", Options: optionsOf("choose-lock", choices), Value: chosen.Get, OnChange: chosen.Set, Style: core.Style{Width: core.Pct(100)}}))
 	}
 	fields = append(fields, s.lockFields(cx, entered, func() []string { return s.closedFor(now(chosen.Get())) }, true, do, func(lock string) { s.backToLock(now(chosen.GetUntracked()))(lock) }))
 	if about.on {

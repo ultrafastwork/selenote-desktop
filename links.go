@@ -247,12 +247,12 @@ func (s *state) linkedFrom(d *draft) core.Node {
 				core.Icon{SVG: lucide.Link(), Style: core.Style{Width: core.Pt(12), Height: core.Pt(12), FlexShrink: core.NoShrink, Color: core.ColorTextMuted}},
 				core.Text{ContentFunc: count, TestID: "linked-count", MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
 			}},
-			Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node {
+			Children: solid([]core.Node{core.Dynamic(func(*core.Scope) core.Node {
 				var out core.Group
 				for _, n := range from() {
 					out = append(out, ui.MenuItem{Text: heading(n), Icon: lucide.FileText, TestID: "linking-note", OnSelect: func() { s.openLinked(n.ID) }})
 				}
 				return out
-			})}}
+			})})}
 	}}
 }

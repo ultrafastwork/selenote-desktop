@@ -198,7 +198,7 @@ func (s *state) home() core.Node {
 			it := ui.SidebarItem{ID: colorPrefix + color, TextFunc: name, LabelFunc: name, Trailing: s.number(func(c counts) int { return c.colors[color] }), TestID: "go-" + colorPrefix + color,
 				Leading: s.dot(func() string { return color }, 12), LeadingWidth: 16}
 			if _, own := colorByID(color, s.palette.Get()); own {
-				it.TestID, it.Menu = "own-color", s.colorMenu(color)
+				it.TestID, it.Menu = "own-color", solid(s.colorMenu(color))
 			}
 			colored = append(colored, it)
 		}
@@ -209,9 +209,9 @@ func (s *state) home() core.Node {
 		pinned := ui.SidebarSection{Title: say("Shortcuts"), Collapsible: true}
 		for _, p := range s.shortcuts() {
 			it := ui.SidebarItem{ID: p.section, Text: p.name, Icon: p.icon, IconTint: tint(s.in(p.section)), Trailing: s.number(p.of), TestID: "shortcut",
-				Menu: []core.Node{ui.MenuItem{Text: say("Remove from shortcuts"), Icon: lucide.PinOff, TestID: "unpin", OnSelect: func() { s.pin(p.section, false) }}}}
+				Menu: solid([]core.Node{ui.MenuItem{Text: say("Remove from shortcuts"), Icon: lucide.PinOff, TestID: "unpin", OnSelect: func() { s.pin(p.section, false) }}})}
 			if tag, ok := strings.CutPrefix(p.section, tagPrefix); ok {
-				it.Menu = s.tagMenu(tag, func() bool { return true })
+				it.Menu = solid(s.tagMenu(tag, func() bool { return true }))
 			}
 			pinned.Items = append(pinned.Items, it)
 		}
@@ -340,14 +340,14 @@ func (s *state) notebookItem(id string, tree func() []branch) ui.SidebarItem {
 		core.Text{ContentFunc: name, MaxLines: 1, Style: core.Style{FontSize: 13, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: core.ColorText}},
 		s.number(func(c counts) int { return c.notebooks[id] }),
 	}}
-	return ui.SidebarItem{ID: notebookPrefix + id, LabelFunc: name, TextFunc: name, Content: content, TestID: "notebook", Menu: []core.Node{
+	return ui.SidebarItem{ID: notebookPrefix + id, LabelFunc: name, TextFunc: name, Content: content, TestID: "notebook", Menu: solid([]core.Node{
 		s.pinItem(notebookPrefix+id, func() bool { return now().Pinned }),
 		ui.MenuItem{Text: say("New notebook inside…"), Icon: lucide.Plus, TestID: "new-inside", OnSelect: func() { s.nameNotebook(naming{parent: id}) }},
 		s.notebookItems(id),
 		ui.MenuItem{Text: say("Edit…"), Icon: lucide.Pencil, OnSelect: func() { s.editNotebook(id) }},
 		ui.MenuSeparator{},
 		ui.MenuItem{Text: say("Delete…"), Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: func() { s.removing.Set(id) }},
-	}}
+	})}
 }
 
 // fold hides or shows the notebooks inside one.
@@ -369,7 +369,7 @@ func (s *state) tagList() core.Node {
 		var out ui.SidebarSection
 		for _, t := range tagsBy(s.counts.Get().tags, s.tagFilter.Get(), s.sortOf(tabTags)) {
 			it := s.place(tagPrefix+t.name, lucide.Hash, func(c counts) int { return c.tagged(t.name) })
-			it.Menu = s.tagMenu(t.name, func() bool { return slices.Contains(s.pinnedTags.Get(), t.name) })
+			it.Menu = solid(s.tagMenu(t.name, func() bool { return slices.Contains(s.pinnedTags.Get(), t.name) }))
 			out.Items = append(out.Items, it)
 		}
 		if len(out.Items) == 0 {
@@ -395,7 +395,7 @@ func (s *state) sortMenu(tab string) core.Node {
 			s.app.Storage().SetItem(sortKey+tab, o.name)
 		}})
 	}
-	return ui.Menu{TestID: "sort", Align: core.AlignEnd, Trigger: ui.Button{Icon: lucide.ArrowUpDown, Label: say("Sort"), Variant: ui.ButtonGhost, Side: 28}, Children: items}
+	return ui.Menu{TestID: "sort", Align: core.AlignEnd, Trigger: ui.Button{Icon: lucide.ArrowUpDown, Label: say("Sort"), Variant: ui.ButtonGhost, Side: 28}, Children: solid(items)}
 }
 
 func (s *state) lockButton() core.Node {

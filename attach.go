@@ -263,7 +263,7 @@ func (s *state) picture(cx *core.Scope, p richeditor.NodeProps, id, name string)
 			Source: core.ImageSource{Pixels: img, Frozen: true}, ResizeMode: core.Contain, Label: name, TestID: "picture",
 			Style:     core.Style{Width: core.Pct(100), AspectRatio: float32(size.X) / float32(size.Y), CornerRadius: ui.RadiusControl},
 			StyleFunc: func() core.Style { return outline(colors, p, core.Style{}) },
-		}, Children: []core.Node{ui.MenuItem{Text: say("Save a copy…"), Icon: lucide.Download, OnSelect: func() { s.saveCopy(id, name) }}}}
+		}, Children: solid([]core.Node{ui.MenuItem{Text: say("Save a copy…"), Icon: lucide.Download, OnSelect: func() { s.saveCopy(id, name) }}})}
 	})
 }
 

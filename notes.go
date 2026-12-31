@@ -219,7 +219,7 @@ func (s *state) noteRow(cx *core.Scope, at func() row) core.Node {
 		core.Show{When: func() bool { return at().group != "" }, Then: func(*core.Scope) core.Node {
 			return core.Text{ContentFunc: func() string { return at().group }, Style: core.Style{FontSize: 12, LineHeight: 16, FontWeight: core.FontWeightSemibold, Padding: core.Edges{Top: 10, Bottom: 4, Left: 14}, Color: core.ColorAccent}}
 		}},
-		ui.ContextMenu{Trigger: body, OnOpenChange: opened, Children: []core.Node{s.noteMenu(cx, ids)}},
+		ui.ContextMenu{Trigger: body, OnOpenChange: opened, Children: solid([]core.Node{s.noteMenu(cx, ids)})},
 	}}
 }
 

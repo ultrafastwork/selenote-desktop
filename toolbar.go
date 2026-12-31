@@ -170,7 +170,7 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 		}
 	}
 	menu := func(id, label string, icon func() *core.SVG, items ...core.Node) core.Node {
-		return ui.Menu{TestID: id, OnOpenChange: closed, Trigger: ui.Button{Icon: icon, Label: label, Variant: ui.ButtonGhost, Side: toolSide, IconSize: 16}, Children: items}
+		return ui.Menu{TestID: id, OnOpenChange: closed, Trigger: ui.Button{Icon: icon, Label: label, Variant: ui.ButtonGhost, Side: toolSide, IconSize: 16}, Children: solid(items)}
 	}
 	button := func(t tool) core.Node {
 		return core.Show{When: shown(t), Then: func(*core.Scope) core.Node {
@@ -201,7 +201,7 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 		for _, t := range tools {
 			out = append(out, core.Show{When: func() bool { return !shown(t)() }, Then: func(*core.Scope) core.Node {
 				if t.choices != nil {
-					return ui.Submenu{Text: t.label, Key: t.id, Back: say("Back"), Icon: t.icon, TestID: t.id, Children: t.choices}
+					return ui.Submenu{Text: t.label, Key: t.id, Back: say("Back"), Icon: t.icon, TestID: t.id, Children: solid(t.choices)}
 				}
 				return item(t)
 			}})
@@ -247,8 +247,8 @@ func (s *state) formatting(cx *core.Scope, session *richeditor.Session, rev *cor
 	more = append(more, core.Show{When: hidden(inMenu), Then: func(*core.Scope) core.Node { return ui.MenuSeparator{} }})
 	more = append(more, collapsed([]tool{color})...)
 	more = append(more,
-		ui.Submenu{Text: say("Font"), Key: "font", Back: say("Back"), Icon: lucide.Type, TestID: "text-font", Children: styleItems(session, rev, run, notedoc.Font)},
-		ui.Submenu{Text: say("Size"), Key: "size", Back: say("Back"), Icon: lucide.AArrowUp, TestID: "text-size", Children: styleItems(session, rev, run, notedoc.Size)},
+		ui.Submenu{Text: say("Font"), Key: "font", Back: say("Back"), Icon: lucide.Type, TestID: "text-font", Children: solid(styleItems(session, rev, run, notedoc.Font))},
+		ui.Submenu{Text: say("Size"), Key: "size", Back: say("Back"), Icon: lucide.AArrowUp, TestID: "text-size", Children: solid(styleItems(session, rev, run, notedoc.Size))},
 		ui.MenuSeparator{},
 		align(say("Align left"), "left", "mod+shift+l", lucide.TextAlignStart),
 		align(say("Center"), "center", "mod+shift+e", lucide.TextAlignCenter),
@@ -346,7 +346,7 @@ func (s *state) blockMenu(cx *core.Scope, session *richeditor.Session, rev *core
 				OnSelect: func() { run(turn) }})
 		}
 	}
-	return ui.Menu{TestID: "block-menu", OnOpenChange: closed, LabelFunc: func() string { return sayf("Block type: %s", name()) }, Children: items,
+	return ui.Menu{TestID: "block-menu", OnOpenChange: closed, LabelFunc: func() string { return sayf("Block type: %s", name()) }, Children: solid(items),
 		Trigger: ui.Button{Variant: ui.ButtonGhost, Style: core.Style{Width: core.Pt(blockWidth), Height: core.Pt(toolSide)}},
 		Face: core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, Width: core.Pct(100), Height: core.Pct(100), Padding: core.Symmetric(0, 8)}, Children: []core.Node{
 			core.Text{ContentFunc: name, TestID: "block-type", MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},

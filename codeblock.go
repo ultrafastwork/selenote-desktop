@@ -31,7 +31,7 @@ func (s *state) codeNode(cx *core.Scope, p richeditor.NodeProps) core.Node {
 		for _, l := range notedoc.Languages {
 			items = append(items, choose(l.ID, l.Name))
 		}
-		name = ui.Menu{TestID: "code-language", LabelFunc: func() string { return sayf("Language: %s", language()) }, MaxHeight: 320, Children: items,
+		name = ui.Menu{TestID: "code-language", LabelFunc: func() string { return sayf("Language: %s", language()) }, MaxHeight: 320, Children: solid(items),
 			Trigger: ui.Button{Variant: ui.ButtonGhost, Style: core.Style{Height: core.Pt(24)}},
 			Face: core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, Height: core.Pct(100), Padding: core.Symmetric(0, 6)}, Children: []core.Node{
 				core.Text{ContentFunc: language, MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},

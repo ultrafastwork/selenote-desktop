@@ -142,7 +142,7 @@ func (s *state) attachedRow(a vault.Attachment, colors ui.Colors) core.Node {
 		}
 		label := plural(len(a.Notes), "note")
 		notes = ui.Menu{TestID: "attachment-notes", Label: label, Align: core.AlignEnd, MaxHeight: 320, Trigger: ui.Button{Variant: ui.ButtonGhost, Style: core.Style{Height: core.Pt(26), Padding: core.Symmetric(0, 8), FlexShrink: core.NoShrink}},
-			Face: attachedFace(label, lucide.Files), Children: items}
+			Face: attachedFace(label, lucide.Files), Children: solid(items)}
 	}
 	return core.View{TestID: "attachment", Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, Height: core.Pt(52), Padding: core.Symmetric(0, 8), Borders: core.Edges{Bottom: 1}}, StyleFunc: func() core.Style { return core.Style{BorderColor: colors.Line()} }, Children: []core.Node{
 		quietIcon(either(a.Locked, lucide.LockKeyhole, either(a.Picture, lucide.Image, lucide.Paperclip))),

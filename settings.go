@@ -44,7 +44,7 @@ func (s *state) fromSettings(open func()) {
 
 // pick is a control that chooses from a list.
 func pick[T comparable](label, id string, of []choice[T], value func() T, set func(T)) core.Node {
-	return ui.Select[T]{Label: label, TestID: id, Options: optionsOf(id, of), Value: value, OnChange: set, Style: core.Style{Width: core.Pt(controlWidth), CornerRadius: 8}}
+	return ui.Select[T]{PopupStyle: solidPopup, Label: label, TestID: id, Options: optionsOf(id, of), Value: value, OnChange: set, Style: core.Style{Width: core.Pt(controlWidth), CornerRadius: 8}}
 }
 
 func optionsOf[T comparable](id string, of []choice[T]) []ui.Option[T] {

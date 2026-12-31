@@ -109,7 +109,7 @@ func (s *state) useNotebook(id string) {
 // notebookItems are the menu items about a notebook's place.
 func (s *state) notebookItems(id string) core.Node {
 	return core.Group{
-		ui.Submenu{Text: say("Move to"), Key: "move", Back: say("Back"), Icon: lucide.FolderInput, TestID: "move-notebook", Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node {
+		ui.Submenu{Text: say("Move to"), Key: "move", Back: say("Back"), Icon: lucide.FolderInput, TestID: "move-notebook", Children: solid([]core.Node{core.Dynamic(func(*core.Scope) core.Node {
 			all := s.notebooks.Get()
 			in := notebookByID(notebookByID(id, all).Parent, all).ID // "" too if that one is gone
 			out := core.Group{ui.MenuItem{Text: say("Top level"), TestID: "move-to-top", Checked: func() bool { return in == "" }, OnSelect: func() { s.moveNotebook(id, "") }}}
@@ -124,7 +124,7 @@ func (s *state) notebookItems(id string) core.Node {
 				out = append(out, ui.MenuItem{Text: strings.Repeat("   ", b.depth) + b.Name, TestID: "move-into", Checked: func() bool { return in == b.ID }, OnSelect: func() { s.moveNotebook(id, b.ID) }})
 			}
 			return out
-		})}},
+		})})},
 		core.Dynamic(func(*core.Scope) core.Node {
 			if s.usual.Get() == id {
 				return ui.MenuItem{Text: say("Stop using for new notes"), Icon: lucide.NotebookPen, TestID: "use-notebook", OnSelect: func() { s.useNotebook("") }}
@@ -213,7 +213,7 @@ func (s *state) removeDialog() core.Node {
 func (s *state) organize(ids func() []string) []core.Node {
 	notes := func() []vault.Note { return s.notesOf(ids()) }
 	return []core.Node{
-		ui.Submenu{Text: say("Notebooks"), Key: "notebooks", Back: say("Back"), Icon: lucide.Notebook, TestID: "menu-notebooks", Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node {
+		ui.Submenu{Text: say("Notebooks"), Key: "notebooks", Back: say("Back"), Icon: lucide.Notebook, TestID: "menu-notebooks", Children: solid([]core.Node{core.Dynamic(func(*core.Scope) core.Node {
 			var out core.Group
 			for _, b := range shelve(s.notebooks.Get()) {
 				in := func(n vault.Note) bool { return slices.Contains(n.Notebooks, b.ID) }
@@ -228,9 +228,9 @@ func (s *state) organize(ids func() []string) []core.Node {
 				out = append(out, ui.MenuSeparator{})
 			}
 			return append(out, ui.MenuItem{Text: say("New notebook…"), Icon: lucide.Plus, TestID: "in-new-notebook", OnSelect: func() { s.nameNotebook(naming{notes: ids()}) }})
-		})}},
-		ui.Submenu{Text: say("Color"), Key: "color", Back: say("Back"), Icon: lucide.Palette, TestID: "menu-color", Children: []core.Node{s.colorItems(ids)}},
-		ui.Submenu{Text: say("Tags"), Key: "tags", Back: say("Back"), Icon: lucide.Hash, TestID: "menu-tags", Children: []core.Node{s.tagItems(ids)}},
+		})})},
+		ui.Submenu{Text: say("Color"), Key: "color", Back: say("Back"), Icon: lucide.Palette, TestID: "menu-color", Children: solid([]core.Node{s.colorItems(ids)})},
+		ui.Submenu{Text: say("Tags"), Key: "tags", Back: say("Back"), Icon: lucide.Hash, TestID: "menu-tags", Children: solid([]core.Node{s.tagItems(ids)})},
 		ui.MenuItem{Text: say("Duplicate"), Icon: lucide.Copy, TestID: "duplicate", OnSelect: func() { s.duplicate(ids()...) }},
 		s.dateItems(ids),
 		s.flagItems(ids),
