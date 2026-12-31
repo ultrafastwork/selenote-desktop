@@ -35,7 +35,7 @@ A file is written unencrypted only when the user saves a copy or exports the not
 
 ## On this device
 
-`%APPDATA%` holds `vault.db` in the app's folder. Notes in it are the same blobs the server gets. The account's address, email and session token are sealed under the local key, and so are the old versions of notes, which never leave the device. In the clear are the KDF settings, note and attachment ids, which attachments an old version holds, when an attachment came, revisions and the sync cursor.
+`%APPDATA%` holds `vault.db` in the app's folder. Notes in it are the same blobs the server gets. The account's address, email, session token and which restore of the server it knows are sealed under the local key, and so are the old versions of notes, which never leave the device. In the clear are the KDF settings, note and attachment ids, which attachments an old version holds, when an attachment came, revisions and the sync cursor.
 
 While unlocked, all notes are decrypted in memory, which is also what the search reads. There is no plaintext index on disk. The vault locks on request and after a time without input that the user chooses, from 1 minute to 1 hour, 10 minutes unless changed. A window hidden in the tray stays unlocked until then.
 
@@ -129,6 +129,7 @@ Tried with the code of 0.2.0 to 0.8.0 on 2026-12-31: two locks, one named, with 
 - **Malware or someone at the unlocked computer.** They can read what you can, except locked notes whose lock is closed. Go also cannot promise that keys and notes are wiped from memory after locking.
 - **A weak password.** Whoever has the vault file or the server's database can guess offline. Argon2id slows this down and cannot prevent it.
 - **A server that withholds changes.** It cannot forge or relabel notes, but it can stop sending new ones, or show a new device an old state.
+- **A server that claims to have been put back to a backup.** It can have the devices ask, and once the user agrees, make them send all notes again, sealed, and make extra copies. It cannot take a newer note away from a device or read one. A restore also brings back the password and recovery key from the time of the backup: whoever knows an old password can sign in again until it is changed.
 - **Metadata.** See "What the server can see" in the server's `protocol.md`.
 - **A stolen vault key.** Neither a new password nor a new recovery key replaces the vault key. An old one still opens a backup, an old copy of `vault.db` or of the server's database.
 - **An export.** The zip is not encrypted.

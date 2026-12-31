@@ -277,6 +277,10 @@ $env:SELENOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 - The sidebar has a button for new versions at its foot, which turns green with a notice above it when there is one. What's new opens from its dialog.
 - **The app's menus do not show on Windows**, where no menu bar is seen in the window. What is only in `menu()` cannot be found there: give it a button too.
 
+## Tests that stop, back up or restore the server
+
+`servertest.Run` returns a server with `Stop`, `Start`, `Backup`, `Restore` and `CopyBack`, also in WSL. For more than 30 sign-ins a minute, start it with `-trust-proxy` behind `newFlaky` of `internal/vault/restored_test.go`, which can also cut requests off.
+
 ## Tests with a server in WSL
 
 `SELENOTE_SERVER_WSL=Ubuntu` has `internal/servertest` run the server in that WSL distribution. `..\selenote-server\tools\wsl.ps1` sets it and runs these tests beside the server's own.

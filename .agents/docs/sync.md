@@ -13,7 +13,8 @@ Each local note has `base`, the last revision seen on the server, and `edits`, t
 | Edited | Different content or deleted | Theirs replaces it, ours becomes a new note marked "(conflict copy)" |
 | Deleted | New revision | Theirs comes back |
 | Edited while a push runs | Push accepted | The rest is sealed again for the next revision |
-| Any | Revision lower than `base`, or a blob that does not open | Sync stops with `ErrTampered` |
+| Any | A blob that does not open | Sync stops with `ErrTampered` |
+| Any | A revision lower than `base`, or fewer changes in all than this device has seen | Sync stops with `ErrWentBack` |
 
 Tags, notebooks, the color, the pin, the star and the trash count as content: pinning a note here while its text changes elsewhere also makes a conflict copy.
 
@@ -32,6 +33,32 @@ A reminder (`kind` `reminder`) and the day a note expires (`expires`) are such i
 A color the user made is an item with `kind` `color`, its name as the title and its value, such as `#00897b`, as the color. A note has the item's ID as its color, where the usual colors have a name. Deleting one leaves its ID in its notes, where it counts for nothing, so no note changes. Tried with the code of 0.1.1 to 0.3.1: they keep both through edits, syncs, backups and restores, and show the note as one without a color.
 
 **New marks of a note must be stored in this way too, until no device runs 0.1.1.**
+
+## A server that was put back to a backup
+
+The reasons are in `../selenote-server/.agents/docs/restore.md`, the code in `internal/vault/restored.go`. A restored server has a new history id and refuses to sync until the device names it. `Sync` then returns `ErrRestored`, and only `AcceptRestore`, the user's yes, goes on. A device that has nothing from the server yet goes on by itself.
+
+The next sync pulls everything from the start and compares. Until all of it is done, every sync starts over, so each step must come out the same the second time: no copy or version is made twice.
+
+"Apart" is an item changed since the restore by a device that did not know our revision (`base` is above the item's `after`).
+
+| Here | On the server | Result |
+| --- | --- | --- |
+| Any | Missing, or an older revision | Ours is sent under the revision it has. Theirs, if it says something else, joins the note's versions; if apart, it becomes a conflict copy |
+| Unchanged | The same revision, another text | Ours stays and takes the next number. Theirs becomes a conflict copy |
+| Edited | The same revision, apart | Theirs replaces it, ours becomes a conflict copy |
+| Deleted | The same revision, not deleted | Theirs comes back |
+| Unchanged | A later revision | Theirs replaces it, ours always joins the versions. If theirs is a deletion and apart, ours becomes a conflict copy |
+| Edited | A later revision | As in any sync |
+
+- Nothing here ever goes back to a lower revision.
+- Of a lock, a notebook or another item that is no note there is no copy. `Compared` names the locks where this device's side won, and says when the server does not know the vault's recovery key. `LostLocks` has the locks where the other side won.
+- **After a second restore** (`Again` in the account) revisions of two devices need not follow from each other. Then a deletion never wins over a text: that becomes a conflict copy, even if it had been deleted on purpose.
+- An account from after the backup is gone. One device turns sync off and registers again. The others keep their account and sign in, as the vault key is the same.
+
+`TestRestored` has three devices in every order, `TestRestoredCutShort` a failure at each request, and `TestRestoredRandom` many random courses with one restore and with two. After a change to the rules, run that one with more `worlds` and other seeds: with 250 it found an edit lost after two restores, which 60 had not shown.
+
+The code of 0.2.0 to 0.9.0 opened, changed, synced, backed up and restored vaults with the new fields of the account, also in the middle of a comparison, and lost nothing. 0.9.0 stops at a restored server with "Update Selenote to sync with it again" and changes nothing.
 
 ## The recovery key
 

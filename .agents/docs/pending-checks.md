@@ -28,6 +28,8 @@ What is new in 0.8.0 was not tried in a real window: locking a note, opening it,
 
 What is new in 0.9.0 was not tried in a real window: making a second lock, choosing one while locking a note, moving a note, renaming a lock, and one recovery key for both.
 
+What is new in 0.10.0 was not tried in a real window: the question after the server was put back to a backup, signing in with the older password, and what is said afterwards.
+
 A screenshot by an agent's desktop tools leaves out the web view until `msedgewebview2.exe` is allowed too: the page to print then looks empty.
 
 These need the user:
