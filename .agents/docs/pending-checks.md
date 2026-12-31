@@ -26,6 +26,8 @@ What is new in 0.7.0 was not tried in a real window either: a real notification 
 
 What is new in 0.8.0 was not tried in a real window: locking a note, opening it, its closing after five minutes and after the computer slept, and Ctrl+Shift+L.
 
+What is new in 0.9.0 was not tried in a real window: making a second lock, choosing one while locking a note, moving a note, renaming a lock, and one recovery key for both.
+
 A screenshot by an agent's desktop tools leaves out the web view until `msedgewebview2.exe` is allowed too: the page to print then looks empty.
 
 These need the user:

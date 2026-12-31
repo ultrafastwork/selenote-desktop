@@ -10,6 +10,6 @@ Older versions of Selenote do not know a new document type or attribute. What th
 
 ## No order
 
-- **Privacy:** further locks with names for chosen notes (one password serves all locked notes now), two-step login for sync, unlocking with a security key. These change the key design: write it in `encryption.md` and agree on it with the user first.
+- **Privacy:** two-step login for sync, unlocking with a security key. These change the key design: write it in `encryption.md` and agree on it with the user first.
 - **Sharing:** publishing a note as a web page. Publishing gives the server readable text, so it needs the user's decision first.
 - **App:** phone and web apps, a web clipper, the first day of the week, languages besides English and Indonesian.

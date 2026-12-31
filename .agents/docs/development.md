@@ -285,5 +285,10 @@ The design is in [encryption.md](encryption.md).
 - Locking and unlocking count as a change of the note, so an editor that still has it the other way makes a conflict copy and cannot take the lock away. The dialogs are modal and save first, so nothing is typed meanwhile.
 - `closeLocks` in the app waits while something is at work, files are being attached, or saving fails, and tries again at the next look, every 10 seconds.
 - "Use" is the last key press or pointer move anywhere while Selenote's window has the keyboard. After a longer gap, as when the computer slept, the first touch does not count: the locks close.
+- `lockFields` draws one password field for each lock that must still open. The first has the test id `lock-password`, the next `lock-password-1` and so on. Work that opens locks passes them to `OpenLocks`, which opens all or none.
+- With one lock that has no name, the texts speak of "locked notes" as in 0.8.0. `namedLocks` gives names only once there is something to tell apart.
+- Whether locks must close by themselves is asked of the vault (`AnyLockOpen`), not of `s.locks`: a lock can be open after work that then failed.
+- `tellLost` shows `panelLostLock` after a sync that dropped a change of a lock made here.
+- Two notes can share an attachment. Locking one keeps the other's, and the copies that an open lock remembers count only while their file is there: 0.8.0 missed that and lost the attachment. `TestSharedAttachment` guards it.
 - The export has version 4 only when a locked note is in it, so other exports still open in older versions.
 - A preview vault has no password, so the pictures use `PreviewLock`.

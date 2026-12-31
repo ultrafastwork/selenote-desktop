@@ -56,7 +56,7 @@ Notes are locked with a **lock**, which has a password of its own. There can be 
 
 One password for each note was left out: five notes of one kind would need five passwords. Notesnook has one password for all locked notes.
 
-0.8.0 knows the main lock only, in a format made for several: see [Further locks](#further-locks). `internal/crypt/lock.go` has the keys, `internal/vault/locks.go` the rest.
+0.8.0 shows and makes the main lock only, in a format made for several. Further ones came with 0.9.0: see [Further locks](#further-locks). `internal/crypt/lock.go` has the keys, `internal/vault/locks.go` the rest.
 
 ```
 lock password ──Argon2id, HKDF──> lock wrap key ──> opens the lock key
@@ -107,7 +107,7 @@ What was made by this code was restored, synced, renamed, duplicated and backed 
 
 ## Further locks
 
-**Being built for the version after 0.8.0.** What was agreed: locks with names, such as "Finance", for one note or many; the user chooses the lock when locking a note, and gets the main one unless they do; opening one opens no other; one recovery key for all of them; making a further lock needs an open one; a note can go from one lock to another, and a lock can be renamed.
+What was agreed: locks with names, such as "Finance", for one note or many; the user chooses the lock when locking a note, and gets the main one unless they do; opening one opens no other; one recovery key for all of them; making a further lock needs an open one; a note can go from one lock to another, and a lock can be renamed.
 
 - **The main lock** is the oldest one, `Locks()[0]`. 0.8.0 takes it for newly locked notes too. A lock that is made or imported gets a time after all that are here, so a clock that is behind cannot make it the main one.
 - **The name** is the item's `Title`, which 0.8.0 keeps as it changes a password. A new field in `lockParts` would be lost then, and a higher `lockVersion` would shut 0.8.0 out. It is readable while the vault is open, as titles are, and stands readable in an export. A lock without a name shows as "Main lock" or "Other lock". Renaming needs no password.
@@ -121,6 +121,9 @@ What was made by this code was restored, synced, renamed, duplicated and backed 
 - **Deleting a lock** is not offered: a note in the trash, a version, or another device could still need it.
 
 If a lock is changed on two devices before they sync, the server's side stays, as for every item that is not a note. The other password or recovery key is then void, and the app says so: someone may have thrown the old key away.
+
+Tried with the code of 0.2.0 to 0.8.0 on 2026-12-31: two locks, one named, with attachments, versions and a note moved each way, taken through edits on a second device, syncs, reopening, backups and restoring old over new. 0.8.0 also changed the password of the named lock, replaced the key of the main one, locked and unlocked notes, and imported and exported both locks. Every text, attachment and version opened afterwards. The names stay, except through an export written by 0.8.0. In 0.8.0 itself a new lock cannot be told from the main one, so the dialog says to update all devices first.
+
 ## What this does not protect against
 
 - **Malware or someone at the unlocked computer.** They can read what you can, except locked notes whose lock is closed. Go also cannot promise that keys and notes are wiped from memory after locking.
