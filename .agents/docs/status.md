@@ -24,7 +24,7 @@ Updated 2026-12-31. Covers this repository and `../selenote-server`. Keep it cur
 ## Next
 
 The user's plan has six stages, one at a time; the first, organizing, is built with 0.4.0, the second, sharing without a server, with 0.5.0, the third, the editor and looks, with 0.6.0, and the fourth, reminders, with 0.7.0. Then: 5. Privacy: locked notes are built, with one lock for all or several with names. 6. Publishing as a web page, phone and web apps, a clipper: ask first, and suggest one to start with.
-The user decides the order. Nothing is chosen for after 0.9.0. The server on a VPS, two-step login and security keys such as a YubiKey are for later, by their choice: do not start them or ask about them again until they bring them up. **Two-step login and security keys are only a proposal, at the end of [encryption.md](encryption.md): write no code of them before the user agrees.** The first two below wait for the user too.
+The user decides the order. On 2026-12-31 the user brought up the server: in the WSL they have, or on a VPS. It works in WSL, tried with a throwaway database (`../selenote-server/.agents/docs/deployment.md`), and nothing is installed there. Which of the two is still to be decided. Two-step login and security keys such as a YubiKey are for later, by their choice: do not start them or ask about them again until they bring them up. **Two-step login and security keys are only a proposal, at the end of [encryption.md](encryption.md): write no code of them before the user agrees.** The first two below wait for the user too.
 
 Offered to the user and not answered: having Windows show a reminder while Selenote is closed, off at first, as Windows would keep its time unencrypted.
 
