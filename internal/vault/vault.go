@@ -144,6 +144,10 @@ type account struct {
 	Comparing bool   `json:"comparing,omitempty"`
 	// Again says, while comparing, that this device had notes from a server that was restored before. Then its revisions need not follow from those of the other devices, or theirs from its.
 	Again bool `json:"again,omitempty"`
+	// Named is the name of this device that the server has for Token.
+	Named string `json:"named,omitempty"`
+	// Gone says that the server has the account no more, or another one in its place. The notes here follow from the old one until Reconnect or Disconnect.
+	Gone bool `json:"gone,omitempty"`
 }
 
 // entry is a note with where it stands against the server: base is the revision last seen there, and edits counts the changes since, 0 when there are none.
@@ -183,6 +187,8 @@ type Vault struct {
 	freed   map[string]string    // the attachments copied out from under a lock, by the locked ones
 	lost    []string             // the locks whose change here gave way to another device's
 	shut    bool                 // the vault is closed
+	device  string               // what this computer calls itself
+	unnamed bool                 // the server knows no names
 
 	offered string   // the history of a restored server that the user has not agreed to
 	found   Compared // since the comparison began
@@ -374,6 +380,8 @@ func unwrap(db *sql.DB, name string, wrap []byte) ([]byte, error) {
 }
 
 // Recover opens the vault at path with its recovery key and gives it a new password, on the server too when it is connected to one.
+//
+// When the server refuses the key, as after the account was deleted or got another recovery key on another device, the password changes here alone: the notes must not stay shut over that. The device is then signed out, and Reconnect asks for the password of the account.
 func Recover(ctx context.Context, path, recovery, password string) (*Vault, error) {
 	if err := checkPassword(password); err != nil {
 		return nil, err
@@ -384,7 +392,11 @@ func Recover(ctx context.Context, path, recovery, password string) (*Vault, erro
 	}
 	err = v.setPassword(password, func(c *remote.Client, p remote.NewPassword) (remote.Session, error) {
 		p.Email, p.RecoveryAuth = v.account.Email, rkeys.Auth
-		return c.Recover(ctx, p)
+		s, err := c.Recover(ctx, p)
+		if remote.IsUnauthorized(err) {
+			return remote.Session{}, nil
+		}
+		return s, err
 	})
 	if err != nil {
 		v.Close()
@@ -465,7 +477,7 @@ func load(db *sql.DB, key []byte) (_ *Vault, err error) {
 			db.Close()
 		}
 	}()
-	v := &Vault{db: db, key: key, box: crypt.NewBox(key), notes: map[string]*entry{}, now: time.Now, last: map[string]time.Time{}, stale: true, locks: map[string]*openLock{}, freed: map[string]string{}}
+	v := &Vault{db: db, key: key, device: deviceName(), box: crypt.NewBox(key), notes: map[string]*entry{}, now: time.Now, last: map[string]time.Time{}, stale: true, locks: map[string]*openLock{}, freed: map[string]string{}}
 	if raw, err := getMeta(db, metaAccount); err != nil {
 		return nil, err
 	} else if raw != nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/base64"
+	"errors"
 
 	"github.com/ultrafastwork/selenote-desktop/internal/crypt"
 	"github.com/ultrafastwork/selenote-desktop/internal/remote"
@@ -25,11 +26,14 @@ func (v *Vault) ReplaceRecovery(ctx context.Context, password string) (string, e
 	if err != nil {
 		return "", err
 	}
-	c := v.client()
+	c, err := v.asked()
+	if err != nil && !errors.Is(err, ErrNoAccount) {
+		return "", err // or signing in again could undo this, with nobody told
+	}
 	if c != nil {
 		// What another device replaced comes first, or it would arrive later and undo this.
 		if _, err := v.pull(ctx, c); err != nil {
-			return "", err
+			return "", v.ended(c, err)
 		}
 	}
 	recovery := crypt.NewRecoveryKey()
@@ -43,7 +47,7 @@ func (v *Vault) ReplaceRecovery(ctx context.Context, password string) (string, e
 	if c != nil {
 		// The server is first: if saving here then fails, doing it again mends both.
 		if err := c.ReplaceRecovery(ctx, remote.NewRecovery{AuthKey: keys.Auth, Auth: rkeys.Auth, WrappedKey: wrapped}); err != nil {
-			return "", err
+			return "", v.ended(c, err)
 		}
 	}
 

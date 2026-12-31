@@ -82,8 +82,22 @@ func Run(t *testing.T, flags ...string) *Server {
 	if _, err := os.Stat(filepath.Join(dir, "go.mod")); err != nil {
 		t.Skip("needs the selenote-server repository beside this one")
 	}
+	return run(t, dir, os.Getenv("SELENOTE_SERVER_WSL"), flags)
+}
+
+// RunOld is Run for an older server, from the checkout of its repository in the folder that SELENOTE_OLD_SERVER_DIR names. It skips the test without one.
+func RunOld(t *testing.T, flags ...string) *Server {
+	t.Helper()
+	dir := os.Getenv("SELENOTE_OLD_SERVER_DIR")
+	if dir == "" {
+		t.Skip("no older server")
+	}
+	return run(t, dir, "", flags)
+}
+
+func run(t *testing.T, dir, distro string, flags []string) *Server {
+	t.Helper()
 	s := &Server{t: t, exe: filepath.Join(t.TempDir(), "server"), dir: t.TempDir(), flags: flags}
-	distro := os.Getenv("SELENOTE_SERVER_WSL")
 	if runtime.GOOS == "windows" && distro == "" {
 		s.exe += ".exe"
 	}
@@ -95,6 +109,7 @@ func Run(t *testing.T, flags ...string) *Server {
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build server: %v\n%s", err, out)
 	}
+	var err error
 	for taken := true; taken; {
 		l, err := net.Listen("tcp", "127.0.0.1:0")
 		must(t, err)

@@ -192,6 +192,9 @@ func New(base, token string) *Client {
 	return &Client{base: base, token: token, http: client(2 * time.Minute), files: client(15 * time.Minute)}
 }
 
+// Has reports whether token is the one of the client.
+func (c *Client) Has(token string) bool { return c.token == token }
+
 func (c *Client) Prelogin(ctx context.Context, email string) (crypt.KDF, error) {
 	var out struct{ KDF crypt.KDF }
 	err := c.do(ctx, "POST", "/v1/prelogin", map[string]string{"email": email}, &out)

@@ -98,7 +98,7 @@ func (v *Vault) setAccount(a *account) error {
 	return nil
 }
 
-// Reconnect opens a new session with the account's password, which may have been changed on another device: the vault then takes the new one.
+// Reconnect opens a new session with the account's password, which may have been changed on another device: the vault then takes the new one. After the account was deleted this is for one that another device made again: all notes here then go to it as new ones, so that what differs is kept beside what it has.
 func (v *Vault) Reconnect(ctx context.Context, password string) error {
 	v.syncing.Lock()
 	defer v.syncing.Unlock()
@@ -116,12 +116,23 @@ func (v *Vault) Reconnect(ctx context.Context, password string) error {
 		return ErrTampered
 	}
 	a := *v.account
-	a.Token = s.Token
-	return v.savePassword(kdf, s.WrappedKey, &a)
+	a.Token, a.Named = s.Token, ""
+	if !a.Gone {
+		return v.savePassword(kdf, s.WrappedKey, &a)
+	}
+	var notes map[string]*entry
+	err = v.savePassword(kdf, s.WrappedKey, &account{Server: a.Server, Email: a.Email, Token: a.Token}, func(tx *sql.Tx) (err error) {
+		notes, err = v.anew(tx)
+		return err
+	})
+	if err == nil {
+		v.restart(notes)
+	}
+	return err
 }
 
-// savePassword keeps how a new password opens the vault. The caller holds mu.
-func (v *Vault) savePassword(kdf crypt.KDF, wrapped []byte, a *account) error {
+// savePassword keeps how a new password opens the vault, together with what more does. The caller holds mu.
+func (v *Vault) savePassword(kdf crypt.KDF, wrapped []byte, a *account, more ...func(*sql.Tx) error) error {
 	k, err := json.Marshal(kdf)
 	if err != nil {
 		return err
@@ -129,6 +140,11 @@ func (v *Vault) savePassword(kdf crypt.KDF, wrapped []byte, a *account) error {
 	err = inTx(v.db, func(tx *sql.Tx) error {
 		if err := errors.Join(setMeta(tx, metaKDF, k), setMeta(tx, metaWrapped, wrapped)); err != nil {
 			return err
+		}
+		for _, f := range more {
+			if err := f(tx); err != nil {
+				return err
+			}
 		}
 		if a != nil {
 			return saveAccount(tx, v.box, a)
@@ -158,13 +174,18 @@ func (v *Vault) ChangePassword(ctx context.Context, current, password string) er
 	case !errors.Is(err, ErrLockPassword):
 		return err
 	}
-	return v.setPassword(password, func(c *remote.Client, p remote.NewPassword) (remote.Session, error) {
+	err = v.setPassword(password, func(c *remote.Client, p remote.NewPassword) (remote.Session, error) {
 		p.AuthKey = keys.Auth
 		return c.ChangePassword(ctx, p)
 	})
+	if c := v.client(); err == nil && c != nil {
+		// The new session has no name yet. If this fails, the next sync does it.
+		_ = v.introduce(ctx, c)
+	}
+	return err
 }
 
-// setPassword gives the vault a new password. For a connected vault, tell changes it on the server first: if saving it here then fails, Reconnect with the new password mends the vault, while the other order would leave a password the server does not know.
+// setPassword gives the vault a new password. For a connected vault, tell changes it on the server first: if saving it here then fails, Reconnect with the new password mends the vault, while the other order would leave a password the server does not know. Without the account on the server it changes here alone.
 func (v *Vault) setPassword(password string, tell func(*remote.Client, remote.NewPassword) (remote.Session, error)) error {
 	kdf := crypt.NewKDF()
 	keys, err := crypt.PasswordKeys(password, kdf)
@@ -179,23 +200,27 @@ func (v *Vault) setPassword(password string, tell func(*remote.Client, remote.Ne
 		a = &c
 	}
 	v.mu.Unlock()
-	if a != nil {
+	if a != nil && !a.Gone {
 		s, err := tell(remote.New(a.Server, a.Token), remote.NewPassword{KDF: kdf, NewAuthKey: keys.Auth, NewWrappedKey: wrapped})
-		if err != nil {
+		switch {
+		case remote.AccountDeleted(err):
+			a.Gone = true
+		case err != nil:
 			return err
+		default:
+			a.Token, a.Named = s.Token, ""
 		}
-		a.Token = s.Token
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	return v.savePassword(kdf, wrapped, a)
 }
 
-// client returns one for the account, or nil without one.
+// client returns one for the account, or nil without one or when it is gone.
 func (v *Vault) client() *remote.Client {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	if v.account == nil {
+	if v.account == nil || v.account.Gone {
 		return nil
 	}
 	c := remote.New(v.account.Server, v.account.Token)
@@ -207,12 +232,21 @@ func (v *Vault) client() *remote.Client {
 func (v *Vault) Sync(ctx context.Context) (changed bool, err error) {
 	v.syncing.Lock()
 	defer v.syncing.Unlock()
-	c := v.client()
-	if c == nil {
-		return false, ErrNoAccount
+	c, err := v.asked()
+	if err != nil {
+		return false, err
 	}
+	changed, err = v.sync(ctx, c)
+	return changed, v.ended(c, err)
+}
+
+func (v *Vault) sync(ctx context.Context, c *remote.Client) (changed bool, err error) {
 	if changed, err = v.pull(ctx, c); err != nil {
 		return changed, err
+	}
+	if !v.unnamed {
+		// Nothing depends on it, and the next sync tries again.
+		v.unnamed = remote.Unsupported(v.introduce(ctx, c))
 	}
 	v.mu.Lock()
 	files := v.stale || changed
@@ -512,32 +546,27 @@ func (v *Vault) Disconnect(ctx context.Context) error {
 	if err := v.detach(); err != nil {
 		return err
 	}
-	// The session expires by itself when the server cannot be told.
-	_ = remote.New(a.Server, a.Token).Logout(ctx)
+	if !a.Gone {
+		// The session expires by itself when the server cannot be told.
+		_ = remote.New(a.Server, a.Token).Logout(ctx)
+	}
 	return nil
 }
 
 // detach forgets the account and what its server knows. The caller holds mu.
 func (v *Vault) detach() error {
-	next := make(map[string]*entry, len(v.notes))
-	err := inTx(v.db, func(tx *sql.Tx) error {
-		// Another server knows none of these notes, so each becomes a new one.
-		for id, old := range v.notes {
-			e := new(entry)
-			*e = *old
-			e.base, e.edits = 0, 1
-			if err := v.put(tx, e); err != nil {
-				return err
-			}
-			next[id] = e
+	var notes map[string]*entry
+	err := inTx(v.db, func(tx *sql.Tx) (err error) {
+		if notes, err = v.anew(tx); err != nil {
+			return err
 		}
-		_, err := tx.Exec(`DELETE FROM meta WHERE name IN (?, ?)`, metaAccount, metaCursor)
+		_, err = tx.Exec(`DELETE FROM meta WHERE name = ?`, metaAccount)
 		return err
 	})
 	if err != nil {
 		return err
 	}
-	v.account, v.notes, v.flags, v.stale = nil, next, nil, true
-	v.offered, v.found, v.done = "", Compared{}, false
+	v.account, v.unnamed = nil, false
+	v.restart(notes)
 	return nil
 }
