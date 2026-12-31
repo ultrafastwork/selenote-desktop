@@ -708,7 +708,7 @@ func drawLocks(app *nsgotest.App, s *state, name string, _ time.Time, plan, _ va
 	picture("lock-first")
 	at("id:recovery-key", func() {
 		s.openPanel(panelNone)
-		s.showLockKey("ABCD-EFGH-JKLM-NPQR-STUV-WXYZ-2345-6789", nil)
+		s.showLockKey("ABCD-EFGH-JKLM-NPQR-STUV-WXYZ-2345-6789", "", nil)
 	})
 	picture("lock-key")
 	app.Post(func() {
@@ -745,4 +745,48 @@ func drawLocks(app *nsgotest.App, s *state, name string, _ time.Time, plan, _ va
 	picture("lock-export")
 	at("id:page-"+pagePrivacy, func() { s.openPanel(panelNone); s.page.Set(pagePrivacy); s.openSettings() })
 	picture("lock-settings")
+
+	// The same with a second lock.
+	at("id:make-lock", func() {
+		s.openPanel(panelNone)
+		s.lockNotes(true, s.vault.Notes("books")[0].ID)
+		s.openPanel(panelNewLock)
+	})
+	picture("locks-new")
+	app.Post(func() {
+		s.openPanel(panelNone)
+		if err := s.vault.PreviewLock(either(speaking() == "", "Finance", "Keuangan"), "a horse of gold", s.vault.Notes("router")[0].ID); err != nil {
+			s.saveErr.Set(err.Error())
+		}
+		s.refresh()
+		s.openNote(plan.ID, false)
+	})
+	app.Advance(time.Second)
+	app.Post(func() {
+		if err := s.vault.CloseLocks(); err != nil {
+			s.saveErr.Set(err.Error())
+		}
+		s.refresh()
+		s.openNote(s.vault.Notes("router")[0].ID, false)
+	})
+	app.WaitFor("id:is-locked", patience)
+	picture("locks-closed")
+	at("id:choose-lock", func() { s.lockNotes(true, s.vault.Notes("books")[0].ID) })
+	picture("locks-choose")
+	app.Press("id:choose-lock")
+	picture("locks-choices")
+	app.Key("Escape")
+	app.Advance(time.Second)
+	at("id:choose-lock", func() { s.openPanel(panelNone); s.moveLocked(plan.ID) })
+	picture("locks-move")
+	at("id:rename", func() { s.locking = locking{lock: s.vault.Locks()[1].ID}; s.openPanel(panelLockName) })
+	picture("locks-rename")
+	at("id:replace-lock-recovery", func() { s.openPanel(panelLockRecovery) })
+	picture("locks-new-key")
+	at("id:choose-folder", func() { s.openPanel(panelNone); s.openExport() })
+	picture("locks-export")
+	at("id:lost-lock-done", func() { s.lostLocks = []string{s.vault.Locks()[1].ID}; s.openPanel(panelLostLock) })
+	picture("locks-lost")
+	at("id:page-"+pagePrivacy, func() { s.openPanel(panelNone); s.page.Set(pagePrivacy); s.openSettings() })
+	picture("locks-settings")
 }

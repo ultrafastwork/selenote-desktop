@@ -42,6 +42,9 @@ func (v *Vault) PreviewLock(name, password string, notes ...string) error {
 		return err
 	}
 	_, public, err := newLockRecovery()
+	for _, open := range v.locks { // one recovery key opens them all
+		public, err = v.lockPublic(open)
+	}
 	if err != nil {
 		return err
 	}

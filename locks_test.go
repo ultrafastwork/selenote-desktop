@@ -405,3 +405,284 @@ func TestLockExport(t *testing.T) {
 		t.Error("a wrong password exports")
 	}
 }
+
+const moneyPassword = "a horse of gold"
+
+// withTwoLocks is withLocked with a second lock, Finance, that has a note too.
+func withTwoLocks(t *testing.T, v *vault.Vault) {
+	t.Helper()
+	withLocked(t, v)
+	n := note(t, v, "Salary", "the secret sum")
+	id, err := v.AddLock("Finance", moneyPassword, v.Locks()[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.LockNote(n.ID, id); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// wants waits for a problem that has the words, and until the dialog can be used again.
+func wants(t *testing.T, app *nsgotest.App, field, words string) {
+	t.Helper()
+	app.WaitFor("id:problem", patience)
+	app.WaitUntil(patience, func() bool { return app.Enabled(field) })
+	if got := app.Find("id:problem").Text; !strings.Contains(got, words) {
+		t.Errorf("the problem is %q, not %q", got, words)
+	}
+}
+
+// TestNewLock makes a second lock from the dialog of a note while the first one is closed.
+func TestNewLock(t *testing.T) {
+	var s *state
+	app, path := openVaultState(t, &s, func(v *vault.Vault) { withLocked(t, v) })
+	app.Post(func() { s.lockNotes(true, s.vault.Notes("groceries")[0].ID) })
+	app.WaitFor("id:new-lock", patience)
+	if app.Exists("id:choose-lock") {
+		t.Error("there is a choice between one lock")
+	}
+	app.Press("id:new-lock")
+	app.WaitFor("id:make-lock", patience)
+	fill := func(name, password, first string) {
+		for id, text := range map[string]string{"lock-name": name, "new-lock-password": password, "lock-repeat": password, "lock-password": first} {
+			app.Clear("id:dialog >> id:" + id)
+			if text != "" {
+				app.Type("id:dialog >> id:"+id, text)
+			}
+		}
+		app.Press("id:make-lock")
+	}
+	for _, c := range []struct{ name, password, first, words string }{
+		{"Finance", moneyPassword, "not this one", "not the password"},
+		{"main LOCK", moneyPassword, lockPassword, "this name"},
+		{"", moneyPassword, lockPassword, "a name of up to"},
+		{"Finance", lockPassword, lockPassword, "Each lock needs its own"},
+		{"Finance", testPassword, lockPassword, "cannot have the same password"},
+	} {
+		fill(c.name, c.password, c.first)
+		wants(t, app, "id:lock-name", c.words)
+	}
+	if n := ask(app, func() int { return len(s.vault.Locks()) }); n != 1 {
+		t.Fatalf("there are %d locks after the failures", n)
+	}
+	fill("Finance", moneyPassword, lockPassword)
+	app.WaitForGone("id:make-lock", patience)
+	v := reopen(t, app, path)
+	locks := v.Locks()
+	if len(locks) != 2 || locks[1].Name != "Finance" {
+		t.Fatalf("the locks are %+v", locks)
+	}
+	if err := v.OpenLock(locks[1].ID, moneyPassword); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := v.Reveal(v.Notes("groceries")[0]); err != nil || n.Text != "milk" || n.Locked != locks[1].ID {
+		t.Errorf("the note is %+v, %v", n, err)
+	}
+	if v.LockOpen(locks[0].ID) {
+		t.Error("the password of one lock opened the other")
+	}
+}
+
+// TestLocksApart opens one of two locks, moves a note between them and chooses one for a new note.
+func TestLocksApart(t *testing.T) {
+	var s *state
+	app, path := openVaultState(t, &s, func(v *vault.Vault) { withTwoLocks(t, v) })
+	app.Press(inList("Salary"))
+	app.WaitFor("id:is-locked", patience)
+	if !app.Exists("text:Password of “Finance”") {
+		t.Error("the page of the note does not name its lock")
+	}
+	app.Type("id:lock-password", lockPassword)
+	app.Press("id:open-lock")
+	app.WaitFor("id:lock-problem", patience)
+	app.WaitUntil(patience, func() bool { return app.Enabled("id:lock-password") })
+	if got := app.Find("id:lock-problem").Text; !strings.Contains(got, "“Finance”") {
+		t.Errorf("the password of the other lock gives %q", got)
+	}
+	app.Clear("id:lock-password")
+	app.Type("id:lock-password", moneyPassword)
+	app.Press("id:open-lock")
+	app.WaitFor("id:editor", patience)
+	app.Press(inList("Bank"))
+	app.WaitFor("id:is-locked", patience)
+	noSecret(t, app, s, "with only the other lock open")
+
+	// To the main lock, which is closed. A wrong password moves nothing.
+	app.Post(func() { s.moveLocked(s.vault.Notes("salary")[0].ID) })
+	app.WaitFor("id:confirm-lock", patience)
+	app.Type("id:dialog >> id:lock-password", "not this one")
+	app.Press("id:confirm-lock")
+	wants(t, app, "id:dialog >> id:lock-password", "“Main lock”")
+	if app.Exists("id:dialog >> id:lock-password-1") {
+		t.Error("it asks for a lock that is open")
+	}
+	app.Clear("id:dialog >> id:lock-password")
+	app.Type("id:dialog >> id:lock-password", lockPassword)
+	app.Press("id:confirm-lock")
+	app.WaitForGone("id:confirm-lock", patience)
+
+	app.Post(s.closeLocks)
+	app.Advance(time.Second)
+	// A new note goes to the main lock unless another is chosen, and only the chosen one must open.
+	app.Post(func() { s.lockNotes(true, s.vault.Notes("groceries")[0].ID) })
+	app.WaitFor("id:choose-lock", patience)
+	choosePref(app, "choose-lock", "1")
+	app.Type("id:dialog >> id:lock-password", moneyPassword)
+	app.Press("id:confirm-lock")
+	app.WaitForGone("id:confirm-lock", patience)
+
+	v := reopen(t, app, path)
+	main, money := v.Locks()[0].ID, v.Locks()[1].ID
+	if err := v.OpenLocks(map[string]string{main: lockPassword, money: moneyPassword}); err != nil {
+		t.Fatal(err)
+	}
+	for title, want := range map[string][2]string{"bank": {main, "the secret number"}, "salary": {main, "the secret sum"}, "groceries": {money, "milk"}} {
+		if n, err := v.Reveal(v.Notes(title)[0]); err != nil || n.Locked != want[0] || n.Text != want[1] {
+			t.Errorf("%s is %+v, %v", title, n, err)
+		}
+	}
+}
+
+// TestLockLeftOpen closes a lock that opened in a dialog whose work then failed, though nothing shows it as open.
+func TestLockLeftOpen(t *testing.T) {
+	headless(t)
+	var s *state
+	app, _ := openVaultState(t, &s, func(v *vault.Vault) { withTwoLocks(t, v) })
+	app.SetIdleTime(0)
+	app.Post(func() {
+		if err := s.vault.OpenLock(s.vault.Locks()[1].ID, moneyPassword); err != nil {
+			t.Error(err)
+		}
+	})
+	app.Advance(6 * time.Minute)
+	if ask(app, func() bool { return s.vault.AnyLockOpen() }) {
+		t.Error("the lock stays open")
+	}
+}
+
+// TestLockNames renames a lock and makes one recovery key for both, at first without the second.
+func TestLockNames(t *testing.T) {
+	var s *state
+	app, path := openVaultState(t, &s, func(v *vault.Vault) { withTwoLocks(t, v) })
+	openPage(app, pagePrivacy)
+	app.Press("id:rename-lock-1")
+	app.WaitFor("id:rename", patience)
+	app.Clear("id:lock-name")
+	app.Type("id:lock-name", "Main lock")
+	app.Press("id:rename")
+	wants(t, app, "id:lock-name", "this name")
+	app.Clear("id:lock-name")
+	app.Type("id:lock-name", "Money")
+	app.Press("id:rename")
+	app.WaitFor("id:new-lock-recovery", patience)
+	app.Advance(time.Second)
+
+	replace := func() { app.Press("id:replace-lock-recovery") }
+	noted := func() string {
+		app.WaitFor("id:recovery-key", patience)
+		key := app.Find("id:recovery-key").Text
+		app.Press("id:noted")
+		app.Press("id:continue")
+		app.WaitFor("id:search", patience)
+		app.Advance(time.Second)
+		return key
+	}
+	app.Press("id:new-lock-recovery")
+	app.WaitFor("id:lock-password-1", patience)
+	replace()
+	wants(t, app, "id:lock-password", "Enter the passwords")
+	app.Type("id:lock-password", lockPassword)
+	replace()
+	app.WaitUntil(patience, func() bool { return ask(app, func() bool { return s.asking.GetUntracked().open }) })
+	if got := ask(app, func() string { return s.asking.GetUntracked().title }); !strings.Contains(got, "“Money”") {
+		t.Errorf("it asks %q", got)
+	}
+	app.Post(func() { do := s.asking.GetUntracked().do; s.asking.Set(question{}); do() })
+	app.WaitFor("id:recovery-key", patience)
+	if got := strings.Join(app.Texts(), " "); !strings.Contains(got, "It does not open “Money”") {
+		t.Error("the new key does not say what it leaves out")
+	}
+	noted()
+	openPage(app, pagePrivacy)
+	app.Press("id:new-lock-recovery")
+	app.WaitFor("id:lock-password-1", patience)
+	app.Type("id:lock-password", lockPassword)
+	app.Type("id:lock-password-1", moneyPassword)
+	replace()
+	key := noted()
+	v := reopen(t, app, path)
+	if l := v.Locks(); l[1].Name != "Money" {
+		t.Errorf("the locks are %+v", l)
+	}
+	for i, l := range v.Locks() {
+		if err := v.RecoverLock(l.ID, key, []string{"a new horse 1", "a new horse 2"}[i]); err != nil {
+			t.Errorf("the key does not open %q: %v", l.Name, err)
+		}
+	}
+}
+
+// TestLockExportApart exports with the password of one of two locks, and the other one open.
+func TestLockExportApart(t *testing.T) {
+	var s *state
+	app, _ := openVaultState(t, &s, func(v *vault.Vault) { withTwoLocks(t, v) })
+	dir := t.TempDir()
+	app.PickDirectories = func(nsgotest.DirectoryPick) []core.Directory { return []core.Directory{{Path: dir}} }
+	app.Post(func() {
+		if err := s.vault.OpenLock(s.vault.Locks()[0].ID, lockPassword); err != nil {
+			t.Error(err)
+		}
+		s.refresh()
+	})
+	openPage(app, pageFiles)
+	app.Press("id:export")
+	app.WaitFor("id:dialog >> id:lock-password-1", patience)
+	app.Type("id:password", testPassword)
+	app.Type("id:dialog >> id:lock-password-1", moneyPassword)
+	app.Press("id:choose-folder")
+	app.WaitFor("id:export-report", patience)
+	files, _ := filepath.Glob(filepath.Join(dir, "*.zip"))
+	if len(files) != 1 {
+		t.Fatalf("the folder has %q", files)
+	}
+	z, err := zip.OpenReader(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	var all strings.Builder
+	for _, f := range z.File {
+		r, err := f.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = io.Copy(&all, r)
+		if err = errors.Join(err, r.Close()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if text := all.String(); !strings.Contains(text, "the secret sum") || strings.Contains(text, "the secret number") {
+		t.Error("the export has the wrong notes readable")
+	}
+}
+
+// TestLostLock tells of a lock that two devices changed, once no other dialog is open.
+func TestLostLock(t *testing.T) {
+	var s *state
+	app, _ := openVaultState(t, &s, func(v *vault.Vault) { withTwoLocks(t, v) })
+	app.Post(func() {
+		s.lostLocks = []string{s.vault.Locks()[1].ID}
+		s.openPanel(panelTools)
+		s.tellLost()
+	})
+	app.Advance(time.Second)
+	if app.Exists("id:lost-lock-done") {
+		t.Error("it takes the place of an open dialog")
+	}
+	app.Post(func() { s.openPanel(panelNone); s.tellLost() })
+	app.WaitFor("id:lost-lock-done", patience)
+	if got := strings.Join(app.Texts(), " "); !strings.Contains(got, "“Finance”: what the other device set counts") {
+		t.Error("it does not name the lock")
+	}
+	app.Press("id:lost-lock-done")
+	app.WaitForGone("id:lost-lock-done", patience)
+}

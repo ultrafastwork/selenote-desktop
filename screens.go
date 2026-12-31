@@ -32,7 +32,11 @@ func (s *state) root(cx *core.Scope) core.Node {
 		case screenRecoveryKey:
 			return s.recoveryKeyScreen(cx, say("Write down your recovery key"), say("It is the only way back in if you forget your password. It is shown once, and any earlier key no longer works. Keep it on paper or in a password manager, away from this computer. If you lose it, make a new one in the settings while you still know your password."), nil)
 		case screenLockKey:
-			return s.recoveryKeyScreen(cx, say("Write down the recovery key of your locked notes"), say("It is the only way to open your locked notes if you forget their password: the recovery key of your vault does not. It is shown once, and any earlier one no longer works. Keep it on paper or in a password manager, away from this computer."), s.keyNoted)
+			detail := say("It is the only way to open your locked notes if you forget their password: the recovery key of your vault does not. It is shown once, and any earlier one no longer works. Keep it on paper or in a password manager, away from this computer.")
+			if s.keyWithout != "" {
+				detail += "\n\n" + sayf("It does not open %s. Keep the earlier key for that.", s.keyWithout)
+			}
+			return s.recoveryKeyScreen(cx, say("Write down the recovery key of your locked notes"), detail, s.keyNoted)
 		case screenRestore:
 			return s.restoreScreen(cx)
 		case screenNotes:
@@ -131,7 +135,7 @@ func (s *state) recoveryKeyScreen(cx *core.Scope, title, detail string, then fun
 		ui.Checkbox{Text: say("I have saved my recovery key"), TestID: "noted", Checked: noted.Get, OnChange: noted.Set},
 		ui.Button{Text: say("Continue"), TestID: "continue", Disabled: func() bool { return !noted.Get() }, OnPress: func() {
 			s.recovery.Set("")
-			s.keyNoted = nil
+			s.keyNoted, s.keyWithout = nil, ""
 			s.show(screenNotes)
 			if then != nil {
 				then()
@@ -238,6 +242,12 @@ func (s *state) panels(cx *core.Scope) core.Node {
 			return s.lockPasswordPanel(cx)
 		case panelLockRecovery:
 			return s.lockRecoveryPanel(cx)
+		case panelNewLock:
+			return s.newLockPanel(cx)
+		case panelLockName:
+			return s.lockNamePanel(cx)
+		case panelLostLock:
+			return s.lostLockPanel()
 		case panelTools:
 			return s.toolsPanel(cx)
 		case panelColor:

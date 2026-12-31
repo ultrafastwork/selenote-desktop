@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -53,19 +55,35 @@ func writeExport(ctx context.Context, v *vault.Vault, dir string, readable []str
 }
 
 func (s *state) exportPanel(cx *core.Scope) core.Node {
-	password, lock, step, saved, report := core.NewSignal(cx, ""), core.NewSignal(cx, ""), core.NewSignal(cx, ""), core.NewSignal(cx, ""), core.NewSignal(cx, "")
+	password, step, saved, report := core.NewSignal(cx, ""), core.NewSignal(cx, ""), core.NewSignal(cx, ""), core.NewSignal(cx, "")
+	// Every lock that has notes has a field, as a password says nothing of the other locks.
+	var locks []string
+	held := map[string]bool{}
+	for _, n := range s.vault.Notes("") {
+		held[n.Locked] = true
+	}
+	for _, l := range s.vault.Locks() {
+		if held[l.ID] {
+			locks = append(locks, l.ID)
+		}
+	}
+	entered, names := typing(cx), s.namedLocks()
+	typed := func() map[string]string {
+		out := entered.typed(locks)
+		maps.DeleteFunc(out, func(_, p string) bool { return strings.TrimSpace(p) == "" })
+		return out
+	}
 	write := func(dir string) {
-		v, l := s.vault, lock.GetUntracked()
+		v, open := s.vault, typed()
 		s.flush()
 		var name string
 		var rep archive.Report
 		step.Set(say("Starting…"))
 		s.work(func(ctx context.Context) (err error) {
-			readable, err := openLocks(v, l) // here, as they may have closed since
-			if err != nil {
-				return err
+			if err := v.OpenLocks(open); err != nil { // here, as they may have closed since
+				return aboutLock(err, names)
 			}
-			name, rep, err = writeExport(ctx, v, dir, readable, func(done, all int) {
+			name, rep, err = writeExport(ctx, v, dir, slices.Collect(maps.Keys(open)), func(done, all int) {
 				s.app.Post(func() { step.Set(sayf("Note %d of %d", done+1, all)) })
 			})
 			return err
@@ -81,14 +99,13 @@ func (s *state) exportPanel(cx *core.Scope) core.Node {
 		})
 	}
 	choose := func() {
-		p, l, v := password.GetUntracked(), lock.GetUntracked(), s.vault
+		p, open, v := password.GetUntracked(), typed(), s.vault
 		step.Set("")
 		s.work(func(context.Context) error {
-			if err := v.CheckPassword(p); err != nil || strings.TrimSpace(l) == "" {
+			if err := v.CheckPassword(p); err != nil {
 				return err
 			}
-			_, err := v.LockFor(l)
-			return err
+			return aboutLock(v.CheckLocks(open), names)
 		}, func() {
 			s.window.PickDirectories(core.PickDirectoriesOptions{Title: say("Choose a folder for the export"), Button: say("Export here"), Write: true}, func(dirs []core.Directory, err error) {
 				switch {
@@ -111,16 +128,29 @@ func (s *state) exportPanel(cx *core.Scope) core.Node {
 			[]core.Node{s.cancel(), s.submit(say("Choose folder…"), "choose-folder", choose)},
 			core.Text{Content: say("The file will not be encrypted. Anyone who has it can read your notes, so keep it somewhere safe or delete it when you are done."), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})},
 			s.field(say("Vault password"), "password", password, true, true, choose),
-			core.Show{When: func() bool { return s.counts.Get().locked > 0 }, Then: func(*core.Scope) core.Node {
-				return core.Group{s.field(say("Password of locked notes (optional)"), "lock-password", lock, true, false, choose),
-					explanation(say("Without it your locked notes stay locked in the file, and open with this password once imported. With it, anyone who has the file can read them too."))}
-			}},
+			s.exportLocks(entered, locks, names, choose),
 			core.Show{When: func() bool { return s.busy.Get() && step.Get() != "" }, Then: func(*core.Scope) core.Node {
 				return core.Text{TestID: "export-step", ContentFunc: step.Get, Style: ui.TypeBody}
 			}},
 			s.issue(cx),
 		)
 	})
+}
+
+// exportLocks are the fields for the passwords of locks whose notes are to be readable in an export.
+func (s *state) exportLocks(entered passwords, locks []string, names map[string]string, choose func()) core.Node {
+	if len(locks) == 0 {
+		return core.Group{}
+	}
+	if len(names) == 0 {
+		return core.Group{s.field(say("Password of locked notes (optional)"), "lock-password", entered.signal(locks[0]), true, false, choose),
+			explanation(say("Without it your locked notes stay locked in the file, and open with this password once imported. With it, anyone who has the file can read them too."))}
+	}
+	var out core.Group
+	for i, id := range locks {
+		out = append(out, s.field(sayf("Password of “%s” (optional)", names[id]), either(i == 0, "lock-password", fmt.Sprintf("lock-password-%d", i)), entered.signal(id), true, false, choose))
+	}
+	return append(out, explanation(say("Without the password of a lock its notes stay locked in the file, and open with that password once imported. With it, anyone who has the file can read them too.")))
 }
 
 // firstOf lists problems, as many as a person may read.

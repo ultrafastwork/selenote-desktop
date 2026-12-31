@@ -418,6 +418,23 @@ func (v *Vault) OpenLock(id, password string) error {
 
 // OpenLocks opens locks, each with its own password: all of them, or none. An error about one is a LockError.
 func (v *Vault) OpenLocks(passwords map[string]string) error {
+	keys, err := v.lockKeys(passwords)
+	if err != nil {
+		return err
+	}
+	return v.holdLocks(keys)
+}
+
+// CheckLocks is OpenLocks that opens nothing.
+func (v *Vault) CheckLocks(passwords map[string]string) error {
+	keys, err := v.lockKeys(passwords)
+	for _, key := range keys {
+		clear(key)
+	}
+	return err
+}
+
+func (v *Vault) lockKeys(passwords map[string]string) (map[string][]byte, error) {
 	keys := map[string][]byte{}
 	for id, password := range passwords {
 		p, err := v.lockParts(id)
@@ -428,10 +445,10 @@ func (v *Vault) OpenLocks(passwords map[string]string) error {
 			for _, key := range keys {
 				clear(key)
 			}
-			return &LockError{id, err}
+			return nil, &LockError{id, err}
 		}
 	}
-	return v.holdLocks(keys)
+	return keys, nil
 }
 
 func (v *Vault) holdLocks(keys map[string][]byte) error {

@@ -84,6 +84,9 @@ const (
 	panelRecoverLock
 	panelLockPassword
 	panelLockRecovery
+	panelNewLock
+	panelLockName
+	panelLostLock
 )
 
 // draft is the note in the editor.
@@ -115,6 +118,8 @@ type state struct {
 	// recovery is a new recovery key while it is shown.
 	recovery *core.Signal[string]
 	keyNoted func() // goes on once the recovery key of the locked notes is noted
+	// keyWithout names the locks that it does not open.
+	keyWithout string
 
 	vault   *vault.Vault
 	session context.Context // ends as the vault locks
@@ -150,6 +155,7 @@ type state struct {
 	palette                   *core.Signal[[]vault.Color] // the user's own colors
 	locks                     *core.Signal[[]vault.Lock]
 	locking                   locking   // what the dialogs about locked notes are about
+	lostLocks                 []string  // those changed on two devices at once, until the user hears of it
 	lockUsed                  time.Time // when the app was last used while a lock was open, zero when none is
 	stopLocks                 func() bool
 	coloring                  coloring                  // what the dialog for a color is about
@@ -426,7 +432,7 @@ func (s *state) lock() {
 	}
 	s.stopSave, s.stopSync, s.stopClean, s.stopBackup, s.stopLocks = nil, nil, nil, nil, nil
 	s.locks.Set(nil)
-	s.locking = locking{}
+	s.locking, s.lostLocks = locking{}, nil
 	s.lockUsed = time.Time{}
 	s.hushTitles()
 	s.reminders.due.Set(nil)
@@ -878,6 +884,7 @@ func (s *state) synced(v *vault.Vault, changed bool, err error) {
 		s.reopen()
 		s.setTabs(s.tabs.GetUntracked())
 	}
+	s.tellLost()
 	if !s.reminders.synced {
 		s.reminders.synced = true
 		s.expire()
@@ -924,7 +931,22 @@ func (s *state) reopen() {
 // explain says what went wrong in words for the user.
 func explain(err error) string {
 	var re *remote.Error
+	var of wrongLock
 	switch {
+	case errors.As(err, &of) && errors.Is(err, vault.ErrLockPassword):
+		return sayf("That is not the password of “%s”.", of.name)
+	case errors.As(err, &of) && errors.Is(err, vault.ErrLockRecovery):
+		return sayf("That recovery key does not open “%s”.", of.name)
+	case errors.Is(err, vault.ErrLockTaken):
+		return say("Another lock has this password already. Each lock needs its own.")
+	case errors.Is(err, vault.ErrLockName):
+		return sayf("Give the lock a name of up to %d characters.", vault.MaxLockName)
+	case errors.Is(err, vault.ErrLockNamed):
+		return say("Another lock has this name already.")
+	case errors.Is(err, vault.ErrLockExists):
+		return say("Another device made a lock meanwhile. Close this and try again.")
+	case errors.Is(err, vault.ErrLockChanged):
+		return say("This lock was just changed on another device. Try again.")
 	case errors.Is(err, vault.ErrWrongPassword):
 		return say("That password is not right.")
 	case errors.Is(err, vault.ErrWrongRecovery):
