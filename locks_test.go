@@ -249,7 +249,9 @@ func TestLockSeveral(t *testing.T) {
 			})
 			app.Post(func() { s.openNote(diary, false) })
 			app.Advance(time.Second)
-			app.Key("Mod+Shift+L")
+			app.Post(func() { s.draft.session.Focus() })
+			app.Advance(time.Second)
+			app.Key(keyCloseLocks)
 			app.WaitFor("id:is-locked", patience)
 			noSecret(t, app, s, "after the shortcut")
 		}

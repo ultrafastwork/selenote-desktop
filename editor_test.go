@@ -396,3 +396,19 @@ func TestKeyboardStays(t *testing.T) {
 	app.Key("ctrl+l")
 	app.WaitFor("id:password", patience)
 }
+
+// TestAlignKeys presses the keys the menu shows for a line's place. The one for the left also closed locked notes, which took it.
+func TestAlignKeys(t *testing.T) {
+	app, s, _, _, _ := signedIn(t)
+	app.Press("text:Plans")
+	app.WaitFor("id:editor", patience)
+	app.Post(func() { s.draft.session.Focus() })
+	app.Advance(time.Second)
+	for _, c := range []struct{ key, want string }{{"mod+shift+r", "right"}, {"mod+shift+l", "left"}, {"mod+shift+e", "center"}} {
+		app.Key(c.key)
+		app.Advance(time.Second)
+		if at := ask(app, func() string { return s.draft.session.State().Selection.FromPos().Parent().AttrStr("textAlign") }); at != c.want {
+			t.Errorf("after %s the text is at %q", c.key, at)
+		}
+	}
+}

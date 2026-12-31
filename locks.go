@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	keyCloseLocks = "mod+shift+l"
+	keyCloseLocks = "mod+shift+k"
 	// lockTick is how often the app looks whether the open locks are still in use.
 	lockTick = 10 * time.Second
 )
