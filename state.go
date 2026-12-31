@@ -89,6 +89,10 @@ const (
 	panelNewLock
 	panelLockName
 	panelLostLock
+	panelDevices
+	panelSignOut
+	panelDeleteAccount
+	panelGone
 )
 
 // draft is the note in the editor.
@@ -115,6 +119,7 @@ type state struct {
 	screen  *core.Signal[screen]
 	panel   *core.Signal[panel]
 	backTo  panel // where the dialog that is open leads as it closes
+	behind  panel // where that one leads then
 	busy    *core.Signal[bool]
 	problem *core.Signal[string]
 	// recovery is a new recovery key while it is shown.
@@ -202,6 +207,10 @@ type state struct {
 	status        *core.Signal[string]
 	signedOut     *core.Signal[bool]
 	restored      *core.Signal[bool] // the server was put back to a backup, and the user has not agreed to go on
+	gone          *core.Signal[bool] // the account was deleted from the server, and the user has not chosen how to go on
+	evicted       bool               // another device ended the session
+	listing       *core.Signal[listing]
+	leaving       vault.Device // the one that a dialog asks about signing out
 	syncing       *core.Signal[bool]
 	again         bool
 	stopSync      func() bool
@@ -253,6 +262,8 @@ func start(app *core.Scope, path string) *state {
 		status:         core.NewSignal(app, ""),
 		signedOut:      core.NewSignal(app, false),
 		restored:       core.NewSignal(app, false),
+		gone:           core.NewSignal(app, false),
+		listing:        core.NewSignalFunc(app, listing{}, nil),
 		syncing:        core.NewSignal(app, false),
 		prefs:          core.NewSignal(app, loadPrefs(app)),
 		page:           core.NewSignal(app, pageAppearance),
@@ -348,10 +359,11 @@ func (s *state) show(to screen) {
 }
 
 func (s *state) openPanel(p panel) {
-	if p == panelNone {
-		p = s.backTo
+	next := panelNone
+	if p == panelNone && s.backTo != panelNone {
+		p, next = s.backTo, s.behind
 	}
-	s.backTo = panelNone
+	s.backTo, s.behind = next, panelNone
 	s.problem.Set("")
 	if s.panel.GetUntracked() == panelSettings && p != panelSettings {
 		s.rewrite()
@@ -471,7 +483,9 @@ func (s *state) lock() {
 	s.palette.Set(nil)
 	s.coloring = coloring{}
 	s.query.Set("")
-	s.backTo = panelNone
+	s.backTo, s.behind = panelNone, panelNone
+	s.listing.Set(listing{})
+	s.leaving, s.evicted = vault.Device{}, false
 	s.shorten.Set(shorten{})
 	s.panel.Set(panelNone)
 	s.show(screenUnlock)
@@ -536,6 +550,7 @@ func (s *state) refreshAccount() {
 	s.email.Set(email)
 	s.signedOut.Set(false)
 	s.restored.Set(false)
+	s.gone.Set(s.vault.Gone())
 	if !ok {
 		s.status.Set(say("On this device only"))
 	}
@@ -847,11 +862,11 @@ func (s *state) flush() {
 }
 
 func (s *state) syncIn(d time.Duration) {
-	if s.server.GetUntracked() == "" || s.signedOut.GetUntracked() || s.restored.GetUntracked() {
-		return
-	}
 	if s.stopSync != nil {
-		s.stopSync()
+		s.stopSync() // also when none follows, or it would ask the user again
+	}
+	if s.server.GetUntracked() == "" || s.signedOut.GetUntracked() || s.restored.GetUntracked() || s.gone.GetUntracked() {
+		return
 	}
 	s.stopSync = s.after(d, s.sync)
 }
@@ -906,6 +921,7 @@ func (s *state) synced(v *vault.Vault, changed bool, err error) {
 			next = 0
 		}
 	case remote.IsUnauthorized(err):
+		s.evicted = remote.SignedOut(err)
 		s.signedOut.Set(true)
 		s.status.Set(say("Signed out. Your notes stay on this device."))
 		if s.panel.GetUntracked() == panelNone && s.screen.GetUntracked() == screenNotes {
@@ -914,6 +930,10 @@ func (s *state) synced(v *vault.Vault, changed bool, err error) {
 	case errors.Is(err, vault.ErrRestored):
 		s.signedOut.Set(false)
 		s.askRestored()
+	case errors.Is(err, vault.ErrAccountGone):
+		s.signedOut.Set(false)
+		s.restored.Set(false)
+		s.askGone()
 	case errors.Is(err, vault.ErrNoAccount):
 	default:
 		s.status.Set(explain(err))
@@ -994,6 +1014,14 @@ func explain(err error) string {
 		return say("A newer version of Selenote made this file. Update Selenote to import it.")
 	case errors.Is(err, errOldPassword):
 		return say("The server does not know this password. If the server was put back to a backup, enter the password from that time. If you first turned on sync after the backup, turn it off and on again on one device. The others then only sign in again.")
+	case errors.Is(err, errNoNewAccount):
+		return say("The server has no account with this email and password.")
+	case errors.Is(err, vault.ErrAccountGone):
+		return say("The account was deleted from the server.")
+	case errors.Is(err, vault.ErrOldServer):
+		return say("This needs a newer version of the server. Ask whoever runs it to update it. Sync goes on as before.")
+	case remote.SignedOut(err):
+		return say("Another device signed this one out.")
 	case errors.Is(err, vault.ErrWentBack):
 		return say("Sync stopped: the server has an older state than this device. Whoever runs it has to put it back with its restore command.")
 	case errors.Is(err, vault.ErrTampered):
@@ -1004,7 +1032,7 @@ func explain(err error) string {
 		return say("The server address must start with https://.")
 	case errors.As(err, &re):
 		if re.Status == http.StatusUnauthorized {
-			return say("The server did not accept these details.")
+			return say("This device is signed out. Sync to sign in again.")
 		}
 		return re.Message
 	case errors.Is(err, context.Canceled):

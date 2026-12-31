@@ -134,6 +134,8 @@ func (s *state) followLanguage() {
 				switch {
 				case s.server.GetUntracked() == "":
 					s.status.Set(say("On this device only"))
+				case s.gone.GetUntracked():
+					s.status.Set(say("Sync is paused: the account was deleted from the server."))
 				case s.restored.GetUntracked():
 					s.status.Set(say("Sync is paused: the server was put back to a backup."))
 				case !s.signedOut.GetUntracked():

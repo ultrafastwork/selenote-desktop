@@ -60,6 +60,10 @@ func (s *state) settings(cx *core.Scope) []ui.SettingsCategory {
 	toggle := func(label, id string, on func(prefs) bool, set func(*prefs, bool)) core.Node {
 		return ui.Switch{Label: label, TestID: id, Checked: func() bool { return on(s.prefs.Get()) }, OnChange: func(v bool) { s.prefer(func(p *prefs) { set(p, v) }) }}
 	}
+	online := func() bool { return !s.signedOut.Get() && !s.gone.Get() }
+	needsServer := func(text, id string, do func()) core.Node {
+		return ui.Button{Text: text, TestID: id, Variant: ui.ButtonSecondary, Disabled: func() bool { return !online() }, OnPress: func() { s.fromSettings(do) }}
+	}
 	button := func(text, id string, do func()) core.Node {
 		return ui.Button{Text: text, TestID: id, Variant: ui.ButtonSecondary, OnPress: func() { s.fromSettings(do) }}
 	}
@@ -80,6 +84,7 @@ func (s *state) settings(cx *core.Scope) []ui.SettingsCategory {
 		places = append(places, choice[string]{b.ID, notebookPath(b.ID, s.notebooks.GetUntracked())})
 	}
 
+	var groups []ui.SettingsGroup
 	account := []ui.SettingsItem{{ID: "account", Title: say("Sync account"), Description: say("Keep your notes on more than one device. Your server stores only encrypted notes."), Control: button(say("Turn on sync…"), "connect-sync", open(panelConnect))}}
 	if s.server.GetUntracked() != "" {
 		account = []ui.SettingsItem{
@@ -88,13 +93,21 @@ func (s *state) settings(cx *core.Scope) []ui.SettingsCategory {
 				if s.signedOut.Get() {
 					return button(say("Sign in again…"), "sign-in-again", open(panelReconnect))
 				}
+				if s.gone.Get() {
+					return button(say("Choose…"), "choose-gone", open(panelGone))
+				}
 				if s.restored.Get() {
 					return button(say("Go on…"), "go-on", open(panelRestored))
 				}
 				return ui.Button{Text: say("Sync"), TestID: "sync-now", Variant: ui.ButtonSecondary, Disabled: s.syncing.Get, OnPress: s.sync}
 			})},
+			{ID: "devices", Title: say("Signed-in devices"), Description: say("See which devices sync with your account, and sign one out."), Keywords: []string{"sessions", "computer", "log out", "lost"}, Control: needsServer(say("Show…"), "devices", s.openDevices)},
 		}
+		groups = []ui.SettingsGroup{{Title: say("Account"), Items: []ui.SettingsItem{
+			{ID: "delete-account", Title: say("Delete account"), Description: say("Deletes your account and its notes from the server. Your devices keep theirs."), Keywords: []string{"remove", "erase"}, Control: needsServer(say("Delete…"), "delete-account", open(panelDeleteAccount))},
+		}}}
 	}
+	groups = append([]ui.SettingsGroup{{Title: say("Sync"), Items: account}}, groups...)
 
 	hide := ui.SettingsItem{ID: "hide", Title: say("Hide from screenshots"), Description: say("Keeps this window out of screenshots, recordings and screen sharing."), Keywords: []string{"privacy", "capture"},
 		Control: toggle(say("Hide from screenshots"), "hide", func(p prefs) bool { return p.Hidden }, func(p *prefs, on bool) { p.Hidden = on })}
@@ -106,7 +119,7 @@ func (s *state) settings(cx *core.Scope) []ui.SettingsCategory {
 	desktop.LaunchAtLogin(cx, atLogin.Set)
 
 	return []ui.SettingsCategory{
-		{ID: pageSync, Section: say("Account"), Title: say("Sync"), Icon: lucide.RefreshCw, Groups: []ui.SettingsGroup{{Title: say("Sync"), Items: account}}},
+		{ID: pageSync, Section: say("Account"), Title: say("Sync"), Icon: lucide.RefreshCw, Groups: groups},
 		{ID: pageKeys, Section: say("Account"), Title: say("Password and recovery"), Icon: lucide.KeyRound, Groups: []ui.SettingsGroup{{Title: say("Password and recovery"), Items: []ui.SettingsItem{
 			{ID: "password", Title: say("Password"), Description: say("It opens your notes on every device."), Control: button(say("Change…"), "change-password", open(panelPassword))},
 			{ID: "recovery", Title: say("Recovery key"), Description: say("Make a new one if you lost yours or someone may have seen it."), Control: button(say("Make new key…"), "new-recovery", open(panelRecovery))},

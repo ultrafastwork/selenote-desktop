@@ -91,6 +91,9 @@ func (s *state) quickActions() []quick {
 		add(say("Sign in to sync again"), lucide.RefreshCw, "", "account,server", func() { s.openPanel(panelReconnect) })
 	default:
 		add(say("Sync now"), lucide.RefreshCw, keySync, "refresh,server", s.sync)
+		if !s.gone.Get() {
+			add(say("Signed-in devices"), lucide.Monitor, "", "sessions,account,computer,sign out", s.openDevices)
+		}
 	}
 	add(say("Attachments"), lucide.Paperclip, "", "files,pictures,images,size", s.openAttached)
 	add(say("Import notes"), lucide.Download, "", "notesnook,file", s.openImport)

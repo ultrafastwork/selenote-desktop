@@ -223,6 +223,14 @@ func (s *state) panels(cx *core.Scope) core.Node {
 			return s.restoredPanel(cx)
 		case panelCompared:
 			return s.comparedPanel()
+		case panelDevices:
+			return s.devicesPanel(cx)
+		case panelSignOut:
+			return s.signOutPanel(cx)
+		case panelDeleteAccount:
+			return s.deleteAccountPanel(cx)
+		case panelGone:
+			return s.gonePanel(cx)
 		case panelNotebook:
 			return s.notebookPanel(cx)
 		case panelTag:
@@ -373,7 +381,10 @@ func (s *state) passwordPanel(cx *core.Scope) core.Node {
 			s.problem.Set(say("The two passwords differ."))
 			return
 		}
-		s.work(func(ctx context.Context) error { return v.ChangePassword(ctx, c, p) }, func() { s.openPanel(panelNone) })
+		s.work(func(ctx context.Context) error { return v.ChangePassword(ctx, c, p) }, func() {
+			s.openPanel(panelNone)
+			s.sync()
+		})
 	}
 	return s.dialog(say("Change password"), say("Your other devices will ask for the new password. Your recovery key stays the same."),
 		[]core.Node{s.cancel(), s.submit(say("Change password"), "change", change)},
@@ -425,7 +436,11 @@ func (s *state) reconnectPanel(cx *core.Scope) core.Node {
 			s.sync()
 		})
 	}
-	return s.dialog(say("Sign in again"), say("The server ended this device's session. If you changed your password on another device, enter the new one."),
+	about := say("The server ended this device's session. If you changed your password on another device, enter the new one.")
+	if s.evicted {
+		about = say("Another of your devices signed this one out. Your notes are still here, also what was not sent yet. Enter your password to sync again. If this was not you, change your password.")
+	}
+	return s.dialog(say("Sign in again"), about,
 		[]core.Node{s.cancel(), s.submit(say("Sign in"), "reconnect", reconnect)},
 		s.field(say("Password"), "password", password, true, true, reconnect),
 		s.issue(cx),

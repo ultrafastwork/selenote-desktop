@@ -695,7 +695,7 @@ func drawExtras(app *nsgotest.App, s *state, name string, _ time.Time, _, _ vaul
 }
 
 // drawLocks draws the dialogs about locked notes, and such a note closed and open.
-func drawLocks(app *nsgotest.App, s *state, name string, _ time.Time, plan, _ vault.Note) {
+func drawLocks(app *nsgotest.App, s *state, name string, now time.Time, plan, _ vault.Note) {
 	picture := func(as string) {
 		app.Advance(time.Second)
 		app.Screenshot(name + "/" + as)
@@ -804,4 +804,38 @@ func drawLocks(app *nsgotest.App, s *state, name string, _ time.Time, plan, _ va
 		s.openPanel(panelCompared)
 	})
 	picture("restored-result")
+
+	// The account and its devices.
+	account := func() {
+		s.openPanel(panelNone)
+		s.server.Set("https://notes.example.com")
+		s.email.Set("ada@example.com")
+		s.status.Set(sayf("Synced %s", "14:05"))
+		s.gone.Set(false)
+		s.restored.Set(false)
+	}
+	devices := listing{devices: []vault.Device{
+		{ID: "1", Name: "LAPTOP-ADA", SignedIn: now.AddDate(0, 0, -40), LastUsed: now, Current: true},
+		{ID: "2", Name: "DESKTOP-7Q2M", SignedIn: now.AddDate(0, 0, -3), LastUsed: now.Add(-2 * time.Minute)},
+		{ID: "3", LastUsed: now.AddDate(0, 0, -20)},
+	}}
+	at("id:page-"+pageSync, func() { account(); s.page.Set(pageSync); s.openSettings() })
+	picture("account-settings")
+	at("id:this-device", func() { s.openPanel(panelNone); s.openPanel(panelDevices); s.listing.Set(devices) })
+	picture("account-devices")
+	at("id:sign-out", func() { s.askSignOut(devices.devices[1]) })
+	picture("account-sign-out")
+	at("id:no-devices", func() {
+		s.backTo = panelNone
+		s.openPanel(panelNone)
+		s.openPanel(panelDevices)
+		s.listing.Set(listing{problem: explain(vault.ErrOldServer)})
+	})
+	picture("account-old-server")
+	at("id:delete-account-now", func() { s.openPanel(panelNone); s.openPanel(panelDeleteAccount) })
+	picture("account-delete")
+	at("id:gone-later", func() { s.openPanel(panelNone); s.askGone() })
+	picture("account-gone")
+	at("id:reconnect", func() { account(); s.evicted = true; s.openPanel(panelReconnect) })
+	picture("account-signed-out")
 }
