@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -38,7 +39,7 @@ cp "$1" "$d/server" && chmod +x "$d/server" && cd "$d" || exit 1
 addr=$2; shift 2; p=
 while read -r do name; do
 	case $do in
-	start) ./server -addr "$addr" -db server.db "$@" < /dev/null > /dev/null & p=$!; true;;
+	start) ./server -addr "$addr" -db server.db "$@" $name < /dev/null > /dev/null & p=$!; true;;
 	stop) kill -9 $p; wait $p 2> /dev/null; p=; true;;
 	backup) ./server -db server.db -backup "$name" < /dev/null > /dev/null;;
 	restore) ./server -db server.db -restore "$name" < /dev/null > /dev/null;;
@@ -59,6 +60,7 @@ type Server struct {
 	dir   string // of its database
 	addr  string
 	flags []string
+	extra []string // for as long as Again says
 	cmd   *exec.Cmd
 
 	// Those of a server in WSL.
@@ -138,9 +140,9 @@ func (s *Server) do(what, name string) error {
 func (s *Server) Start() {
 	s.t.Helper()
 	if s.in != nil {
-		must(s.t, s.do("start", ""))
+		must(s.t, s.do("start", strings.Join(s.extra, " ")))
 	} else {
-		s.cmd = exec.Command(s.exe, append([]string{"-addr", s.addr, "-db", filepath.Join(s.dir, "server.db")}, s.flags...)...)
+		s.cmd = exec.Command(s.exe, append([]string{"-addr", s.addr, "-db", filepath.Join(s.dir, "server.db")}, slices.Concat(s.flags, s.extra)...)...)
 		s.cmd.Stderr = s.t.Output()
 		must(s.t, s.cmd.Start())
 	}
@@ -152,6 +154,14 @@ func (s *Server) Start() {
 		time.Sleep(50 * time.Millisecond)
 	}
 	s.t.Fatal("the server did not start")
+}
+
+// Again kills the server and runs it again with these flags beside those of Run, until the next Again. No flag may have a space.
+func (s *Server) Again(flags ...string) {
+	s.t.Helper()
+	s.Stop()
+	s.extra = flags
+	s.Start()
 }
 
 // Stop ends the server without a warning, as a crash would.
