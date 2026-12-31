@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
@@ -25,7 +26,14 @@ func serverDir() (string, error) {
 	return filepath.Abs(filepath.Join(filepath.Dir(file), "../../../selenote-server"))
 }
 
-// Start runs a server with an empty database until the test ends and returns its address. It skips the test when that repository is missing.
+// inWSL starts the server in a Linux of WSL. It stops when its input ends, as killing wsl.exe would leave it running there.
+const inWSL = `d=$(mktemp -d) || exit 1
+cp "$1" "$d/server" && chmod +x "$d/server" || exit 1
+"$d/server" -addr "$2" -db "$d/server.db" & p=$!
+cat > /dev/null
+kill $p; wait $p; rm -rf "$d"`
+
+// Start runs a server with an empty database until the test ends and returns its address. With SELENOTE_SERVER_WSL it runs in the WSL distribution of that name. It skips the test when that repository is missing.
 func Start(t *testing.T) string {
 	t.Helper()
 	dir, err := serverDir()
@@ -34,11 +42,15 @@ func Start(t *testing.T) string {
 		t.Skip("needs the selenote-server repository beside this one")
 	}
 	exe := filepath.Join(t.TempDir(), "server")
-	if runtime.GOOS == "windows" {
+	distro := os.Getenv("SELENOTE_SERVER_WSL")
+	if runtime.GOOS == "windows" && distro == "" {
 		exe += ".exe"
 	}
 	build := exec.Command("go", "build", "-o", exe, "./cmd/selenote-server")
 	build.Dir = dir
+	if distro != "" {
+		build.Env = append(os.Environ(), "GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=0")
+	}
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build server: %v\n%s", err, out)
 	}
@@ -47,9 +59,17 @@ func Start(t *testing.T) string {
 	addr := l.Addr().String()
 	l.Close()
 	cmd := exec.Command(exe, "-addr", addr, "-db", filepath.Join(t.TempDir(), "server.db"))
+	stop := func() { cmd.Process.Kill(); cmd.Wait() }
+	if distro != "" {
+		there := "/mnt/" + strings.ToLower(exe[:1]) + filepath.ToSlash(exe[2:])
+		cmd = exec.Command("wsl.exe", "-d", distro, "--exec", "bash", "-c", inWSL, "server", there, addr)
+		in, err := cmd.StdinPipe()
+		must(t, err)
+		stop = func() { in.Close(); cmd.Wait() }
+	}
 	cmd.Stderr = t.Output()
 	must(t, cmd.Start())
-	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
+	t.Cleanup(stop)
 	base := "http://" + addr
 	for range 100 {
 		if res, err := http.Get(base + "/healthz"); err == nil {
