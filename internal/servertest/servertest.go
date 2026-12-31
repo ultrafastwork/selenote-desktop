@@ -2,6 +2,10 @@
 package servertest
 
 import (
+	"bufio"
+	"errors"
+	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -9,6 +13,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -26,27 +31,61 @@ func serverDir() (string, error) {
 	return filepath.Abs(filepath.Join(filepath.Dir(file), "../../../selenote-server"))
 }
 
-// inWSL starts the server in a Linux of WSL. It stops when its input ends, as killing wsl.exe would leave it running there.
+// inWSL works with the server in a Linux of WSL as it is told, line by line, and answers each with ok or not. It ends with its input, as killing wsl.exe would leave the server running there.
 const inWSL = `d=$(mktemp -d) || exit 1
-cp "$1" "$d/server" && chmod +x "$d/server" || exit 1
-"$d/server" -addr "$2" -db "$d/server.db" & p=$!
-cat > /dev/null
-kill $p; wait $p; rm -rf "$d"`
+trap 'rm -rf "$d"' EXIT
+cp "$1" "$d/server" && chmod +x "$d/server" && cd "$d" || exit 1
+addr=$2; shift 2; p=
+while read -r do name; do
+	case $do in
+	start) ./server -addr "$addr" -db server.db "$@" < /dev/null > /dev/null & p=$!; true;;
+	stop) kill -9 $p; wait $p 2> /dev/null; p=; true;;
+	backup) ./server -db server.db -backup "$name" < /dev/null > /dev/null;;
+	restore) ./server -db server.db -restore "$name" < /dev/null > /dev/null;;
+	copy) rm -f server.db-wal server.db-shm; cp "$name" server.db;;
+	esac && echo ok || echo no
+done
+[ -n "$p" ] && { kill $p; wait $p; }`
+
+// given has the addresses of all servers so far. Windows can give a port again before the server that it was meant for listens there.
+var given sync.Map
+
+// Server is a server that a test can stop, back up and put back to a backup.
+type Server struct {
+	Base string // its address, which stays the same
+
+	t     *testing.T
+	exe   string
+	dir   string // of its database
+	addr  string
+	flags []string
+	cmd   *exec.Cmd
+
+	// Those of a server in WSL.
+	in  io.WriteCloser
+	out *bufio.Scanner
+}
 
 // Start runs a server with an empty database until the test ends and returns its address. With SELENOTE_SERVER_WSL it runs in the WSL distribution of that name. It skips the test when that repository is missing.
 func Start(t *testing.T) string {
+	t.Helper()
+	return Run(t).Base
+}
+
+// Run is Start for a test that does more with the server.
+func Run(t *testing.T, flags ...string) *Server {
 	t.Helper()
 	dir, err := serverDir()
 	must(t, err)
 	if _, err := os.Stat(filepath.Join(dir, "go.mod")); err != nil {
 		t.Skip("needs the selenote-server repository beside this one")
 	}
-	exe := filepath.Join(t.TempDir(), "server")
+	s := &Server{t: t, exe: filepath.Join(t.TempDir(), "server"), dir: t.TempDir(), flags: flags}
 	distro := os.Getenv("SELENOTE_SERVER_WSL")
 	if runtime.GOOS == "windows" && distro == "" {
-		exe += ".exe"
+		s.exe += ".exe"
 	}
-	build := exec.Command("go", "build", "-o", exe, "./cmd/selenote-server")
+	build := exec.Command("go", "build", "-o", s.exe, "./cmd/selenote-server")
 	build.Dir = dir
 	if distro != "" {
 		build.Env = append(os.Environ(), "GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=0")
@@ -54,30 +93,115 @@ func Start(t *testing.T) string {
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build server: %v\n%s", err, out)
 	}
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	must(t, err)
-	addr := l.Addr().String()
-	l.Close()
-	cmd := exec.Command(exe, "-addr", addr, "-db", filepath.Join(t.TempDir(), "server.db"))
-	stop := func() { cmd.Process.Kill(); cmd.Wait() }
-	if distro != "" {
-		there := "/mnt/" + strings.ToLower(exe[:1]) + filepath.ToSlash(exe[2:])
-		cmd = exec.Command("wsl.exe", "-d", distro, "--exec", "bash", "-c", inWSL, "server", there, addr)
-		in, err := cmd.StdinPipe()
+	for taken := true; taken; {
+		l, err := net.Listen("tcp", "127.0.0.1:0")
 		must(t, err)
-		stop = func() { in.Close(); cmd.Wait() }
+		s.addr = l.Addr().String()
+		l.Close()
+		_, taken = given.LoadOrStore(s.addr, true)
 	}
-	cmd.Stderr = t.Output()
-	must(t, cmd.Start())
-	t.Cleanup(stop)
-	base := "http://" + addr
-	for range 100 {
-		if res, err := http.Get(base + "/healthz"); err == nil {
+	s.Base = "http://" + s.addr
+	if distro != "" {
+		there := "/mnt/" + strings.ToLower(s.exe[:1]) + filepath.ToSlash(s.exe[2:])
+		cmd := exec.Command("wsl.exe", append([]string{"-d", distro, "--exec", "bash", "-c", inWSL, "server", there, s.addr}, flags...)...)
+		cmd.Stderr = t.Output()
+		s.in, err = cmd.StdinPipe()
+		must(t, err)
+		out, err := cmd.StdoutPipe()
+		must(t, err)
+		s.out = bufio.NewScanner(out)
+		must(t, cmd.Start())
+		t.Cleanup(func() { s.in.Close(); cmd.Wait() })
+	} else {
+		t.Cleanup(func() {
+			if s.cmd != nil {
+				s.Stop()
+			}
+		})
+	}
+	s.Start()
+	return s
+}
+
+// do has the script in WSL do something.
+func (s *Server) do(what, name string) error {
+	if _, err := fmt.Fprintln(s.in, what, name); err != nil {
+		return err
+	}
+	if !s.out.Scan() || s.out.Text() != "ok" {
+		return errors.New("the server in WSL did not " + what)
+	}
+	return nil
+}
+
+// Start runs the server again after Stop.
+func (s *Server) Start() {
+	s.t.Helper()
+	if s.in != nil {
+		must(s.t, s.do("start", ""))
+	} else {
+		s.cmd = exec.Command(s.exe, append([]string{"-addr", s.addr, "-db", filepath.Join(s.dir, "server.db")}, s.flags...)...)
+		s.cmd.Stderr = s.t.Output()
+		must(s.t, s.cmd.Start())
+	}
+	for range 200 {
+		if res, err := http.Get(s.Base + "/healthz"); err == nil {
 			res.Body.Close()
-			return base
+			return
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	t.Fatal("the server did not start")
-	return ""
+	s.t.Fatal("the server did not start")
+}
+
+// Stop ends the server without a warning, as a crash would.
+func (s *Server) Stop() {
+	s.t.Helper()
+	if s.in != nil {
+		must(s.t, s.do("stop", ""))
+		return
+	}
+	s.cmd.Process.Kill()
+	s.cmd.Wait()
+	s.cmd = nil
+}
+
+func (s *Server) command(flag, name string) error {
+	if s.in != nil {
+		return s.do(strings.TrimPrefix(flag, "-"), name)
+	}
+	cmd := exec.Command(s.exe, "-db", filepath.Join(s.dir, "server.db"), flag, filepath.Join(s.dir, name))
+	cmd.Stderr = s.t.Output()
+	return cmd.Run()
+}
+
+// Backup writes a backup of that name, also while the server runs.
+func (s *Server) Backup(name string) { s.t.Helper(); must(s.t, s.command("-backup", name)) }
+
+// Restore puts the server back to a backup with the command for it, and runs it again.
+func (s *Server) Restore(name string) {
+	s.t.Helper()
+	if err := s.command("-restore", name); err == nil {
+		s.t.Fatal("a running server was restored")
+	}
+	s.Stop()
+	must(s.t, s.command("-restore", name))
+	s.Start()
+}
+
+// CopyBack puts a backup in the place of the database without the command.
+func (s *Server) CopyBack(name string) {
+	s.t.Helper()
+	s.Stop()
+	if s.in != nil {
+		must(s.t, s.do("copy", name))
+	} else {
+		db := filepath.Join(s.dir, "server.db")
+		os.Remove(db + "-wal")
+		os.Remove(db + "-shm")
+		raw, err := os.ReadFile(filepath.Join(s.dir, name))
+		must(s.t, err)
+		must(s.t, os.WriteFile(db, raw, 0o600))
+	}
+	s.Start()
 }

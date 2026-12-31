@@ -28,6 +28,7 @@ type Error struct {
 	Status  int
 	Code    string
 	Message string
+	History string // with the code restored
 }
 
 func (e *Error) Error() string { return fmt.Sprintf("remote: %s (%d %s)", e.Message, e.Status, e.Code) }
@@ -36,6 +37,15 @@ func (e *Error) Error() string { return fmt.Sprintf("remote: %s (%d %s)", e.Mess
 func IsUnauthorized(err error) bool {
 	var e *Error
 	return errors.As(err, &e) && e.Status == http.StatusUnauthorized
+}
+
+// Restored returns the history that err names, when it says that the server was put back to a backup which this client does not know of.
+func Restored(err error) (history string, ok bool) {
+	var e *Error
+	if errors.As(err, &e) && e.Status == http.StatusConflict && e.Code == "restored" {
+		return e.History, true
+	}
+	return "", false
 }
 
 type Session struct {
@@ -75,12 +85,17 @@ type Item struct {
 	Rev  int64  `json:"rev"`
 	Seq  int64  `json:"seq"`
 	Blob []byte `json:"blob"`
+	// After is there for an item that was changed since the server was restored: the last revision that is the same on every device.
+	After *int64 `json:"after"`
 }
 
 type Change struct {
 	ID      string `json:"id"`
 	BaseRev int64  `json:"base_rev"`
 	Blob    []byte `json:"blob"`
+	// Rev is the revision that Blob is sealed as when that is not the next one: it puts back what a restored server lost. After then becomes Item.After: nil when every device with a later revision made it from this one, and 0 when that is not known.
+	Rev   int64  `json:"rev,omitempty"`
+	After *int64 `json:"after,omitempty"`
 }
 
 type Result struct {
@@ -88,7 +103,17 @@ type Result struct {
 	Conflict bool `json:"conflict"`
 }
 
+// Page is a part of the items a client lacks. Seq is how many changes the account has had, nil from a server that does not say.
+type Page struct {
+	Items []Item
+	More  bool
+	Seq   *int64
+}
+
 type Client struct {
+	// History names the last restore of the server that this device knows of, empty for none.
+	History string
+
 	base  string
 	token string
 	http  *http.Client
@@ -164,13 +189,10 @@ func (c *Client) ReplaceRecovery(ctx context.Context, r NewRecovery) error {
 	return c.do(ctx, "PUT", "/v1/recovery-key", r, nil)
 }
 
-func (c *Client) Pull(ctx context.Context, since int64) (items []Item, more bool, err error) {
-	var out struct {
-		Items []Item
-		More  bool
-	}
-	err = c.do(ctx, "GET", "/v1/items?since="+strconv.FormatInt(since, 10), nil, &out)
-	return out.Items, out.More, err
+func (c *Client) Pull(ctx context.Context, since int64) (Page, error) {
+	var out Page
+	err := c.do(ctx, "GET", "/v1/items?since="+strconv.FormatInt(since, 10), nil, &out)
+	return out, err
 }
 
 func (c *Client) Push(ctx context.Context, changes []Change) ([]Result, error) {
@@ -256,6 +278,9 @@ func (c *Client) send(ctx context.Context, client *http.Client, method, path, mi
 	}
 	if c.token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
+	if c.History != "" {
+		req.Header.Set("Selenote-History", c.History)
 	}
 	res, err := client.Do(req)
 	if err != nil {

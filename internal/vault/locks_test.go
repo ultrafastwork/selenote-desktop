@@ -44,7 +44,7 @@ func noTrace(t *testing.T, v *Vault, words string) {
 		if strings.Contains(e.note.Doc+e.note.Text+e.note.Title+e.low, words) {
 			t.Errorf("the item %q (%s) has the words", e.note.Title, e.note.Kind)
 		}
-		all, err := v.rawVersions(e.note.ID)
+		all, err := v.rawVersions(v.db, e.note.ID)
 		must(t, err)
 		for _, ver := range all {
 			if strings.Contains(ver.Doc+ver.Text, words) {

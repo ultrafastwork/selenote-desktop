@@ -297,10 +297,10 @@ func (v *Vault) RestoreFrom(ctx context.Context, path, backup string, sec Secret
 		if e.note.Kind != "" || e.note.Deleted {
 			continue
 		}
-		if old[id], err = b.rawVersions(id); err != nil {
+		if old[id], err = b.rawVersions(b.db, id); err != nil {
 			return r, err
 		}
-		if mine[id], err = v.rawVersions(id); err != nil {
+		if mine[id], err = v.rawVersions(v.db, id); err != nil {
 			return r, err
 		}
 	}

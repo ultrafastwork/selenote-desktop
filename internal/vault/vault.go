@@ -29,11 +29,14 @@ var (
 	ErrNoAccount     = errors.New("vault: not connected to a server")
 	ErrTampered      = errors.New("vault: the server sent data that does not belong to this vault")
 	ErrShortPassword = fmt.Errorf("vault: the password needs at least %d characters", MinPassword)
-	ErrExists        = errors.New("vault: a vault already exists here")
-	ErrFileTooLarge  = errors.New("vault: the file is too large")
-	ErrNoFile        = errors.New("vault: the file is not on this device")
-	ErrNotBackup     = errors.New("vault: this file is not a backup")
-	ErrNotColor      = errors.New("vault: not a color")
+	// ErrRestored asks for AcceptRestore: the server was put back to a backup, and until the user agrees nothing is synced.
+	ErrRestored     = errors.New("vault: the server was put back to a backup")
+	ErrWentBack     = errors.New("vault: the server has an older state than this device has seen")
+	ErrExists       = errors.New("vault: a vault already exists here")
+	ErrFileTooLarge = errors.New("vault: the file is too large")
+	ErrNoFile       = errors.New("vault: the file is not on this device")
+	ErrNotBackup    = errors.New("vault: this file is not a backup")
+	ErrNotColor     = errors.New("vault: not a color")
 )
 
 const (
@@ -136,6 +139,11 @@ type account struct {
 	Server string `json:"server"`
 	Email  string `json:"email"`
 	Token  string `json:"token"`
+	// History names the last restore of the server that the user of this device agreed to, empty for none. Comparing says that its notes are still being compared with the server's since then.
+	History   string `json:"history,omitempty"`
+	Comparing bool   `json:"comparing,omitempty"`
+	// Again says, while comparing, that this device had notes from a server that was restored before. Then its revisions need not follow from those of the other devices, or theirs from its.
+	Again bool `json:"again,omitempty"`
 }
 
 // entry is a note with where it stands against the server: base is the revision last seen there, and edits counts the changes since, 0 when there are none.
@@ -175,6 +183,14 @@ type Vault struct {
 	freed   map[string]string    // the attachments copied out from under a lock, by the locked ones
 	lost    []string             // the locks whose change here gave way to another device's
 	shut    bool                 // the vault is closed
+
+	offered string   // the history of a restored server that the user has not agreed to
+	found   Compared // since the comparison began
+	done    bool     // that it ended is not told yet
+
+	// These are guarded by syncing: while the notes are compared, the revisions the server has and how far it was read.
+	there map[string]int64
+	upTo  int64
 }
 
 // Exists reports whether there is a vault at path.
@@ -208,6 +224,10 @@ func openDB(path string) (*sql.DB, error) {
 
 type execer interface {
 	Exec(query string, args ...any) (sql.Result, error)
+}
+
+type querier interface {
+	Query(query string, args ...any) (*sql.Rows, error)
 }
 
 func setMeta(x execer, name string, value []byte) error {

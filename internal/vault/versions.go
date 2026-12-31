@@ -74,7 +74,7 @@ func dropVersions(x execer, note string) error {
 
 // Versions returns what a note said before, the last edited first.
 func (v *Vault) Versions(note string) ([]Version, error) {
-	all, err := v.rawVersions(note)
+	all, err := v.rawVersions(v.db, note)
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	now := ""
@@ -97,8 +97,8 @@ func (v *Vault) Versions(note string) ([]Version, error) {
 }
 
 // rawVersions is Versions with what is under a lock left there.
-func (v *Vault) rawVersions(note string) ([]Version, error) {
-	rows, err := v.db.Query(`SELECT blob FROM versions WHERE note_id = ? ORDER BY seq DESC`, note)
+func (v *Vault) rawVersions(x querier, note string) ([]Version, error) {
+	rows, err := x.Query(`SELECT blob FROM versions WHERE note_id = ? ORDER BY seq DESC`, note)
 	if err != nil {
 		return nil, err
 	}

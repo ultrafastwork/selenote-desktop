@@ -25,12 +25,8 @@ func (v *Vault) ReplaceRecovery(ctx context.Context, password string) (string, e
 	if err != nil {
 		return "", err
 	}
-	v.mu.Lock()
-	a := v.account
-	v.mu.Unlock()
-	var c *remote.Client
-	if a != nil {
-		c = remote.New(a.Server, a.Token)
+	c := v.client()
+	if c != nil {
 		// What another device replaced comes first, or it would arrive later and undo this.
 		if _, err := v.pull(ctx, c); err != nil {
 			return "", err
