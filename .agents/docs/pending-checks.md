@@ -30,6 +30,8 @@ What is new in 0.9.0 was not tried in a real window: making a second lock, choos
 
 What is new in 0.10.0 was not tried in a real window: the question after the server was put back to a backup, signing in with the older password, and what is said afterwards.
 
+What is new in 0.11.0 was not tried in a real window: the list of devices, signing one out, being signed out, deleting the account, and the question on another device afterwards.
+
 A screenshot by an agent's desktop tools leaves out the web view until `msedgewebview2.exe` is allowed too: the page to print then looks empty.
 
 These need the user:
