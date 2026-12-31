@@ -8,7 +8,7 @@ To try the app by hand without touching a real vault, build it under another id,
 nsgo build -target windows_x64 -installers=false -name 'Selenote Trial' -id io.github.ultrafastwork.selenote.trial -output <folder>
 ```
 
-An agent's desktop tools cannot type into password fields, drag from Explorer, or press tray icons. For the first, build the trial copy from a copy of the repository whose `main.go` opens a sample vault by itself, as the tests do. The rest needs the user.
+An agent's desktop tools cannot drag from Explorer or press tray icons and notifications without access to File Explorer, and leave notifications out of their screenshots. With full control of the screen they could type sample passwords into a trial copy, through the clipboard. A trial copy built from a copy of the repository whose `main.go` opens a sample vault by itself, as the tests do, saves the first of them. The rest needs the user.
 
 ## Not seen in a real window yet
 
@@ -20,17 +20,14 @@ What was new in 0.4.0 and 0.5.0 passed by hand on 2026-12-30, in dark, in a tria
 
 Not tried there: a press on the arrow button at the foot of the sidebar, a sheet from a real printer, exporting a note as Markdown or a Selenote file, renaming a tag to a new name, deleting a tag or a color to the end, and saving a copy from the list of attachments. After that try the print dialog was changed to open the print window by itself: that was seen to work, but nothing was printed from it again. All but the printer pass without windows.
 
-What was new in 0.6.0 was not tried in a real window at all: the right-click menu in a note with the suggestions of Windows, adding a word, the languages to check, the themes, the size of text with Ctrl and +, - or 0, choosing toolbar buttons, a smaller picture, and changing the language with the settings open, with the tray menu after it.
+What was new since 0.6.0 was tried by hand on 2026-12-31, in dark, in two trial copies with a local server, one in English and one in Indonesian. Passed: the right-click menu with suggestions, adding a word and the languages to check; themes, text size, toolbar buttons and changing the language; reminders, the calendar, typing a time, and missed reminders after a start; locking a note, a second lock, wrong passwords, and closing by the button, by Ctrl+Shift+K and by itself after five minutes; the server put back to a backup, with the question and signing in on both copies; the list of devices, signing one out, deleting the account, and what the other copy says then. It found menus that let the desktop shine through and a shortcut used twice, both fixed in 0.11.1.
 
-What is new in 0.7.0 was not tried in a real window either: a real notification of Windows, open and locked, a press on it with the window hidden in the tray, one with a title that goes away with the lock, notifications turned off in Windows, a reminder that comes while the computer sleeps, and choosing a day and a time in the calendar.
+Not tried there:
 
-What is new in 0.8.0 was not tried in a real window: locking a note, opening it, its closing after five minutes and after the computer slept, and Ctrl+Shift+L.
-
-What is new in 0.9.0 was not tried in a real window: making a second lock, choosing one while locking a note, moving a note, renaming a lock, and one recovery key for both.
-
-What is new in 0.10.0 was not tried in a real window: the question after the server was put back to a backup, signing in with the older password, and what is said afterwards.
-
-What is new in 0.11.0 was not tried in a real window: the list of devices, signing one out, being signed out, deleting the account, and the question on another device afterwards.
+- 0.6.0: a smaller picture, and the tray menu after changing the language.
+- 0.7.0: pressing a notification, also with the window hidden in the tray; one with a title that goes away with the lock; notifications turned off in Windows; a reminder while the computer sleeps. The user saw a notification come, and Windows had it in its list with the right words.
+- 0.8.0 and 0.9.0: closing after the computer slept, moving a note to another lock, renaming a lock, and one recovery key for both.
+- 0.10.0: signing in with an older password after one was changed.
 
 A screenshot by an agent's desktop tools leaves out the web view until `msedgewebview2.exe` is allowed too: the page to print then looks empty.
 

@@ -130,7 +130,7 @@ Reminders (`reminders.go`, `internal/vault/dates.go`; how they are stored: [sync
 - A notification says only that there is a reminder. With `ReminderTitles` it has the title, but not while locked, and a lock takes those back that still show. Its ID says nothing of the note either.
 - The clock is read at least once a minute, as a timer does not count while the computer sleeps. Use `s.clock()`, which a test can move, and not `time.Now()`.
 - "Done" removes a reminder that comes once, and records the time in one that repeats.
-- The calendar of NSGo writes months and weekdays in English when the app speaks Indonesian: NSGo has no Indonesian. `dateFormat` uses numbers there.
+- The calendar of NSGo writes months and weekdays in English when the app speaks Indonesian: NSGo has no Indonesian. `dateFormat` uses numbers there. Its popup lets a little of what is behind it through past the window's edge: `ui.DatePicker` has nothing to change its background, unlike the menus.
 
 Notes that expire (`expire` in `reminders.go`):
 
