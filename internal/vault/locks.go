@@ -25,16 +25,32 @@ var (
 	ErrSamePassword = errors.New("vault: a lock and the vault cannot have the same password")
 	ErrFileAway     = errors.New("vault: an attachment of the note is not on this device")
 	ErrLockNewer    = errors.New("vault: a newer version made the lock")
+	ErrLockTaken    = errors.New("vault: another lock has this password")
+	ErrLockName     = errors.New("vault: a lock needs a short name")
+	ErrLockNamed    = errors.New("vault: another lock has this name")
+	ErrLockExists   = errors.New("vault: there is a lock already")
+	ErrLockChanged  = errors.New("vault: the lock changed meanwhile")
 	errOpenNote     = errors.New("vault: an open note was about to be written without its lock")
 )
 
-// A lock is an item of its own. Its Doc is a lockParts, whose copies of the lock's key say nothing without the password or the recovery key. Two devices can each make one, so every locked note names its own.
+// A lock is an item of its own. Its Title is its name, which version 0.8.0 keeps without knowing it, and its Doc is a lockParts, whose copies of the lock's key say nothing without the password or the recovery key. Two devices can each make one, so every locked note names its own.
 const (
 	kindLock    = "lock"
 	lockVersion = 1
 	// lockedNode is the only node of a locked note's document. Versions that know no locks refuse to show an unknown node, and so never write over it.
 	lockedNode = "lockedText"
+	// MaxLockName is how many characters the name of a lock may have.
+	MaxLockName = 40
 )
+
+// LockError says which lock an error is about, where several were opened at once.
+type LockError struct {
+	Lock string
+	Err  error
+}
+
+func (e *LockError) Error() string { return e.Err.Error() }
+func (e *LockError) Unwrap() error { return e.Err }
 
 type lockParts struct {
 	Version  int       `json:"v"`
@@ -42,6 +58,8 @@ type lockParts struct {
 	Password []byte    `json:"password"` // the key, under the password
 	Recovery []byte    `json:"recovery"` // the key, for the recovery key
 	Public   []byte    `json:"public"`   // the recovery key's public half, under the key
+
+	was string // the Doc it was read from
 }
 
 // envelope is what a locked note's document holds. Files are the attachments, where every version looks for them; the text names them by their place in the list, as an import gives them new IDs.
@@ -107,22 +125,52 @@ func newOpenLock(id string, key []byte) *openLock {
 // Lock is a lock as the app shows it.
 type Lock struct {
 	ID      string
+	Name    string // "" for one that was given none
 	Created time.Time
 	Open    bool
+	// Recovery is alike for the locks that one recovery key opens. A closed lock does not tell it.
+	Recovery string
 }
 
-// Locks returns the locks, the one for newly locked notes first.
+// Locks returns the locks, the main one first, which newly locked notes get unless the user chooses another.
 func (v *Vault) Locks() []Lock {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	var out []Lock
 	for id, e := range v.notes {
 		if e.note.Kind == kindLock && !e.note.Deleted {
-			out = append(out, Lock{id, e.note.Created, v.locks[id] != nil})
+			l := Lock{ID: id, Name: e.note.Title, Created: e.note.Created}
+			if open := v.locks[id]; open != nil {
+				l.Open = true
+				if public, err := v.lockPublic(open); err == nil {
+					l.Recovery = string(public)
+				}
+			}
+			out = append(out, l)
 		}
 	}
 	slices.SortFunc(out, func(a, b Lock) int { return cmp.Or(a.Created.Compare(b.Created), cmp.Compare(a.ID, b.ID)) })
 	return out
+}
+
+// lockPublic is the public half of the recovery key of an open lock. The caller holds mu.
+func (v *Vault) lockPublic(l *openLock) ([]byte, error) {
+	var p lockParts
+	e := v.notes[l.id]
+	if e == nil {
+		return nil, ErrNoLock
+	}
+	if err := json.Unmarshal([]byte(e.note.Doc), &p); err != nil {
+		return nil, err
+	}
+	return l.box.OpenPublic(p.Public)
+}
+
+// AnyLockOpen says whether a lock is open.
+func (v *Vault) AnyLockOpen() bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return len(v.locks) > 0
 }
 
 // LockOpen says whether the notes under a lock can be read now.
@@ -145,10 +193,12 @@ func (v *Vault) lockParts(id string) (p lockParts, err error) {
 	if p.Version != lockVersion {
 		return p, ErrLockNewer
 	}
+	p.was = e.note.Doc
 	return p, nil
 }
 
-func (v *Vault) checkLockPassword(password string) error {
+// checkLockPassword refuses a password that opens the vault or a lock other than the one it is for: nobody could tell what such a password is meant to open.
+func (v *Vault) checkLockPassword(password, lock string) error {
 	if err := checkPassword(password); err != nil {
 		return err
 	}
@@ -156,6 +206,12 @@ func (v *Vault) checkLockPassword(password string) error {
 	case err == nil:
 		return ErrSamePassword
 	case !errors.Is(err, ErrWrongPassword):
+		return err
+	}
+	switch _, err := v.lockFor(password, lock); {
+	case err == nil:
+		return ErrLockTaken
+	case !errors.Is(err, ErrLockPassword):
 		return err
 	}
 	return nil
@@ -172,18 +228,19 @@ func (p *lockParts) setPassword(password, id string, key []byte) error {
 	return nil
 }
 
-// setRecovery makes a new recovery key for the lock and returns it.
-func (p *lockParts) setRecovery(id string, key []byte) (string, error) {
-	recovery := crypt.NewRecoveryKey()
-	public, err := crypt.LockRecoveryPublic(recovery)
-	if err != nil {
-		return "", err
-	}
+// setRecovery has the recovery key with a public half open the lock.
+func (p *lockParts) setRecovery(public []byte, id string, key []byte) (err error) {
 	if p.Recovery, err = crypt.SealLockKey(public, key, id); err != nil {
-		return "", err
+		return err
 	}
 	p.Public = crypt.NewLockBox(key, id).SealPublic(public)
-	return recovery, nil
+	return nil
+}
+
+func newLockRecovery() (recovery string, public []byte, err error) {
+	recovery = crypt.NewRecoveryKey()
+	public, err = crypt.LockRecoveryPublic(recovery)
+	return recovery, public, err
 }
 
 func (p lockParts) open(password, id string) ([]byte, error) {
@@ -198,25 +255,89 @@ func (p lockParts) open(password, id string) ([]byte, error) {
 	return key, err
 }
 
-func (v *Vault) saveLock(id string, p lockParts) error {
+// saveLocks writes changed locks, all or none. It refuses if one is not as it was read any more, as after a sync.
+func (v *Vault) saveLocks(locks map[string]lockParts) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	var next []*entry
+	for id, p := range locks {
+		raw, err := json.Marshal(p)
+		if err != nil {
+			return err
+		}
+		old := v.notes[id]
+		if old == nil || old.note.Deleted || old.note.Doc != p.was {
+			return ErrLockChanged
+		}
+		n := old.note
+		n.Doc, n.Updated = string(raw), v.now().UTC()
+		e := &entry{base: old.base, edits: old.edits + 1}
+		e.set(n)
+		next = append(next, e)
+	}
+	err := inTx(v.db, func(tx *sql.Tx) error {
+		for _, e := range next {
+			if err := v.put(tx, e); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, e := range next {
+		v.hold(e)
+	}
+	return nil
+}
+
+// newLockItem is the item of a lock that comes after all that are here, whatever the clock says: the oldest is the main one. The caller holds mu.
+func (v *Vault) newLockItem(id, name, doc string) Note {
+	n := v.NewNote()
+	n.ID, n.Kind, n.Title, n.Doc = id, kindLock, name, doc
+	for _, e := range v.notes {
+		if e.note.Kind == kindLock && !e.note.Deleted && !n.Created.After(e.note.Created) {
+			n.Created = e.note.Created.Add(time.Millisecond)
+		}
+	}
+	return n
+}
+
+// addLock writes a new lock. With first it must be the only one, as it has a recovery key of its own.
+func (v *Vault) addLock(id, name string, p lockParts, first bool) error {
 	raw, err := json.Marshal(p)
 	if err != nil {
 		return err
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	n := Note{ID: id, Kind: kindLock, Created: v.now().UTC()}
-	if e := v.notes[id]; e != nil {
-		n = e.note
+	for _, e := range v.notes {
+		if e.note.Kind != kindLock || e.note.Deleted {
+			continue
+		}
+		if first {
+			return ErrLockExists
+		}
+		if name != "" && strings.EqualFold(e.note.Title, name) {
+			return ErrLockNamed
+		}
 	}
-	n.Doc = string(raw)
-	_, err = v.save(n, false)
+	_, err = v.save(v.newLockItem(id, name, string(raw)), false)
 	return err
 }
 
-// CreateLock makes a lock, leaves it open, and returns its recovery key, which is kept nowhere.
+func lockName(name string) (string, error) {
+	name = strings.Join(strings.Fields(name), " ")
+	if n := len([]rune(name)); n == 0 || n > MaxLockName {
+		return "", ErrLockName
+	}
+	return name, nil
+}
+
+// CreateLock makes the first lock, leaves it open, and returns its recovery key, which is kept nowhere.
 func (v *Vault) CreateLock(password string) (recovery string, err error) {
-	if err := v.checkLockPassword(password); err != nil {
+	if err := v.checkLockPassword(password, ""); err != nil {
 		return "", err
 	}
 	id, key := NewID(), crypt.NewLockKey()
@@ -224,47 +345,116 @@ func (v *Vault) CreateLock(password string) (recovery string, err error) {
 	if err := p.setPassword(password, id, key); err != nil {
 		return "", err
 	}
-	if recovery, err = p.setRecovery(id, key); err != nil {
+	recovery, public, err := newLockRecovery()
+	if err != nil {
 		return "", err
 	}
-	if err := v.saveLock(id, p); err != nil {
+	if err := p.setRecovery(public, id, key); err != nil {
+		return "", err
+	}
+	if err := v.addLock(id, "", p, true); err != nil {
+		return "", err
+	}
+	return recovery, v.holdLocks(map[string][]byte{id: key})
+}
+
+// AddLock makes a further lock with a name and a password of its own, leaves it open, and returns its ID. The recovery key of the lock from, which must be open, opens it too.
+func (v *Vault) AddLock(name, password, from string) (id string, err error) {
+	if name, err = lockName(name); err != nil {
 		return "", err
 	}
 	v.mu.Lock()
+	l := v.locks[from]
+	if l == nil {
+		v.mu.Unlock()
+		return "", ErrLockClosed
+	}
+	public, err := v.lockPublic(l)
+	v.mu.Unlock()
+	if err != nil {
+		return "", err
+	}
+	if err := v.checkLockPassword(password, ""); err != nil {
+		return "", err
+	}
+	id, key := NewID(), crypt.NewLockKey()
+	p := lockParts{Version: lockVersion}
+	if err := errors.Join(p.setPassword(password, id, key), p.setRecovery(public, id, key)); err != nil {
+		return "", err
+	}
+	if err := v.addLock(id, name, p, false); err != nil {
+		return "", err
+	}
+	return id, v.holdLocks(map[string][]byte{id: key})
+}
+
+// RenameLock gives a lock another name.
+func (v *Vault) RenameLock(id, name string) error {
+	name, err := lockName(name)
+	if err != nil {
+		return err
+	}
+	v.mu.Lock()
 	defer v.mu.Unlock()
-	v.locks[id] = newOpenLock(id, key)
-	return recovery, nil
+	e := v.notes[id]
+	if e == nil || e.note.Kind != kindLock || e.note.Deleted {
+		return ErrNoLock
+	}
+	for other, o := range v.notes {
+		if other != id && o.note.Kind == kindLock && !o.note.Deleted && strings.EqualFold(o.note.Title, name) {
+			return ErrLockNamed
+		}
+	}
+	n := e.note
+	n.Title = name
+	_, err = v.save(n, false)
+	return err
 }
 
 // OpenLock opens a lock with its password, until CloseLocks or Close.
 func (v *Vault) OpenLock(id, password string) error {
-	p, err := v.lockParts(id)
-	if err != nil {
-		return err
-	}
-	key, err := p.open(password, id)
-	if err != nil {
-		return err
-	}
-	return v.holdLock(id, key)
+	return v.OpenLocks(map[string]string{id: password})
 }
 
-func (v *Vault) holdLock(id string, key []byte) error {
+// OpenLocks opens locks, each with its own password: all of them, or none. An error about one is a LockError.
+func (v *Vault) OpenLocks(passwords map[string]string) error {
+	keys := map[string][]byte{}
+	for id, password := range passwords {
+		p, err := v.lockParts(id)
+		if err == nil {
+			keys[id], err = p.open(password, id)
+		}
+		if err != nil {
+			for _, key := range keys {
+				clear(key)
+			}
+			return &LockError{id, err}
+		}
+	}
+	return v.holdLocks(keys)
+}
+
+func (v *Vault) holdLocks(keys map[string][]byte) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	if len(v.key) == 0 || v.shut {
-		clear(key)
-		return ErrLockClosed // the vault was locked meanwhile
+	for id, key := range keys {
+		if len(v.key) == 0 || v.shut {
+			clear(key)
+			continue
+		}
+		if v.locks[id] == nil {
+			v.locks[id] = newOpenLock(id, key)
+		}
 	}
-	if v.locks[id] == nil {
-		v.locks[id] = newOpenLock(id, key)
+	if v.shut {
+		return ErrLockClosed // the vault was locked meanwhile
 	}
 	return v.sealVersions()
 }
 
 // ChangeLockPassword replaces the password of a lock. Its notes and its recovery key stay as they are.
 func (v *Vault) ChangeLockPassword(id, current, password string) error {
-	if err := v.checkLockPassword(password); err != nil {
+	if err := v.checkLockPassword(password, id); err != nil {
 		return err
 	}
 	p, err := v.lockParts(id)
@@ -279,12 +469,12 @@ func (v *Vault) ChangeLockPassword(id, current, password string) error {
 	if err := p.setPassword(password, id, key); err != nil {
 		return err
 	}
-	return v.saveLock(id, p)
+	return v.saveLocks(map[string]lockParts{id: p})
 }
 
 // RecoverLock opens a lock with its recovery key and gives it a new password.
 func (v *Vault) RecoverLock(id, recovery, password string) error {
-	if err := v.checkLockPassword(password); err != nil {
+	if err := v.checkLockPassword(password, id); err != nil {
 		return err
 	}
 	p, err := v.lockParts(id)
@@ -301,32 +491,52 @@ func (v *Vault) RecoverLock(id, recovery, password string) error {
 	if err := p.setPassword(password, id, key); err != nil {
 		return err
 	}
-	if err := v.saveLock(id, p); err != nil {
+	if err := v.saveLocks(map[string]lockParts{id: p}); err != nil {
 		return err
 	}
-	return v.holdLock(id, key)
+	return v.holdLocks(map[string][]byte{id: key})
 }
 
-// ReplaceLockRecovery makes a new recovery key for a lock. The one before opens it no more.
-func (v *Vault) ReplaceLockRecovery(id, password string) (recovery string, err error) {
-	p, err := v.lockParts(id)
+// ReplaceLockRecovery makes one new recovery key for the locks whose passwords it is given, for all of them or none. The key before opens those no more, and goes on opening any that is left out.
+func (v *Vault) ReplaceLockRecovery(passwords map[string]string) (recovery string, err error) {
+	if len(passwords) == 0 {
+		return "", ErrNoLock
+	}
+	recovery, public, err := newLockRecovery()
 	if err != nil {
 		return "", err
 	}
-	key, err := p.open(password, id)
-	if err != nil {
+	next := map[string]lockParts{}
+	for id, password := range passwords {
+		p, err := v.lockParts(id)
+		if err != nil {
+			return "", &LockError{id, err}
+		}
+		key, err := p.open(password, id)
+		if err != nil {
+			return "", &LockError{id, err}
+		}
+		err = p.setRecovery(public, id, key)
+		clear(key)
+		if err != nil {
+			return "", err
+		}
+		next[id] = p
+	}
+	if err := v.saveLocks(next); err != nil {
 		return "", err
 	}
-	defer clear(key)
-	if recovery, err = p.setRecovery(id, key); err != nil {
-		return "", err
-	}
-	return recovery, v.saveLock(id, p)
+	return recovery, nil
 }
 
 // LockFor returns the first lock that a password opens, or ErrLockPassword.
-func (v *Vault) LockFor(password string) (id string, err error) {
+func (v *Vault) LockFor(password string) (id string, err error) { return v.lockFor(password, "") }
+
+func (v *Vault) lockFor(password, besides string) (id string, err error) {
 	for _, l := range v.Locks() {
+		if l.ID == besides {
+			continue
+		}
 		p, err := v.lockParts(l.ID)
 		if errors.Is(err, ErrLockNewer) {
 			continue
@@ -343,6 +553,15 @@ func (v *Vault) LockFor(password string) (id string, err error) {
 		}
 	}
 	return "", ErrLockPassword
+}
+
+// LostLocks returns the locks whose change on this device gave way to one from another since it was last asked: a password or recovery key set here may be void.
+func (v *Vault) LostLocks() []string {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	out := v.lost
+	v.lost = nil
+	return out
 }
 
 // CloseLocks forgets the keys of all locks. What the app still shows of their notes is for it to forget.
@@ -571,7 +790,7 @@ func (v *Vault) saveOpen(n Note, keep bool) (Note, error) {
 	return v.reveal(v.whole(n))
 }
 
-// LockNote puts a note under an open lock, with its attachments and its earlier versions. It changes all of it or nothing. Its place in the list stays.
+// LockNote puts a note under an open lock, with its attachments and its earlier versions. One that is under another lock goes from there, if that is open too. It changes all of it or nothing. Its place in the list stays.
 func (v *Vault) LockNote(note, lock string) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
@@ -581,8 +800,12 @@ func (v *Vault) LockNote(note, lock string) error {
 		return errors.New("vault: the note is gone")
 	case l == nil:
 		return ErrLockClosed
-	case e.lock != "":
+	case e.lock == lock:
 		return nil
+	}
+	n, err := v.reveal(v.whole(e.note))
+	if err != nil {
+		return err
 	}
 	here, err := v.localFiles("")
 	if err != nil {
@@ -591,11 +814,10 @@ func (v *Vault) LockNote(note, lock string) error {
 	if slices.ContainsFunc(e.files, func(id string) bool { return !here[id] }) {
 		return ErrFileAway // it would come later, without the lock
 	}
-	n := e.note
 	if n.Doc, err = v.sealDoc(l, n.Doc, n.Text); err != nil {
 		return err
 	}
-	n.Text = ""
+	n.Text, n.Open = "", false
 	return v.recast(e, n, func(ver Version) (Version, bool, error) { return v.sealVersion(l, ver) })
 }
 
@@ -656,9 +878,17 @@ func (v *Vault) recast(old *entry, n Note, change func(Version) (Version, bool, 
 	return err
 }
 
+// sealVersion puts a version under a lock, also one from another lock if that is open.
 func (v *Vault) sealVersion(l *openLock, ver Version) (Version, bool, error) {
-	if _, _, ok := Sealed(ver.Doc); ok {
-		return ver, false, nil
+	if from, _, ok := Sealed(ver.Doc); ok {
+		if from == l.id || v.locks[from] == nil {
+			return ver, false, nil
+		}
+		doc, text, err := v.openDoc(ver.Doc)
+		if err != nil {
+			return ver, false, err
+		}
+		ver.Doc, ver.Text = doc, text
 	}
 	doc, err := v.sealDoc(l, ver.Doc, ver.Text)
 	ver.Doc, ver.Text = doc, ""
@@ -717,7 +947,7 @@ func (v *Vault) changeVersions(note string, change func(Version) (Version, bool,
 	}, nil
 }
 
-// sealVersions puts under the open locks what versions of their notes still say without one: those kept here before another device locked the note, and those from a backup.
+// sealVersions puts under the open locks what versions of their notes still say without one, or under another that is open: those kept here before another device locked or moved the note, and those from a backup.
 func (v *Vault) sealVersions() error {
 	var errs []error
 	for id, e := range v.notes {
@@ -756,6 +986,7 @@ func (v *Vault) dropFiles(ids []string) error {
 // LockItem is a lock as an export has it. It opens nothing without the password or the recovery key.
 type LockItem struct {
 	ID    string          `json:"id"`
+	Name  string          `json:"name,omitempty"` // which 0.8.0 does not read
 	Parts json.RawMessage `json:"parts"`
 }
 
@@ -764,7 +995,7 @@ func (v *Vault) ExportLocks() []LockItem {
 	var out []LockItem
 	for _, l := range v.Locks() {
 		v.mu.Lock()
-		out = append(out, LockItem{l.ID, json.RawMessage(v.notes[l.ID].note.Doc)})
+		out = append(out, LockItem{l.ID, l.Name, json.RawMessage(v.notes[l.ID].note.Doc)})
 		v.mu.Unlock()
 	}
 	return out
@@ -781,8 +1012,8 @@ func (v *Vault) ImportLock(l LockItem) error {
 	if e := v.notes[l.ID]; e != nil && (e.note.Kind != kindLock || !e.note.Deleted) {
 		return nil
 	}
-	n := v.NewNote()
-	n.ID, n.Kind, n.Doc = l.ID, kindLock, string(l.Parts)
+	name, _ := lockName(l.Name) // none is better than one too long
+	n := v.newLockItem(l.ID, name, string(l.Parts))
 	if e := v.notes[l.ID]; e != nil {
 		n.gen = e.note.gen
 	}

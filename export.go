@@ -24,7 +24,7 @@ func (s *state) openExport() {
 }
 
 // writeExport puts the notes of v into a new file in dir and returns its path. It has its name only once it is whole.
-func writeExport(ctx context.Context, v *vault.Vault, dir string, opened bool, progress func(done, all int)) (name string, rep archive.Report, err error) {
+func writeExport(ctx context.Context, v *vault.Vault, dir string, readable []string, progress func(done, all int)) (name string, rep archive.Report, err error) {
 	stem := filepath.Join(dir, "Selenote export "+time.Now().Format("2006-01-02"))
 	name = stem + ".zip"
 	for i := 2; ; i++ {
@@ -39,7 +39,7 @@ func writeExport(ctx context.Context, v *vault.Vault, dir string, opened bool, p
 	if err != nil {
 		return "", rep, err
 	}
-	rep, err = archive.Export(ctx, v, f, opened, progress)
+	rep, err = archive.Export(ctx, v, f, readable, progress)
 	if err == nil {
 		err = f.Sync()
 	}
@@ -61,10 +61,11 @@ func (s *state) exportPanel(cx *core.Scope) core.Node {
 		var rep archive.Report
 		step.Set(say("Starting…"))
 		s.work(func(ctx context.Context) (err error) {
-			if err := openLocks(v, l); err != nil { // here, as they may have closed since
+			readable, err := openLocks(v, l) // here, as they may have closed since
+			if err != nil {
 				return err
 			}
-			name, rep, err = writeExport(ctx, v, dir, strings.TrimSpace(l) != "", func(done, all int) {
+			name, rep, err = writeExport(ctx, v, dir, readable, func(done, all int) {
 				s.app.Post(func() { step.Set(sayf("Note %d of %d", done+1, all)) })
 			})
 			return err

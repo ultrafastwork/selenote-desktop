@@ -272,6 +272,7 @@ func (v *Vault) take(items []remote.Item, cursor int64) (changed bool, err error
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	next := map[string]*entry{}
+	var lost []string
 	err = inTx(v.db, func(tx *sql.Tx) error {
 		for _, it := range items {
 			old := v.notes[it.ID]
@@ -314,6 +315,9 @@ func (v *Vault) take(items []remote.Item, cursor int64) (changed bool, err error
 						}
 						next[e.note.ID] = e
 					}
+					if n.Kind == kindLock && old.edits > 0 && !old.note.Deleted && n.Doc != old.note.Doc {
+						lost = append(lost, n.ID)
+					}
 				}
 			}
 			e := &entry{base: it.Rev}
@@ -334,6 +338,7 @@ func (v *Vault) take(items []remote.Item, cursor int64) (changed bool, err error
 	for _, e := range next {
 		v.hold(e)
 	}
+	v.lost = append(v.lost, lost...)
 	return len(next) > 0, nil
 }
 

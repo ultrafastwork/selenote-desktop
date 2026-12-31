@@ -167,7 +167,7 @@ func TestLockNote(t *testing.T) {
 		t.Errorf("another recovery key gives %v", err)
 	}
 	must(t, v.RecoverLock(lock, recovery, lockPassword))
-	next, err := v.ReplaceLockRecovery(lock, lockPassword)
+	next, err := v.ReplaceLockRecovery(map[string]string{lock: lockPassword})
 	must(t, err)
 	must(t, v.CloseLocks())
 	if err := v.RecoverLock(lock, recovery, fresh); !errors.Is(err, ErrLockRecovery) {
@@ -370,7 +370,7 @@ func TestLockTravels(t *testing.T) {
 	}
 
 	// Each makes a lock of its own: both stay.
-	must(t, b.saveLock(NewID(), lockParts{Version: lockVersion}))
+	must(t, b.addLock(NewID(), "", lockParts{Version: lockVersion}, false))
 	syncNow(t, b)
 	syncNow(t, a)
 	if all := a.Locks(); len(all) != 2 || all[0].ID != lock {

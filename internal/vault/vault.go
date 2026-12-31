@@ -97,7 +97,7 @@ type Note struct {
 	Color   string    `json:"color,omitempty"`
 	// Notebooks are the IDs of those the note is in. One that no longer exists counts for nothing.
 	Notebooks []string `json:"notebooks,omitempty"`
-	// Kind is empty for a note, kindNotebook for a notebook, whose name is Title and whose description is Text, kindTag for the shortcut of the tag in Title, kindArchived, kindReadOnly, kindReminder or kindExpires for what is so of the note in Parent, kindDefault for the choice of the notebook in Parent, kindColor for a color the user made, kindWord for a word of the user's own in Title, kindRecovery for the wrapped vault key in Doc, and kindLock for a lock, whose parts are in Doc.
+	// Kind is empty for a note, kindNotebook for a notebook, whose name is Title and whose description is Text, kindTag for the shortcut of the tag in Title, kindArchived, kindReadOnly, kindReminder or kindExpires for what is so of the note in Parent, kindDefault for the choice of the notebook in Parent, kindColor for a color the user made, kindWord for a word of the user's own in Title, kindRecovery for the wrapped vault key in Doc, and kindLock for a lock, whose name is Title and whose parts are in Doc.
 	Kind   string `json:"kind,omitempty"`
 	Parent string `json:"parent,omitempty"` // the notebook a notebook is in, or the note an item is about
 	// Trashed is when the note went to the trash, zero for one that is not there.
@@ -173,6 +173,7 @@ type Vault struct {
 	stale   bool                 // files here and on the server may differ
 	locks   map[string]*openLock // the open ones, by ID
 	freed   map[string]string    // the attachments copied out from under a lock, by the locked ones
+	lost    []string             // the locks whose change here gave way to another device's
 	shut    bool                 // the vault is closed
 }
 

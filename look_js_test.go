@@ -716,7 +716,7 @@ func drawLocks(app *nsgotest.App, s *state, name string, _ time.Time, plan, _ va
 		s.show(screenNotes)
 		s.refresh()
 		recipe := s.vault.Notes("rendang")[0]
-		if err := s.vault.PreviewLock("a second horse", plan.ID, recipe.ID); err != nil {
+		if err := s.vault.PreviewLock("", "a second horse", plan.ID, recipe.ID); err != nil {
 			s.saveErr.Set(err.Error()) // which the picture shows
 		}
 		s.relocked(locking{ids: []string{plan.ID, recipe.ID}})

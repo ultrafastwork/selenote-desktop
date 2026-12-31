@@ -134,15 +134,15 @@ func safe(name string) string {
 	return name
 }
 
-// Export writes all notes of v to w, those in the trash too. Old versions stay behind. Locked notes stay locked, unless opened has those written as they read whose lock is open. progress, which may be nil, hears how many notes are written.
-func Export(ctx context.Context, v *vault.Vault, w io.Writer, opened bool, progress func(done, all int)) (Report, error) {
+// Export writes all notes of v to w, those in the trash too. Old versions stay behind. Locked notes stay locked, but for those under the open locks that readable names, which are written as they read: that another lock is open too must not show its notes. progress, which may be nil, hears how many notes are written.
+func Export(ctx context.Context, v *vault.Vault, w io.Writer, readable []string, progress func(done, all int)) (Report, error) {
 	all := v.Notes("")
 	for i, n := range all {
-		if !opened || n.Locked == "" {
+		if n.Locked == "" || !slices.Contains(readable, n.Locked) {
 			continue
 		}
 		open, err := v.Reveal(n)
-		if err != nil && !errors.Is(err, vault.ErrLockClosed) {
+		if err != nil { // also if it closed meanwhile: the user would take the file for whole
 			return Report{}, err
 		}
 		all[i] = open

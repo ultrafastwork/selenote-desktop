@@ -351,7 +351,7 @@ func (s *state) lockRecoveryPanel(cx *core.Scope) core.Node {
 		s.work(func(context.Context) error {
 			id, err := v.LockFor(p)
 			if err == nil {
-				recovery, err = v.ReplaceLockRecovery(id, p)
+				recovery, err = v.ReplaceLockRecovery(map[string]string{id: p})
 			}
 			return err
 		}, func() {
@@ -509,15 +509,15 @@ func (s *state) lockSettings(button func(text, id string, do func()) core.Node) 
 }
 
 // openLocks opens the lock of a password that was given beside another, or nothing for none.
-func openLocks(v *vault.Vault, password string) error {
+func openLocks(v *vault.Vault, password string) ([]string, error) {
 	if strings.TrimSpace(password) == "" {
-		return nil
+		return nil, nil
 	}
 	id, err := v.LockFor(password)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return v.OpenLock(id, password)
+	return []string{id}, v.OpenLock(id, password)
 }
 
 // openNow says whether the lock of a note is open, and follows it.

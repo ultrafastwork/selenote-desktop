@@ -93,7 +93,9 @@ func TestLockedNotes(t *testing.T) {
 			t.Errorf("it came as %+v", n)
 		}
 	}
-	plain(func(b *bytes.Buffer) (Report, error) { return Export(t.Context(), v, b, true, nil) })
+	plain(func(b *bytes.Buffer) (Report, error) {
+		return Export(t.Context(), v, b, []string{v.Locks()[0].ID}, nil)
+	})
 	locked, _ := v.Get(n.ID)
 	open, err := v.Reveal(locked)
 	must(t, err)
@@ -127,5 +129,55 @@ func TestLockLeftOut(t *testing.T) {
 	must(t, err)
 	if got := to.Notes(""); rep.Notes != 1 || len(rep.Problems) != 1 || len(got) != 1 || got[0].Locked == "" {
 		t.Fatalf("report %+v", rep)
+	}
+}
+
+// TestSeveralLocks exports two locks that are both open, one of them readable, and brings them into a vault that has none.
+func TestSeveralLocks(t *testing.T) {
+	v, to := newVault(t), newVault(t)
+	_, err := v.CreateLock(lockPassword)
+	must(t, err)
+	first := v.Locks()[0].ID
+	must(t, v.RenameLock(first, "Private"))
+	money, err := v.AddLock("Finance", "a horse of gold", first)
+	must(t, err)
+	for lock, title := range map[string]string{first: "Diary", money: "Bank"} {
+		n := v.NewNote()
+		n.Title, n.Text = title, "the secret of "+title
+		n.Doc = `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"` + n.Text + `"}]}]}`
+		n, err = v.Save(n)
+		must(t, err)
+		must(t, v.LockNote(n.ID, lock))
+	}
+	write := func(readable ...string) *zip.Reader {
+		t.Helper()
+		var b bytes.Buffer
+		_, err := Export(t.Context(), v, &b, readable, nil)
+		must(t, err)
+		r, err := zip.NewReader(bytes.NewReader(b.Bytes()), int64(b.Len()))
+		must(t, err)
+		return r
+	}
+	r := write(money)
+	if all := content(t, r, "Diary.html") + content(t, r, dataName); strings.Contains(all, "secret of Diary") {
+		t.Error("the export shows a note of the lock whose password was not given")
+	}
+	if !strings.Contains(content(t, r, "Bank.html"), "the secret of Bank") {
+		t.Error("the export lacks a note of the lock whose password was given")
+	}
+	must(t, v.CloseLocks())
+	if _, err := Export(t.Context(), v, &bytes.Buffer{}, []string{money}, nil); !errors.Is(err, vault.ErrLockClosed) {
+		t.Errorf("a lock that closed meanwhile gives %v", err)
+	}
+	_, err = Import(t.Context(), to, write(), nil)
+	must(t, err)
+	if all := to.Locks(); len(all) != 2 || all[0].ID != first || all[0].Name != "Private" || all[1].Name != "Finance" {
+		t.Fatalf("the locks came as %+v", all)
+	}
+	must(t, to.OpenLocks(map[string]string{money: "a horse of gold", first: lockPassword}))
+	for _, n := range to.Notes("") {
+		if n, err = to.Reveal(n); err != nil || n.Text != "the secret of "+n.Title {
+			t.Errorf("%q says %q, %v", n.Title, n.Text, err)
+		}
 	}
 }

@@ -34,17 +34,21 @@ func NewPreview(notes ...Note) (*Vault, error) {
 	return v, nil
 }
 
-// PreviewLock puts notes under a lock with a password, and leaves it open. CreateLock would look for the vault's own password, which a preview has none of.
-func (v *Vault) PreviewLock(password string, notes ...string) error {
+// PreviewLock puts notes under a new lock with a name and a password, and leaves it open. CreateLock and AddLock would look for the vault's own password, which a preview has none of.
+func (v *Vault) PreviewLock(name, password string, notes ...string) error {
 	id, key := NewID(), crypt.NewLockKey()
 	p := lockParts{Version: lockVersion}
 	if err := p.setPassword(password, id, key); err != nil {
 		return err
 	}
-	if _, err := p.setRecovery(id, key); err != nil {
+	_, public, err := newLockRecovery()
+	if err != nil {
 		return err
 	}
-	if err := v.saveLock(id, p); err != nil {
+	if err := p.setRecovery(public, id, key); err != nil {
+		return err
+	}
+	if err := v.addLock(id, name, p, false); err != nil {
 		return err
 	}
 	v.locks[id] = newOpenLock(id, key)
