@@ -464,7 +464,7 @@ func splitLocked(data []byte) (lock, name string, sealed []byte, ok bool) {
 
 // lockFile returns the attachment's copy under the lock, and makes it the first time. One that is not here stays what it is.
 func (v *Vault) lockFile(l *openLock, id string) (string, error) {
-	if to := l.copies[id]; to != "" {
+	if to := l.copies[id]; to != "" && v.FileSize(to) >= 0 { // it goes when its note leaves the lock
 		return to, nil
 	}
 	data, err := v.RawFile(id)
@@ -506,7 +506,7 @@ func (v *Vault) lockFile(l *openLock, id string) (string, error) {
 func (v *Vault) freeFiles(doc string) (string, error) {
 	var failed error
 	doc = MapFiles(doc, func(id string) string {
-		if to := v.freed[id]; to != "" {
+		if to := v.freed[id]; to != "" && v.FileSize(to) >= 0 { // it goes when its note is locked again
 			return to
 		}
 		if failed != nil || len(v.locks) == 0 {
