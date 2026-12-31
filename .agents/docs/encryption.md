@@ -11,7 +11,7 @@ password ──Argon2id──> master ──HKDF──> auth key ──> server,
 recovery key (160 random bits) ──HKDF──> recovery auth ──> server, which stores its hash
                                    └───> recovery wrap ──> opens the vault key
 
-vault key (256 random bits) ──HKDF──> notes key, files key, local key
+vault key (256 random bits) ──HKDF──> notes key, files key, local key, devices key
 ```
 
 - Argon2id: 3 passes, 64 MiB, 4 lanes, a random 16-byte salt per password. The app refuses weaker settings from a server, which could otherwise make the login key easy to attack.
@@ -32,6 +32,12 @@ A notebook, a color, a shortcut to a tag and a replaced recovery key's copy of t
 Each is padded and sealed whole under the files key, with `selenote/v1/file/<id>` as the associated data. The id is random, so equal files cannot be recognized. A file never changes. The server learns that something is an attachment, its size and when it came.
 
 A file is written unencrypted only when the user saves a copy or exports the notes.
+
+## Names of devices
+
+The name of a device, as Windows has it, is cut to 200 bytes, padded, and sealed under the devices key (`selenote/v1/devices`) with `selenote/v1/device` as the associated data. The server gives the sealed names back in its list of sessions.
+
+The name is not bound to its session. So a hostile server can swap the names in the list, but it makes the list anyway and could leave a device out. It cannot read a name or make one up. The list is a help for the user, not proof of who has access.
 
 ## On this device
 
@@ -131,6 +137,8 @@ Tried with the code of 0.2.0 to 0.8.0 on 2026-12-31: two locks, one named, with 
 - **A server that withholds changes.** It cannot forge or relabel notes, but it can stop sending new ones, or show a new device an old state.
 - **A server that claims to have been put back to a backup.** It can have the devices ask, and once the user agrees, make them send all notes again, sealed, and make extra copies. It cannot take a newer note away from a device or read one. A restore also brings back the password and recovery key from the time of the backup: whoever knows an old password can sign in again until it is changed.
 - **Metadata.** See "What the server can see" in the server's `protocol.md`.
+- **A signed-out device.** Signing it out stops its sync and erases nothing. It keeps its notes and the vault key.
+- **Copies of a deleted account.** Backups of the server keep it, sealed, until they are deleted in their turn. A server put back to one of them has the account again.
 - **A stolen vault key.** Neither a new password nor a new recovery key replaces the vault key. An old one still opens a backup, an old copy of `vault.db` or of the server's database.
 - **An export.** The zip is not encrypted.
 - **Traces of what was replaced.** `secure_delete` clears the old blob of a changed or deleted note from `vault.db`, and closing the vault empties the `-wal` file. Versions up to 0.7.0 left such blobs in the file, still encrypted: the first lock after them writes the file anew. The disk itself, above all an SSD, may keep old blocks. Old versions of notes are not padded, so the file shows their exact length.
@@ -168,7 +176,7 @@ For the server:
 - Wrong codes need a limit of their own, counted only after a right password. Today's 10 tries a minute would allow about 14,000 guesses a day at a million codes.
 - A code counts once. Turning the second step on or off asks for the password and a code.
 - It gets a table of its own, as the server cannot yet migrate one that exists.
-- A list of sessions, with a way to end one, belongs with it. Today only a new password ends the others.
+- The list of sessions, with a way to end one, is there since 0.11.0.
 
 **Size: medium.** New requests, a table and limits on the server; three dialogs and a page of settings here. **It is of no use before a server is deployed.**
 

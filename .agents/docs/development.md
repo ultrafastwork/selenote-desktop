@@ -243,7 +243,6 @@ $env:SELENOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 - NSGo's own few words, such as those of its color picker, stay English in Indonesian. The system's dialogs follow Windows.
 - The search of the settings knows its extra words in English only.
 - The setup has no Windows code signature, so Windows warns at the first install. Updates carry a signature of our own: [releases.md](releases.md).
-- On a very busy Windows a download can fail with `WSAENOBUFS`, seen once in a test that overloaded the computer: `remote.File` reads into megabytes at a time. The next sync gets the file. Reading in steps of 64 KB would mend it, as it did in the server.
 - While the server has no room and this device has an attachment to send, it does not fetch those of other devices either: `Sync` fetches only after sending worked. They come once there is room.
 - Only Windows has been tested.
 
@@ -282,6 +281,8 @@ $env:SELENOTE_EXPORT = 'C:\path\to\export.zip'; go test ./internal/notesnook -ru
 ## Tests that stop, back up or restore the server
 
 `servertest.Run` returns a server with `Stop`, `Start`, `Backup`, `Restore` and `CopyBack`, also in WSL. For more than 30 sign-ins a minute, start it with `-trust-proxy` behind `newFlaky` of `internal/vault/restored_test.go`, which can also cut requests off. `Again` runs it with other flags from then on: `-min-free-mb 1000000000` makes it take any disk for full.
+
+`servertest.RunOld` runs an older server. `SELENOTE_OLD_SERVER_DIR` names a checkout of it, such as a `git worktree` of `d7bd475`, the last one without sessions that can be listed. Without it `TestOldServer/real` is skipped.
 
 ## Tests with a server in WSL
 

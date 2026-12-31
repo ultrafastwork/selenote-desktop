@@ -60,6 +60,19 @@ The next sync pulls everything from the start and compares. Until all of it is d
 
 The code of 0.2.0 to 0.9.0 opened, changed, synced, backed up and restored vaults with the new fields of the account, also in the middle of a comparison, and lost nothing. 0.9.0 stops at a restored server with "Update Selenote to sync with it again" and changes nothing.
 
+## Devices, and an account that was deleted
+
+The code is in `internal/vault/devices.go`, the requests in the server's `protocol.md`.
+
+- **A device names itself** at the first sync with a server that can keep names, and again whenever it has a new session, as after a new password. If that fails, the sync goes on.
+- **A device that was signed out** keeps everything, also what was not sent. The user signs in again with the password, and the sync goes on where it stopped.
+- **After the account was deleted**, `Sync` returns `ErrAccountGone`, and the device remembers it (`Gone` in the account). It asks the server nothing more until the user chooses: stop syncing (`Disconnect`), or sign in to an account that was made again with the same email (`Reconnect`).
+- **An account made again** is another one. The server tells them apart by `seq`, which starts from the time a new account is made, and answers `other_account` to a cursor from before.
+- **Signing in to it** sets every item back to never sent (`base` 0), so the next sync compares by content: the same text is taken as synced, and of two texts one becomes a conflict copy. A note deleted here comes back if the new account has it. This needs the user's password and never happens by itself, or a hostile server could cause it.
+- **An older version** says "Update Selenote to sync with it again" to an account made again, and keeps everything. 0.9.0 and 0.10.0 were tried.
+- **A server older than this** knows none of it: `ErrOldServer`, and the sync goes on as before.
+- **`Recover`** with a key that opens the vault here but that the server refuses changes the password on this device only, and signs it out. Else a deleted account would keep the user out of their own notes.
+
 ## The recovery key
 
 A device opens its own copy of the vault key with the recovery key, so all of them must learn of a new one. `ReplaceRecovery` pulls, tells the server, then saves an item with `kind` `recovery` whose `doc` is the newly wrapped vault key. Each device that pulls it puts it in place of its own copy. The server's answer is not used for this, because it is not sealed: a hostile server could break recovery with it.

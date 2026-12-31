@@ -20,6 +20,7 @@ Updated 2026-12-31. Covers this repository and `../selenote-server`. Keep it cur
 - Version 0.8.0 was published on 2026-12-30, from `2fba979`. Its files were downloaded without signing in and are the ones built. New in it: locked notes, the first part of the fifth stage. The user agreed to the design first, and chose to publish without a try in a real window. The installed 0.7.0 updated itself to it, which the user confirmed that day. A locked note has a password of its own, apart from the vault's, and a recovery key; it closes after five minutes without use. Tried with the code of 0.2.0 to 0.7.0, which lost nothing; not tried in a real window.
 - Version 0.9.0 was published on 2026-12-31, from `da78cbb`. Its files were downloaded without signing in and are the ones built. The installed 0.8.0 updated itself to it, which the user confirmed that day. New in it: further locks with names, as designed in [encryption.md](encryption.md#further-locks). All checks without windows passed on 2026-12-31, and the code of 0.2.0 to 0.8.0 lost nothing with it. It also fixes a **loss of attachments in 0.8.0**: when two notes share an attachment, as after "Duplicate", and one of them is locked and unlocked and the other then locked while the lock stays open, the file was deleted from the device. A backup, or another device that has it, still holds it.
 - Version 0.10.0 was published on 2026-12-31, from `ddc987b`. Its files were downloaded without signing in and are the ones built. Whether the installed 0.9.0 updated itself to it is not known yet. New in it: syncing goes on after the server was put back to a backup with its new `-restore` command, without losing what the devices have. Tested without windows on 2026-12-31, on Windows and with the server in WSL. How it works: [sync.md](sync.md#a-server-that-was-put-back-to-a-backup).
+- **Version 0.11.0 is ready and not published**: ask the user first. New in it: the list of signed-in devices, signing one out, deleting the account, and downloads read in steps of 64 KB. The user agreed to the design first. It needs the server from `69d6a53` on; with an older one it syncs as before and says so. The code of 0.9.0 and 0.10.0 was tried with the new server, and vaults made by both opened whole. Tested without windows on 2026-12-31. How it works: [sync.md](sync.md#devices-and-an-account-that-was-deleted).
 - The installed 0.6.0 updated itself to 0.7.0, which the user confirmed on 2026-12-30. They did not say on their own whether a notification came.
 
 ## Next
@@ -36,8 +37,6 @@ Offered to the user and not answered: having Windows show a reminder while Selen
 
 ## Later
 
-- Proposed for 0.11.0, to be agreed with the user first: a list of the devices that are signed in, signing one of them out, and deleting the account.
-- A small one for the next version: read downloads in steps, see the known gaps in [development.md](development.md).
 - The rest of [features.md](features.md).
 - Look at the real Notesnook only when the user offers it. Never open notes, the vault, the profile, authentication or the inbox there, and keep no pictures.
 - Folders of trial copies are left in `AppData\Roaming` and `AppData\Local`, with ids that end in `.trial` and `.check`. Look at what they hold and ask the user before deleting them. The one without an ending is the real vault.
