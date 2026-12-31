@@ -55,6 +55,8 @@ const (
 	panelAccount
 	panelPassword
 	panelReconnect
+	panelRestored
+	panelCompared
 	panelNotebook
 	panelTag
 	panelHistory
@@ -154,9 +156,10 @@ type state struct {
 	asking                    *core.Signal[question]      // before something is changed or deleted
 	palette                   *core.Signal[[]vault.Color] // the user's own colors
 	locks                     *core.Signal[[]vault.Lock]
-	locking                   locking   // what the dialogs about locked notes are about
-	lostLocks                 []string  // those changed on two devices at once, until the user hears of it
-	lockUsed                  time.Time // when the app was last used while a lock was open, zero when none is
+	locking                   locking        // what the dialogs about locked notes are about
+	lostLocks                 []string       // those changed on two devices at once, until the user hears of it
+	compared                  vault.Compared // what the user has not heard of yet, after a restore of the server
+	lockUsed                  time.Time      // when the app was last used while a lock was open, zero when none is
 	stopLocks                 func() bool
 	coloring                  coloring                  // what the dialog for a color is about
 	inMenu                    *core.Signal[bool]        // a menu of notes is open, and Escape closes that alone
@@ -198,6 +201,7 @@ type state struct {
 	server, email *core.Signal[string] // of the account, "" without one
 	status        *core.Signal[string]
 	signedOut     *core.Signal[bool]
+	restored      *core.Signal[bool] // the server was put back to a backup, and the user has not agreed to go on
 	syncing       *core.Signal[bool]
 	again         bool
 	stopSync      func() bool
@@ -248,6 +252,7 @@ func start(app *core.Scope, path string) *state {
 		email:          core.NewSignal(app, ""),
 		status:         core.NewSignal(app, ""),
 		signedOut:      core.NewSignal(app, false),
+		restored:       core.NewSignal(app, false),
 		syncing:        core.NewSignal(app, false),
 		prefs:          core.NewSignal(app, loadPrefs(app)),
 		page:           core.NewSignal(app, pageAppearance),
@@ -432,7 +437,7 @@ func (s *state) lock() {
 	}
 	s.stopSave, s.stopSync, s.stopClean, s.stopBackup, s.stopLocks = nil, nil, nil, nil, nil
 	s.locks.Set(nil)
-	s.locking, s.lostLocks = locking{}, nil
+	s.locking, s.lostLocks, s.compared = locking{}, nil, vault.Compared{}
 	s.lockUsed = time.Time{}
 	s.hushTitles()
 	s.reminders.due.Set(nil)
@@ -530,6 +535,7 @@ func (s *state) refreshAccount() {
 	s.server.Set(server)
 	s.email.Set(email)
 	s.signedOut.Set(false)
+	s.restored.Set(false)
 	if !ok {
 		s.status.Set(say("On this device only"))
 	}
@@ -841,7 +847,7 @@ func (s *state) flush() {
 }
 
 func (s *state) syncIn(d time.Duration) {
-	if s.server.GetUntracked() == "" || s.signedOut.GetUntracked() {
+	if s.server.GetUntracked() == "" || s.signedOut.GetUntracked() || s.restored.GetUntracked() {
 		return
 	}
 	if s.stopSync != nil {
@@ -885,6 +891,7 @@ func (s *state) synced(v *vault.Vault, changed bool, err error) {
 		s.setTabs(s.tabs.GetUntracked())
 	}
 	s.tellLost()
+	s.tellCompared()
 	if !s.reminders.synced {
 		s.reminders.synced = true
 		s.expire()
@@ -893,6 +900,7 @@ func (s *state) synced(v *vault.Vault, changed bool, err error) {
 	switch {
 	case err == nil:
 		s.signedOut.Set(false)
+		s.restored.Set(false)
 		s.status.Set(sayf("Synced %s", s.prefs.GetUntracked().clock(time.Now())))
 		if again {
 			next = 0
@@ -903,6 +911,9 @@ func (s *state) synced(v *vault.Vault, changed bool, err error) {
 		if s.panel.GetUntracked() == panelNone && s.screen.GetUntracked() == screenNotes {
 			s.openPanel(panelReconnect)
 		}
+	case errors.Is(err, vault.ErrRestored):
+		s.signedOut.Set(false)
+		s.askRestored()
 	case errors.Is(err, vault.ErrNoAccount):
 	default:
 		s.status.Set(explain(err))
@@ -981,6 +992,10 @@ func explain(err error) string {
 		return say("The backup folder cannot be found. Is its drive connected?")
 	case errors.Is(err, archive.ErrNewer):
 		return say("A newer version of Selenote made this file. Update Selenote to import it.")
+	case errors.Is(err, errOldPassword):
+		return say("The server does not know this password. If the server was put back to a backup, enter the password from that time. If you first turned on sync after the backup, turn it off and on again on one device. The others then only sign in again.")
+	case errors.Is(err, vault.ErrWentBack):
+		return say("Sync stopped: the server has an older state than this device. Whoever runs it has to put it back with its restore command.")
 	case errors.Is(err, vault.ErrTampered):
 		return say("Sync stopped: the server sent data that does not match this vault.")
 	case errors.Is(err, crypt.ErrWeakKDF):

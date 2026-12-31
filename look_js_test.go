@@ -789,4 +789,19 @@ func drawLocks(app *nsgotest.App, s *state, name string, _ time.Time, plan, _ va
 	picture("locks-lost")
 	at("id:page-"+pagePrivacy, func() { s.openPanel(panelNone); s.page.Set(pagePrivacy); s.openSettings() })
 	picture("locks-settings")
+
+	// A server that was put back to a backup.
+	at("id:reconnect", func() {
+		s.openPanel(panelNone)
+		s.openPanel(panelReconnect)
+		s.problem.Set(explain(errOldPassword))
+	})
+	picture("restored-sign-in")
+	at("id:restored-go-on", func() { s.openPanel(panelNone); s.askRestored() })
+	picture("restored-question")
+	at("id:compared-done", func() {
+		s.compared = vault.Compared{Copies: 2, Locks: []string{s.vault.Locks()[1].ID}, Recovery: true}
+		s.openPanel(panelCompared)
+	})
+	picture("restored-result")
 }

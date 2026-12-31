@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/base"
@@ -218,6 +219,10 @@ func (s *state) panels(cx *core.Scope) core.Node {
 			return s.passwordPanel(cx)
 		case panelReconnect:
 			return s.reconnectPanel(cx)
+		case panelRestored:
+			return s.restoredPanel(cx)
+		case panelCompared:
+			return s.comparedPanel()
 		case panelNotebook:
 			return s.notebookPanel(cx)
 		case panelTag:
@@ -409,7 +414,13 @@ func (s *state) reconnectPanel(cx *core.Scope) core.Node {
 	password := core.NewSignal(cx, "")
 	reconnect := func() {
 		p, v := password.GetUntracked(), s.vault
-		s.work(func(ctx context.Context) error { return v.Reconnect(ctx, p) }, func() {
+		s.work(func(ctx context.Context) error {
+			err := v.Reconnect(ctx, p)
+			if errors.Is(err, vault.ErrWrongPassword) {
+				return errOldPassword
+			}
+			return err
+		}, func() {
 			s.openPanel(panelNone)
 			s.sync()
 		})

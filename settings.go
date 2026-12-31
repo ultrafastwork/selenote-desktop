@@ -88,6 +88,9 @@ func (s *state) settings(cx *core.Scope) []ui.SettingsCategory {
 				if s.signedOut.Get() {
 					return button(say("Sign in again…"), "sign-in-again", open(panelReconnect))
 				}
+				if s.restored.Get() {
+					return button(say("Go on…"), "go-on", open(panelRestored))
+				}
 				return ui.Button{Text: say("Sync"), TestID: "sync-now", Variant: ui.ButtonSecondary, Disabled: s.syncing.Get, OnPress: s.sync}
 			})},
 		}
